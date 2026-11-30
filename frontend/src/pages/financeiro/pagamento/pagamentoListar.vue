@@ -135,14 +135,12 @@
           <q-form @submit.prevent="confirmarPagamentoManual" greedy>
             <div class="row q-col-gutter-md">
               <div class="col-12">
-                <q-input
+                <campo-moeda
                   outlined
                   stack-label
                   v-model.number="dialogPagamentoManual.valorPago"
                   label="Valor pago"
                   prefix="R$"
-                  type="number"
-                  step="0.01"
                 />
               </div>
               <div class="col-12">

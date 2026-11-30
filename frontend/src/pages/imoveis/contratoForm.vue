@@ -105,12 +105,9 @@
       />
     </div>
     <div class="col-12 col-md-3">
-      <q-input
+      <campo-moeda
         v-model="form.valorAluguel"
-        label="Valor do aluguel (R$) *"
-        type="number"
-        min="0"
-        step="0.01"
+        label="Valor do aluguel *"
         filled
         :readonly="readonly || edicao"
         :hint="edicao ? 'Use Renovar ou Aditivo' : undefined"
@@ -237,12 +234,9 @@
       />
     </div>
     <div v-if="temValorGarantia" class="col-12 col-md-3">
-      <q-input
+      <campo-moeda
         v-model="form.garantiaValor"
-        label="Valor da garantia (R$)"
-        type="number"
-        min="0"
-        step="0.01"
+        label="Valor da garantia"
         filled
         :readonly="readonly"
       />

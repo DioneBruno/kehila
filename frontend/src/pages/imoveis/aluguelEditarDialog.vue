@@ -11,12 +11,9 @@
         </q-card-section>
 
         <q-card-section class="q-gutter-md">
-          <q-input
+          <campo-moeda
             v-model="form.valor"
-            label="Valor (R$) *"
-            type="number"
-            min="0.01"
-            step="0.01"
+            label="Valor *"
             filled
             :rules="[(v) => (v !== '' && Number(v) > 0) || 'Informe um valor maior que zero']"
             lazy-rules

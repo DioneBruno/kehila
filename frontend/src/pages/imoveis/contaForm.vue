@@ -173,12 +173,9 @@
         />
       </div>
       <div class="col-12 col-md-3">
-        <q-input
+        <campo-moeda
           v-model="form.valor"
-          label="Valor (R$) *"
-          type="number"
-          min="0"
-          step="0.01"
+          label="Valor *"
           filled
           :readonly="readonly"
           :rules="[(v) => Number(v) > 0 || 'Informe um valor maior que zero']"
@@ -219,12 +216,9 @@
         />
       </div>
       <div class="col-12 col-md-3">
-        <q-input
+        <campo-moeda
           v-model="form.valorParcela"
-          label="Valor da parcela (R$) *"
-          type="number"
-          min="0"
-          step="0.01"
+          label="Valor da parcela *"
           filled
           :rules="[(v) => Number(v) > 0 || 'Informe um valor maior que zero']"
           lazy-rules
@@ -292,12 +286,9 @@
           />
         </div>
         <div class="col-12 col-md-3">
-          <q-input
+          <campo-moeda
             v-model="form.valorPago"
-            label="Valor pago (R$)"
-            type="number"
-            min="0"
-            step="0.01"
+            label="Valor pago"
             hint="Em branco: o valor da conta"
             filled
             :rules="[(v) => v === '' || Number(v) >= 0 || 'Valor pago inválido']"

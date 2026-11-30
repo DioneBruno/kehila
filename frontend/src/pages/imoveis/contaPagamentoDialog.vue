@@ -21,12 +21,9 @@
             lazy-rules
             no-error-icon
           />
-          <q-input
+          <campo-moeda
             v-model="form.valorPago"
-            label="Valor pago (R$)"
-            type="number"
-            min="0"
-            step="0.01"
+            label="Valor pago"
             filled
             :rules="[(v) => v === '' || Number(v) >= 0 || 'Valor pago inválido']"
             lazy-rules

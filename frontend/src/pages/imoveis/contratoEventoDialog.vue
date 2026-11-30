@@ -43,13 +43,10 @@
             lazy-rules
             no-error-icon
           />
-          <q-input
+          <campo-moeda
             v-if="tipo === 'renovacao' || tipo === 'aditivo'"
             v-model="form.valorNovo"
-            label="Novo valor do aluguel (R$)"
-            type="number"
-            min="0"
-            step="0.01"
+            label="Novo valor do aluguel"
             filled
             :hint="tipo === 'renovacao' ? 'Deixe em branco para manter o valor' : undefined"
             :rules="regrasValor"

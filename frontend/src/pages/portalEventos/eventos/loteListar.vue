@@ -245,13 +245,10 @@
                 />
               </div>
               <div class="col-12 col-sm-6">
-                <q-input
+                <campo-moeda
                   v-model.number="dialogLote.form.preco"
-                  label="Preço (R$) *"
+                  label="Preço *"
                   filled
-                  type="number"
-                  min="0"
-                  step="0.01"
                   :rules="[(v) => v >= 0 || 'Obrigatório']"
                   lazy-rules
                   prefix="R$"
@@ -381,13 +378,10 @@
                 />
               </div>
               <div class="col-12">
-                <q-input
+                <campo-moeda
                   v-model.number="dialogTipo.form.preco"
-                  label="Preço (R$) *"
+                  label="Preço *"
                   filled
-                  type="number"
-                  min="0"
-                  step="0.01"
                   :rules="[(v) => v >= 0 || 'Obrigatório']"
                   lazy-rules
                   prefix="R$"

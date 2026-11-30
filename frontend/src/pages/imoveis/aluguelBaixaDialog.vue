@@ -28,34 +28,25 @@
             <div class="col text-grey-8">Aluguel</div>
             <div class="col-auto text-weight-medium">{{ formatarMoeda(aluguel.valor) }}</div>
           </div>
-          <q-input
+          <campo-moeda
             v-model="form.multaValor"
-            :label="`Multa (${aluguel.multaAtrasoPct}%) (R$)`"
-            type="number"
-            min="0"
-            step="0.01"
+            :label="`Multa (${aluguel.multaAtrasoPct}%)`"
             filled
             :rules="regraValor"
             lazy-rules
             no-error-icon
           />
-          <q-input
+          <campo-moeda
             v-model="form.jurosValor"
-            :label="`Juros (${diasAtraso}d) (R$)`"
-            type="number"
-            min="0"
-            step="0.01"
+            :label="`Juros (${diasAtraso}d)`"
             filled
             :rules="regraValor"
             lazy-rules
             no-error-icon
           />
-          <q-input
+          <campo-moeda
             v-model="form.descontoValor"
-            label="Desconto (R$)"
-            type="number"
-            min="0"
-            step="0.01"
+            label="Desconto"
             filled
             :rules="regraValor"
             lazy-rules
