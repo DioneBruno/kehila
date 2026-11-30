@@ -1,0 +1,129 @@
+import { ApiError } from "src/@modules/shared/apiError";
+import { validarData } from "../contratos/contrato.entity";
+import { MSG_COMPETENCIA_INVALIDA, validarDinheiro } from "../contas/conta.entity";
+import { AluguelSituacao, VencimentoCompetencia } from "../shared/imoveis.tipos";
+
+export {
+  MSG_COMPETENCIA_INVALIDA,
+  MSG_PAGO_EM_FUTURO,
+  MSG_PAGO_EM_INVALIDO,
+  MSG_VALOR_INVALIDO,
+  MSG_VENCIMENTO_INVALIDO,
+} from "../contas/conta.entity";
+
+export const MSG_ALUGUEL_NAO_ENCONTRADO = "Lançamento não encontrado";
+export const MSG_MES_VENCIMENTO_INVALIDO = "Mês de vencimento inválido";
+export const MSG_VENCIMENTO_MUITO_A_FRENTE = "Só é possível gerar aluguéis que vencem até o mês seguinte";
+export const MSG_COMPETENCIA_FORA_CONTRATO = "Competência fora do período do contrato";
+export const MSG_COMPONENTE_INVALIDO = "Multa, juros e desconto devem ser valores maiores ou iguais a zero";
+export const MSG_VALOR_PAGO_NEGATIVO = "O desconto não pode ser maior que o valor a pagar";
+export const MSG_ALUGUEL_JA_PAGO = "Lançamento já está pago";
+export const MSG_ALUGUEL_NAO_PAGO = "Lançamento não está pago";
+export const MSG_ALUGUEL_PAGO_SEM_ALTERAR = "Lançamento pago: desfaça a baixa antes";
+export const MSG_PERCENTUAL_INVALIDO = "O percentual deve estar entre -20 e 100";
+export const MSG_DATA_REAJUSTE_INVALIDA = "Data do reajuste inválida";
+export const MSG_REAJUSTE_FUTURO = "A data do reajuste não pode passar do mês atual";
+export const MSG_VALOR_REAJUSTADO_INVALIDO = "O valor reajustado deve ser maior que zero";
+
+export const msgReajusteAntesDeUmAno = (mes: string) => `Reajuste só é permitido a partir de ${mes.slice(5, 7)}/${mes.slice(0, 4)}`;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const arredondar = (n: number) => Math.round(n * 100) / 100;
+
+/** `YYYY-MM` ou `YYYY-MM-DD` válidos → `YYYY-MM-01`; qualquer outra coisa → ApiError(mensagem). */
+export function normalizarMes(valor: unknown, mensagem: string): string {
+  if (typeof valor !== "string") throw new ApiError(mensagem);
+  const m = /^(\d{4})-(\d{2})$/.exec(valor);
+  if (m) {
+    if (Number(m[2]) < 1 || Number(m[2]) > 12) throw new ApiError(mensagem);
+    return `${m[1]}-${m[2]}-01`;
+  }
+  return `${validarData(valor, mensagem).slice(0, 7)}-01`;
+}
+
+/** Soma `n` meses (pode ser negativo) a um mês `YYYY-MM-01`. */
+export function somarMeses(mes: string, n: number): string {
+  const total = Number(mes.slice(0, 4)) * 12 + (Number(mes.slice(5, 7)) - 1) + n;
+  return `${Math.floor(total / 12)}-${pad((total % 12) + 1)}-01`;
+}
+
+/** Dia de vencimento no mês da competência (`mesmo_mes`) ou no seguinte; mês sem o dia usa o último dia. */
+export function vencimentoDaCompetencia(competencia: string, diaVencimento: number, modo: VencimentoCompetencia): string {
+  const mes = somarMeses(competencia, modo === "mes_seguinte" ? 1 : 0);
+  const ano = Number(mes.slice(0, 4));
+  const m = Number(mes.slice(5, 7));
+  const ultimo = new Date(Date.UTC(ano, m, 0)).getUTCDate();
+  return `${mes.slice(0, 8)}${pad(Math.min(diaVencimento, ultimo))}`;
+}
+
+/** Competência cujo vencimento cai em `mesVencimento`. */
+export function competenciaDoMesVencimento(mesVencimento: string, modo: VencimentoCompetencia): string {
+  return modo === "mes_seguinte" ? somarMeses(mesVencimento, -1) : mesVencimento;
+}
+
+export type RegrasBaixa = {
+  valor: number;
+  vencimento: string;
+  multaAtrasoPct: number;
+  jurosMesPct: number;
+  descontoPontualidadePct: number | null;
+};
+
+export type CalculoBaixa = { diasAtraso: number; multaValor: number; jurosValor: number; descontoValor: number; valorPago: number };
+
+const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86400000);
+
+/** Multa, juros (simples, pro rata dia) e desconto de pontualidade sugeridos para pagar em `pagoEm`. */
+export function calcularBaixa(r: RegrasBaixa, pagoEm: string): CalculoBaixa {
+  const diasAtraso = Math.max(0, diasEntre(r.vencimento, pagoEm));
+  let multaValor = 0;
+  let jurosValor = 0;
+  let descontoValor = 0;
+  if (diasAtraso > 0) {
+    multaValor = arredondar((r.valor * r.multaAtrasoPct) / 100);
+    jurosValor = arredondar(((r.valor * r.jurosMesPct) / 100 / 30) * diasAtraso);
+  } else {
+    descontoValor = arredondar((r.valor * (r.descontoPontualidadePct ?? 0)) / 100);
+  }
+  return { diasAtraso, multaValor, jurosValor, descontoValor, valorPago: arredondar(r.valor + multaValor + jurosValor - descontoValor) };
+}
+
+/** Componentes informados substituem os sugeridos (ausente/null = sugerido); recalcula `valorPago`. */
+export function validarComponentesBaixa(
+  input: { multaValor?: unknown; jurosValor?: unknown; descontoValor?: unknown },
+  sugerido: CalculoBaixa,
+  valor: number,
+): CalculoBaixa {
+  const ler = (v: unknown, padrao: number) => (v === undefined || v === null ? padrao : validarDinheiro(v, MSG_COMPONENTE_INVALIDO, true));
+  const multaValor = ler(input.multaValor, sugerido.multaValor);
+  const jurosValor = ler(input.jurosValor, sugerido.jurosValor);
+  const descontoValor = ler(input.descontoValor, sugerido.descontoValor);
+  const valorPago = arredondar(valor + multaValor + jurosValor - descontoValor);
+  if (valorPago < 0) throw new ApiError(MSG_VALOR_PAGO_NEGATIVO);
+  return { diasAtraso: sugerido.diasAtraso, multaValor, jurosValor, descontoValor, valorPago };
+}
+
+export function situacaoAluguel(a: { pagoEm: string | null; vencimento: string }, hoje: string): AluguelSituacao {
+  if (a.pagoEm) return "pago";
+  return a.vencimento < hoje ? "atrasado" : "a_vencer";
+}
+
+/** Percentual de -20 a 100 (number ou string numérica com ponto), até 4 casas. */
+export function validarPercentual(valor: unknown): number {
+  if (typeof valor === "string" ? !/^-?\d+(\.\d+)?$/.test(valor.trim()) : typeof valor !== "number") throw new ApiError(MSG_PERCENTUAL_INVALIDO);
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) throw new ApiError(MSG_PERCENTUAL_INVALIDO);
+  const p = Math.round(numero * 10000) / 10000;
+  if (p < -20 || p > 100) throw new ApiError(MSG_PERCENTUAL_INVALIDO);
+  return p;
+}
+
+export function aplicarPercentual(valor: number, percentual: number): number {
+  return arredondar(valor * (1 + percentual / 100));
+}
+
+/** Primeiro mês (`YYYY-MM-01`) em que um novo reajuste é permitido: mês da data base + 12. */
+export function mesMinimoReajuste(ultimoReajuste: string | null, inicio: string): string {
+  const base = ultimoReajuste ?? inicio;
+  return somarMeses(`${base.slice(0, 7)}-01`, 12);
+}

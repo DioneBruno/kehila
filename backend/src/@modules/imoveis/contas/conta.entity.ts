@@ -65,7 +65,7 @@ const vazio = (v: unknown) => v === null || v === undefined || v === "";
 const texto = (v: unknown) => textoOpcional(typeof v === "string" ? v : null);
 
 /** Número com ponto decimal (number ou string numérica), abaixo de 1e10, 2 casas; `permiteZero` aceita 0. */
-function validarDinheiro(valor: unknown, mensagem: string, permiteZero: boolean): number {
+export function validarDinheiro(valor: unknown, mensagem: string, permiteZero: boolean): number {
   if (vazio(valor) || typeof valor === "boolean") throw new ApiError(mensagem);
   if (typeof valor !== "string" && typeof valor !== "number") throw new ApiError(mensagem);
   if (typeof valor === "string" && !/^\d+(\.\d+)?$/.test(valor.trim())) throw new ApiError(mensagem);

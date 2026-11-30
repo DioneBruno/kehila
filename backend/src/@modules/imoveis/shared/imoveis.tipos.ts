@@ -22,8 +22,8 @@ export const GARANTIA_TIPOS: GarantiaTipo[] = ["fiador", "caucao", "seguro_fianc
 export type ContratoStatus = "vigente" | "encerrado" | "rescindido";
 export const CONTRATO_STATUS: ContratoStatus[] = ["vigente", "encerrado", "rescindido"];
 
-export type ContratoEventoTipo = "renovacao" | "aditivo" | "encerramento" | "rescisao";
-export const CONTRATO_EVENTO_TIPOS: ContratoEventoTipo[] = ["renovacao", "aditivo", "encerramento", "rescisao"];
+export type ContratoEventoTipo = "renovacao" | "aditivo" | "encerramento" | "rescisao" | "reajuste";
+export const CONTRATO_EVENTO_TIPOS: ContratoEventoTipo[] = ["renovacao", "aditivo", "encerramento", "rescisao", "reajuste"];
 
 export type ContaTipo = "encargo" | "despesa" | "guia";
 export const CONTA_TIPOS: ContaTipo[] = ["encargo", "despesa", "guia"];
@@ -45,3 +45,9 @@ export const CATEGORIAS_POR_TIPO: Record<ContaTipo, string[]> = {
   despesa: ["manutencao", "conservacao", "reforma", "limpeza", "servico", "outros"],
   guia: ["carne_leao", "darf", "das", "gps", "iss", "itbi", "itcmd", "outros"],
 };
+
+export type VencimentoCompetencia = "mesmo_mes" | "mes_seguinte";
+export const VENCIMENTOS_COMPETENCIA: VencimentoCompetencia[] = ["mesmo_mes", "mes_seguinte"];
+
+export type AluguelSituacao = "a_vencer" | "atrasado" | "pago";
+export const ALUGUEL_SITUACOES: AluguelSituacao[] = ["a_vencer", "atrasado", "pago"];
