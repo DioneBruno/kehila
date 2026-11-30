@@ -179,6 +179,7 @@ export default defineComponent({
     }
 
     async function salvar() {
+      if (calculando.value || total.value < 0) return;
       const ok = await $service.registrarPagamentoAluguel(props.aluguel.uuid, {
         pagoEm: form.pagoEm,
         multaValor: numero(form.multaValor),

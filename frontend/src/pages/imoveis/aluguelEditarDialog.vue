@@ -15,10 +15,10 @@
             v-model="form.valor"
             label="Valor (R$) *"
             type="number"
-            min="0"
+            min="0.01"
             step="0.01"
             filled
-            :rules="[(v) => (v !== '' && Number(v) >= 0) || 'Informe o valor']"
+            :rules="[(v) => (v !== '' && Number(v) > 0) || 'Informe um valor maior que zero']"
             lazy-rules
             no-error-icon
           />

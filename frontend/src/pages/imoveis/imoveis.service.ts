@@ -676,7 +676,10 @@ export class ImoveisService {
     try {
       this.$q.loading.show();
       const response = await this.$contratoHttp.reajustar(uuid, input);
-      this.$q.notify({ type: "positive", message: "Reajuste aplicado" });
+      this.$q.notify({
+        type: "positive",
+        message: `Reajuste aplicado. ${response.data.lancamentosAtualizados} lançamento(s) atualizado(s)`,
+      });
       return response.data;
     } catch {
       return null;

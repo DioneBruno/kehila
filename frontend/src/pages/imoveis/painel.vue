@@ -28,6 +28,29 @@
           </q-card-section>
         </q-card>
       </div>
+      <div class="col-6 col-md-2">
+        <q-card
+          flat
+          bordered
+          v-ripple
+          class="cursor-pointer text-center"
+          :class="{ 'bg-red-1': painel.alugueisAtrasados.quantidade > 0 }"
+          @click="abrirAtrasados"
+        >
+          <q-card-section class="q-pa-md">
+            <div
+              class="text-h4 text-weight-bold"
+              :class="painel.alugueisAtrasados.quantidade > 0 ? 'text-negative' : 'text-primary'"
+            >
+              {{ painel.alugueisAtrasados.quantidade }}
+            </div>
+            <div class="text-caption text-grey-7">Aluguéis em atraso</div>
+            <div class="text-caption text-grey-7">
+              {{ formatarMoeda(painel.alugueisAtrasados.total) }}
+            </div>
+          </q-card-section>
+        </q-card>
+      </div>
       <div v-for="c in cards" :key="c.chave" class="col-6 col-md-2">
         <q-card
           flat
@@ -51,6 +74,18 @@
       </div>
     </div>
 
+    <q-banner
+      v-if="painel && painel.lancamentosPendentes.quantidade > 0"
+      rounded
+      class="bg-orange-1 text-grey-9 q-mb-md"
+    >
+      Aluguéis que vencem em {{ labelCompetencia(painel.lancamentosPendentes.mesVencimento) }} não
+      gerados ({{ painel.lancamentosPendentes.quantidade }})
+      <template #action>
+        <q-btn flat no-caps color="primary" label="Gerar" @click="gerarAberto = true" />
+      </template>
+    </q-banner>
+
     <q-card v-if="painel" flat bordered>
       <q-card-section>
         <p class="text-subtitle1 text-weight-bold q-ma-none">{{ cardAtual?.titulo }}</p>
@@ -63,6 +98,16 @@
             <q-item-label>{{ l.titulo }}</q-item-label>
             <q-item-label caption>{{ l.subtitulo }}</q-item-label>
           </q-item-section>
+          <q-item-section v-if="l.reajustar" side @click.stop.prevent>
+            <q-btn
+              outline
+              dense
+              no-caps
+              color="teal"
+              label="Aplicar reajuste"
+              @click="reajustarAlvo = l.reajustar"
+            />
+          </q-item-section>
           <q-item-section v-if="l.detalhe" side>
             <q-item-label :class="l.destaque ? 'text-negative text-weight-bold' : ''">
               {{ l.detalhe }}
@@ -72,6 +117,20 @@
         </q-item>
       </q-list>
     </q-card>
+
+    <contrato-reajuste-dialog
+      v-if="reajustarAlvo"
+      :model-value="true"
+      :contrato="reajustarAlvo"
+      @update:model-value="reajustarAlvo = null"
+      @reajustado="carregar"
+    />
+    <aluguel-gerar-dialog
+      v-if="painel"
+      v-model="gerarAberto"
+      :mes-vencimento="painel.lancamentosPendentes.mesVencimento"
+      @gerado="carregar"
+    />
   </q-page>
 </template>
 
@@ -79,7 +138,15 @@
 import { computed, defineComponent, onMounted, reactive, ref, toRefs } from "vue";
 import { useRouter } from "vue-router";
 import type { ContratoResumo, PainelImoveis } from "src/@modules/imoveis/painel.http";
-import { ImoveisService, formatarData, formatarMoeda, labelIndice } from "./imoveis.service";
+import AluguelGerarDialog from "./aluguelGerarDialog.vue";
+import ContratoReajusteDialog from "./contratoReajusteDialog.vue";
+import {
+  ImoveisService,
+  formatarData,
+  formatarMoeda,
+  labelCompetencia,
+  labelIndice,
+} from "./imoveis.service";
 
 type Chave = Exclude<
   keyof PainelImoveis,
@@ -113,12 +180,15 @@ const ORDEM: Chave[] = [
 
 export default defineComponent({
   name: "ImoveisPainel",
+  components: { AluguelGerarDialog, ContratoReajusteDialog },
   setup() {
     const $router = useRouter();
     const $service = new ImoveisService();
     const data = reactive({
       painel: null as PainelImoveis | null,
       selecionado: ref<Chave>("vence0a30"),
+      gerarAberto: false,
+      reajustarAlvo: null as ContratoResumo | null,
     });
 
     const cards = computed(() =>
@@ -141,6 +211,7 @@ export default defineComponent({
           detalhe: "",
           detalhe2: "",
           destaque: false,
+          reajustar: null as ContratoResumo | null,
           to: { name: "imoveis.imoveis.detalhe", params: { uuid: i.uuid } },
         }));
       }
@@ -155,21 +226,40 @@ export default defineComponent({
             : `Fim em ${formatarData(c.fim)}`,
         detalhe2: data.selecionado === "reajustesMes" ? "" : formatarMoeda(c.valorAluguel),
         destaque: vencidos,
+        reajustar: data.selecionado === "reajustesMes" ? c : null,
         to: { name: "imoveis.contratos.detalhe", params: { uuid: c.uuid } },
       }));
     });
 
-    onMounted(async () => {
+    async function carregar() {
       data.painel = await $service.buscarPainel();
+    }
+
+    onMounted(async () => {
+      await carregar();
       // Abre no que exige ação: vencidos, se houver; senão o que vence nos próximos 30 dias.
       if (data.painel?.vencidos.length) data.selecionado = "vencidos";
     });
+
+    function abrirAtrasados() {
+      void $router.push({ name: "imoveis.alugueis", query: { situacao: "atrasado" } });
+    }
 
     function abrirAgenda() {
       void $router.push({ name: "imoveis.agenda" });
     }
 
-    return { ...toRefs(data), cards, cardAtual, linhas, abrirAgenda };
+    return {
+      ...toRefs(data),
+      cards,
+      cardAtual,
+      linhas,
+      carregar,
+      abrirAgenda,
+      abrirAtrasados,
+      formatarMoeda,
+      labelCompetencia,
+    };
   },
 });
 </script>

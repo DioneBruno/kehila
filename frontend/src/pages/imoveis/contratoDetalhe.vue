@@ -35,6 +35,14 @@
         <q-btn
           unelevated
           no-caps
+          color="teal"
+          icon="trending_up"
+          label="Reajustar"
+          @click="reajusteAberto = true"
+        />
+        <q-btn
+          unelevated
+          no-caps
           color="blue-6"
           icon="edit_note"
           label="Aditivo"
@@ -171,6 +179,83 @@
       <div class="col-12">
         <q-card flat bordered>
           <q-card-section>
+            <div class="row items-center q-mb-sm q-col-gutter-sm">
+              <p class="col text-subtitle1 text-weight-bold q-ma-none">Aluguéis</p>
+              <div v-if="vigente" class="col-auto row items-center q-gutter-sm">
+                <q-input
+                  v-model="mesGerar"
+                  label="Competência"
+                  mask="####-##"
+                  placeholder="AAAA-MM"
+                  dense
+                  filled
+                  style="width: 130px"
+                  :error="!mesGerarValido && mesGerar !== ''"
+                  hide-bottom-space
+                  no-error-icon
+                />
+                <q-btn
+                  outline
+                  no-caps
+                  color="primary"
+                  icon="add"
+                  label="Gerar mês"
+                  :disable="!mesGerarValido"
+                  @click="gerarMes"
+                />
+              </div>
+              <q-btn
+                flat
+                no-caps
+                dense
+                color="primary"
+                label="Ver todos"
+                :to="{ name: 'imoveis.alugueis', query: { contratoUuid: contrato.uuid } }"
+              />
+            </div>
+            <p v-if="!alugueis.length" class="text-grey-6 q-ma-none">Nenhum lançamento.</p>
+            <q-list v-else separator>
+              <q-item v-for="a in alugueis" :key="a.uuid">
+                <q-item-section>
+                  <q-item-label>
+                    {{ labelCompetencia(a.competencia) }}
+                    <q-badge
+                      :color="corAluguelSituacao(a.situacao)"
+                      :label="labelAluguelSituacao(a.situacao)"
+                      class="q-ml-sm"
+                    />
+                  </q-item-label>
+                  <q-item-label caption>
+                    Vence em {{ formatarData(a.vencimento) }}
+                    <template v-if="a.pagoEm"> · Pago em {{ formatarData(a.pagoEm) }}</template>
+                    <template v-else-if="a.diasAtraso > 0"> · {{ a.diasAtraso }} dia(s) de atraso</template>
+                  </q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <q-item-label class="text-weight-medium">
+                    {{ formatarMoeda(a.situacao === "pago" ? a.valorPago : a.valorAtualizado) }}
+                  </q-item-label>
+                  <q-item-label v-if="a.situacao !== 'pago'" caption>
+                    <q-btn
+                      flat
+                      dense
+                      no-caps
+                      size="sm"
+                      color="primary"
+                      label="Dar baixa"
+                      @click="baixaAlvo = a"
+                    />
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </q-list>
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <div class="col-12">
+        <q-card flat bordered>
+          <q-card-section>
             <p class="text-subtitle1 text-weight-bold q-ma-none q-mb-sm">Histórico</p>
             <p v-if="!eventos.length" class="text-grey-6 q-ma-none">Nenhum evento registrado.</p>
             <q-list v-else separator>
@@ -212,27 +297,47 @@
       :contrato="contrato"
       @salvo="carregar"
     />
+    <contrato-reajuste-dialog
+      v-if="contrato"
+      v-model="reajusteAberto"
+      :contrato="contrato"
+      @reajustado="carregar"
+    />
+    <aluguel-baixa-dialog
+      v-if="baixaAlvo"
+      :model-value="true"
+      :aluguel="baixaAlvo"
+      @update:model-value="baixaAlvo = null"
+      @pago="carregarAlugueis"
+    />
   </q-page>
 </template>
 
 <script lang="ts">
 import { computed, defineComponent, onMounted, reactive, ref, toRefs, watch } from "vue";
 import { useRoute } from "vue-router";
+import type { Aluguel } from "src/@modules/imoveis/aluguel.http";
 import type {
   Contrato,
   ContratoEvento,
   ContratoEventoManualTipo,
 } from "src/@modules/imoveis/contrato.http";
 import ContasDoVinculo from "src/components/ContasDoVinculo.vue";
+import AluguelBaixaDialog from "./aluguelBaixaDialog.vue";
+import ContratoReajusteDialog from "./contratoReajusteDialog.vue";
 import ContratoEventoDialog from "./contratoEventoDialog.vue";
 import ContratoForm, { contratoFormParaEdicao, novoContratoForm } from "./contratoForm.vue";
+import { hoje } from "./contaForm.vue";
 import {
   ImoveisService,
+  corAluguelSituacao,
   corEvento,
   corStatus,
   formatarData,
   formatarDataHora,
   formatarMoeda,
+  labelAluguelSituacao,
+  labelCompetencia,
   labelEvento,
   labelVencimentoCompetencia,
   labelStatus,
@@ -240,7 +345,13 @@ import {
 
 export default defineComponent({
   name: "ContratoDetalhe",
-  components: { ContratoForm, ContratoEventoDialog, ContasDoVinculo },
+  components: {
+    ContratoForm,
+    ContratoEventoDialog,
+    ContratoReajusteDialog,
+    AluguelBaixaDialog,
+    ContasDoVinculo,
+  },
   setup() {
     const $route = useRoute();
     const $service = new ImoveisService();
@@ -253,6 +364,10 @@ export default defineComponent({
       editando: false,
       dialogo: false,
       tipoEvento: ref<ContratoEventoManualTipo>("renovacao"),
+      reajusteAberto: false,
+      alugueis: [] as Aluguel[],
+      baixaAlvo: null as Aluguel | null,
+      mesGerar: hoje().slice(0, 7),
     });
     const form = reactive(novoContratoForm());
     const formRef = ref();
@@ -264,13 +379,34 @@ export default defineComponent({
         : `Contrato - ${data.contrato?.imovelIdentificacao ?? ""}`,
     );
 
-    /** Recarrega o contrato e o histórico (também depois de cada evento). */
+    const mesGerarValido = computed(() => /^\d{4}-(0[1-9]|1[0-2])$/.test(data.mesGerar));
+
+    /** Últimos 12 lançamentos do contrato. */
+    async function carregarAlugueis() {
+      const r = await $service.listarAlugueis({
+        contratoUuid: uuid.value,
+        pagina: 1,
+        porPagina: 12,
+      });
+      data.alugueis = r?.itens ?? [];
+    }
+
+    async function gerarMes() {
+      if (!mesGerarValido.value) return;
+      if (await $service.gerarAluguelDoContrato(uuid.value, data.mesGerar)) {
+        await carregarAlugueis();
+      }
+    }
+
+    /** Recarrega o contrato, o histórico e os aluguéis (também depois de cada evento). */
     async function carregar() {
       const contrato = await $service.buscarContrato(uuid.value);
       data.contrato = contrato;
       data.naoEncontrado = !contrato;
       Object.assign(form, novoContratoForm(contrato));
       data.eventos = contrato ? ((await $service.listarEventosContrato(uuid.value)) ?? []) : [];
+      if (contrato) await carregarAlugueis();
+      else data.alugueis = [];
     }
 
     async function salvar() {
@@ -305,6 +441,12 @@ export default defineComponent({
       vigente,
       titulo,
       carregar,
+      carregarAlugueis,
+      mesGerarValido,
+      gerarMes,
+      corAluguelSituacao,
+      labelAluguelSituacao,
+      labelCompetencia,
       salvar,
       cancelarEdicao,
       abrir,
