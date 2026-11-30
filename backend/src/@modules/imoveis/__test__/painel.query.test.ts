@@ -48,7 +48,7 @@ async function contrato(
 
 describe("Painel do módulo imóveis", () => {
   const limpar = async () => {
-    for (const tabela of ["imovel_contas", "imovel_contratos", "imovel_imoveis", "imovel_pessoas"]) {
+    for (const tabela of ["imovel_alugueis", "imovel_contrato_eventos", "imovel_contas", "imovel_contratos", "imovel_imoveis", "imovel_pessoas"]) {
       await dataSource.query(`DELETE FROM ${tabela} WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     }
   };
@@ -152,7 +152,17 @@ describe("Painel do módulo imóveis", () => {
     await dataSource.query(`UPDATE imovel_contratos SET deleted_at = now() WHERE uuid = $1`, [c]);
 
     const painel = await query.painel(companyUuid, HOJE);
-    expect(painel).toEqual({ vencidos: [], vence0a30: [], vence31a60: [], vence61a90: [], reajustesMes: [], imoveisLivres: [], contasVencidas: 0 });
+    expect(painel).toEqual({
+      vencidos: [],
+      vence0a30: [],
+      vence31a60: [],
+      vence61a90: [],
+      reajustesMes: [],
+      imoveisLivres: [],
+      contasVencidas: 0,
+      alugueisAtrasados: { quantidade: 0, total: 0 },
+      lancamentosPendentes: { mesVencimento: "2026-11-01", quantidade: 0 },
+    });
   });
 
   test("Painel conta contas vencidas da empresa", async () => {
@@ -172,5 +182,83 @@ describe("Painel do módulo imóveis", () => {
     await ins(companyUuidB, donoB, "2026-11-01", false);
     const painel = await query.painel(companyUuid, HOJE);
     expect(painel.contasVencidas).toBe(2);
+  });
+
+  async function contratoModo(company: string, inq: string, im: string, modo: string, inicio = "2020-01-01"): Promise<string> {
+    const id = uuid(++seq);
+    await dataSource.query(
+      `INSERT INTO imovel_contratos (uuid, company_uuid, imovel_uuid, inquilino_uuid, inicio, fim, valor_aluguel, dia_vencimento, indice_reajuste, garantia_tipo, status, vencimento_competencia)
+       VALUES ($1, $2, $3, $4, $5, '2030-01-01', 1500, 10, 'IGPM', 'nenhuma', 'vigente', $6)`,
+      [id, company, im, inq, inicio, modo],
+    );
+    return id;
+  }
+
+  const lancamento = (contratoUuid: string, company: string, competencia: string, vencimento: string, pago = false, apagado = false) =>
+    dataSource.query(
+      `INSERT INTO imovel_alugueis (uuid, company_uuid, contrato_uuid, competencia, vencimento, valor, multa_atraso_pct, juros_mes_pct, pago_em, valor_pago, deleted_at)
+       VALUES ($1, $2, $3, $4, $5, 1000, 2, 1, $6, $7, $8)`,
+      [uuid(++seq), company, contratoUuid, competencia, vencimento, pago ? "2026-11-01" : null, pago ? 1000 : null, apagado ? new Date() : null],
+    );
+
+  test("alugueisAtrasados conta só não pagos vencidos, soma valor e ignora excluídos e outra empresa", async () => {
+    const dono = await pessoa(companyUuid, "Dono");
+    const inq = await pessoa(companyUuid, "Inq");
+    const c = await contratoModo(companyUuid, inq, await imovel(companyUuid, dono, "Casa"), "mesmo_mes");
+    await lancamento(c, companyUuid, "2026-08-01", "2026-08-10");
+    await lancamento(c, companyUuid, "2026-09-01", "2026-09-10");
+    await lancamento(c, companyUuid, "2026-10-01", "2026-10-10", true);
+    await lancamento(c, companyUuid, "2026-12-01", "2026-12-10");
+    await lancamento(c, companyUuid, "2026-07-01", "2026-07-10", false, true);
+    await lancamento(c, companyUuid, "2026-11-01", "2026-11-24");
+    const donoB = await pessoa(companyUuidB, "Dono B");
+    const inqB = await pessoa(companyUuidB, "Inq B");
+    const cb = await contratoModo(companyUuidB, inqB, await imovel(companyUuidB, donoB, "Casa B"), "mesmo_mes");
+    await lancamento(cb, companyUuidB, "2026-08-01", "2026-08-10");
+
+    const painel = await query.painel(companyUuid, HOJE);
+    expect(painel.alugueisAtrasados).toEqual({ quantidade: 2, total: 2000 });
+  });
+
+  test("lancamentosPendentes conta contrato mesmo_mes sem 2026-11 e mes_seguinte sem 2026-10, ignorando quem já tem", async () => {
+    const dono = await pessoa(companyUuid, "Dono");
+    const inq = await pessoa(companyUuid, "Inq");
+    const novo = (nome: string) => imovel(companyUuid, dono, nome);
+    await contratoModo(companyUuid, inq, await novo("Mesmo sem"), "mesmo_mes");
+    const mesmoCom = await contratoModo(companyUuid, inq, await novo("Mesmo com"), "mesmo_mes");
+    await lancamento(mesmoCom, companyUuid, "2026-11-01", "2026-11-10");
+    await contratoModo(companyUuid, inq, await novo("Seguinte sem"), "mes_seguinte");
+    const seguinteCom = await contratoModo(companyUuid, inq, await novo("Seguinte com"), "mes_seguinte");
+    await lancamento(seguinteCom, companyUuid, "2026-10-01", "2026-11-10");
+    const seguinteApagado = await contratoModo(companyUuid, inq, await novo("Seguinte apagado"), "mes_seguinte");
+    await lancamento(seguinteApagado, companyUuid, "2026-10-01", "2026-11-10", false, true);
+    await contratoModo(companyUuid, inq, await novo("Começa depois"), "mesmo_mes", "2026-12-01");
+    await contratoModo(companyUuid, inq, await novo("Seguinte começa em nov"), "mes_seguinte", "2026-11-01");
+
+    const painel = await query.painel(companyUuid, HOJE);
+    expect(painel.lancamentosPendentes).toEqual({ mesVencimento: "2026-11-01", quantidade: 3 });
+  });
+
+  test("reajustesMes esconde contrato reajustado em 2026-11 e mostra o não reajustado", async () => {
+    const dono = await pessoa(companyUuid, "Dono");
+    const inq = await pessoa(companyUuid, "Inq");
+    const fim = "2030-01-01";
+    const reajustado = await contrato(companyUuid, await imovel(companyUuid, dono, "Reajustado"), inq, { fim, inicio: "2024-11-10", mes: 11 });
+    await contrato(companyUuid, await imovel(companyUuid, dono, "Pendente"), inq, { fim, inicio: "2024-11-10", mes: 11 });
+    const antigo = await contrato(companyUuid, await imovel(companyUuid, dono, "Reajuste antigo"), inq, { fim, inicio: "2024-11-10", mes: 11 });
+    const evento = (contratoUuid: string, data: string, apagado = false) =>
+      dataSource.query(
+        `INSERT INTO imovel_contrato_eventos (uuid, company_uuid, contrato_uuid, tipo, data, descricao, deleted_at) VALUES ($1, $2, $3, 'reajuste', $4, 'Reajuste', $5)`,
+        [uuid(++seq), companyUuid, contratoUuid, data, apagado ? new Date() : null],
+      );
+    await evento(reajustado, "2026-11-05");
+    await evento(antigo, "2025-11-30");
+    const limite = await contrato(companyUuid, await imovel(companyUuid, dono, "Limite"), inq, { fim, inicio: "2024-11-10", mes: 11 });
+    await evento(limite, "2025-12-01");
+    const apagadoC = await contrato(companyUuid, await imovel(companyUuid, dono, "Evento apagado"), inq, { fim, inicio: "2024-11-10", mes: 11 });
+    await evento(apagadoC, "2026-11-05", true);
+
+    const painel = await query.painel(companyUuid, HOJE);
+    expect(painel.reajustesMes.map((c) => c.imovelIdentificacao)).toEqual(["Evento apagado", "Pendente", "Reajuste antigo"]);
   });
 });

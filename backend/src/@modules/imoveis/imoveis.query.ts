@@ -1,5 +1,7 @@
 import { ConnectionHub } from "../shared/connections/connectionHub";
+import { calcularBaixa, situacaoAluguel } from "./alugueis/aluguel.entity";
 import {
+  AluguelSituacao,
   AnexoTipo,
   ContaEsfera,
   ContaResponsavel,
@@ -193,6 +195,7 @@ export type ContratoEventoItem = {
   descricao: string;
   valorAnterior: number | null;
   valorNovo: number | null;
+  percentual: number | null;
   fimAnterior: string | null;
   fimNovo: string | null;
   criadoPorUuid: string | null;
@@ -261,7 +264,101 @@ export type PainelImoveis = {
   reajustesMes: ContratoResumo[];
   imoveisLivres: ImovelLivreResumo[];
   contasVencidas: number;
+  alugueisAtrasados: { quantidade: number; total: number };
+  lancamentosPendentes: { mesVencimento: string; quantidade: number };
 };
+
+export type AluguelItem = {
+  uuid: string;
+  contratoUuid: string;
+  contratoNumero: string | null;
+  inquilinoUuid: string;
+  inquilinoNome: string;
+  imovelUuid: string;
+  imovelIdentificacao: string;
+  proprietarioUuid: string;
+  proprietarioNome: string;
+  competencia: string;
+  vencimento: string;
+  valor: number;
+  multaAtrasoPct: number;
+  jurosMesPct: number;
+  descontoPontualidadePct: number | null;
+  pagoEm: string | null;
+  valorPago: number | null;
+  multaValor: number | null;
+  jurosValor: number | null;
+  descontoValor: number | null;
+  observacoes: string | null;
+  situacao: AluguelSituacao;
+  diasAtraso: number;
+  valorAtualizado: number;
+};
+
+export type ListarAlugueisFiltro = {
+  situacao?: AluguelSituacao;
+  competencia?: string;
+  contratoUuid?: string;
+  inquilinoUuid?: string;
+  imovelUuid?: string;
+  proprietarioUuid?: string;
+  vencimentoDe?: string;
+  vencimentoAte?: string;
+  busca?: string;
+  pagina: number;
+  porPagina: number;
+};
+
+export type AtrasadoPorInquilino = {
+  inquilinoUuid: string;
+  inquilinoNome: string;
+  imoveis: string[];
+  quantidade: number;
+  somaValor: number;
+  somaAtualizado: number;
+  vencimentoMaisAntigo: string;
+};
+
+const COLUNAS_ALUGUEL = `
+        a.uuid,
+        a.contrato_uuid AS "contratoUuid",
+        c.numero AS "contratoNumero",
+        c.inquilino_uuid AS "inquilinoUuid",
+        inq.nome AS "inquilinoNome",
+        c.imovel_uuid AS "imovelUuid",
+        i.identificacao AS "imovelIdentificacao",
+        i.proprietario_uuid AS "proprietarioUuid",
+        prop.nome AS "proprietarioNome",
+        TO_CHAR(a.competencia, 'YYYY-MM-DD') AS competencia,
+        TO_CHAR(a.vencimento, 'YYYY-MM-DD') AS vencimento,
+        a.valor::float8 AS valor,
+        a.multa_atraso_pct::float8 AS "multaAtrasoPct",
+        a.juros_mes_pct::float8 AS "jurosMesPct",
+        a.desconto_pontualidade_pct::float8 AS "descontoPontualidadePct",
+        TO_CHAR(a.pago_em, 'YYYY-MM-DD') AS "pagoEm",
+        a.valor_pago::float8 AS "valorPago",
+        a.multa_valor::float8 AS "multaValor",
+        a.juros_valor::float8 AS "jurosValor",
+        a.desconto_valor::float8 AS "descontoValor",
+        a.observacoes
+`;
+
+const FROM_ALUGUEL = `
+  FROM imovel_alugueis a
+  JOIN imovel_contratos c ON c.uuid = a.contrato_uuid
+  JOIN imovel_imoveis i ON i.uuid = c.imovel_uuid
+  JOIN imovel_pessoas prop ON prop.uuid = i.proprietario_uuid
+  JOIN imovel_pessoas inq ON inq.uuid = c.inquilino_uuid
+`;
+
+type AluguelBruto = Omit<AluguelItem, "situacao" | "diasAtraso" | "valorAtualizado">;
+
+function completarAluguel(a: AluguelBruto, hoje: string): AluguelItem {
+  const situacao = situacaoAluguel(a, hoje);
+  if (situacao === "pago") return { ...a, situacao, diasAtraso: 0, valorAtualizado: a.valorPago ?? a.valor };
+  const calculo = calcularBaixa(a, hoje);
+  return { ...a, situacao, diasAtraso: calculo.diasAtraso, valorAtualizado: calculo.valorPago };
+}
 
 export type ContaItem = {
   uuid: string;
@@ -513,6 +610,7 @@ export class ImoveisQuery {
          e.descricao,
          e.valor_anterior::float8 AS "valorAnterior",
          e.valor_novo::float8 AS "valorNovo",
+         e.percentual::float8 AS percentual,
          TO_CHAR(e.fim_anterior, 'YYYY-MM-DD') AS "fimAnterior",
          TO_CHAR(e.fim_novo, 'YYYY-MM-DD') AS "fimNovo",
          e.criado_por_uuid AS "criadoPorUuid",
@@ -552,6 +650,11 @@ export class ImoveisQuery {
            AND c.indice_reajuste <> 'nenhum'
            AND c.mes_reajuste = EXTRACT(MONTH FROM $2::date)
            AND c.inicio < date_trunc('month', $2::date)
+           AND NOT EXISTS (
+             SELECT 1 FROM imovel_contrato_eventos e
+             WHERE e.contrato_uuid = c.uuid AND e.tipo = 'reajuste' AND e.deleted_at IS NULL
+               AND e.data >= date_trunc('month', $2::date) - INTERVAL '11 months'
+           )
          ORDER BY i.identificacao ASC, c.uuid ASC`,
         [companyUuid, hoje],
       ),
@@ -568,7 +671,161 @@ export class ImoveisQuery {
        WHERE deleted_at IS NULL AND company_uuid = $1 AND pago_em IS NULL AND vencimento < $2::date`,
       [companyUuid, hoje],
     );
-    return { vencidos, vence0a30, vence31a60, vence61a90, reajustesMes, imoveisLivres, contasVencidas };
+    const [atrasados] = await this.connections.database.query(
+      `SELECT COUNT(*)::int AS quantidade, COALESCE(SUM(valor), 0)::float8 AS total FROM imovel_alugueis
+       WHERE deleted_at IS NULL AND company_uuid = $1 AND pago_em IS NULL AND vencimento < $2::date`,
+      [companyUuid, hoje],
+    );
+    const [pendentes] = await this.connections.database.query(
+      `SELECT TO_CHAR(date_trunc('month', $2::date), 'YYYY-MM-DD') AS "mesVencimento", COUNT(c.uuid)::int AS quantidade
+       FROM imovel_contratos c
+       WHERE c.deleted_at IS NULL AND c.company_uuid = $1 AND c.status = 'vigente'
+         AND (date_trunc('month', $2::date) - CASE WHEN c.vencimento_competencia = 'mes_seguinte' THEN INTERVAL '1 month' ELSE INTERVAL '0 month' END)::date
+             >= date_trunc('month', c.inicio)::date
+         AND NOT EXISTS (
+           SELECT 1 FROM imovel_alugueis a
+           WHERE a.contrato_uuid = c.uuid AND a.deleted_at IS NULL
+             AND a.competencia = (date_trunc('month', $2::date) - CASE WHEN c.vencimento_competencia = 'mes_seguinte' THEN INTERVAL '1 month' ELSE INTERVAL '0 month' END)::date
+         )`,
+      [companyUuid, hoje],
+    );
+    return {
+      vencidos,
+      vence0a30,
+      vence31a60,
+      vence61a90,
+      reajustesMes,
+      imoveisLivres,
+      contasVencidas,
+      alugueisAtrasados: { quantidade: atrasados.quantidade, total: atrasados.total },
+      lancamentosPendentes: { mesVencimento: pendentes.mesVencimento, quantidade: pendentes.quantidade },
+    };
+  }
+
+  /** Monta o WHERE dos aluguéis; `$2` é sempre `hoje`. */
+  private filtrarAlugueis(
+    companyUuid: string,
+    hoje: string,
+    filtro: Omit<ListarAlugueisFiltro, "pagina" | "porPagina">,
+  ): { where: string; valores: unknown[] } {
+    const valores: unknown[] = [companyUuid, hoje];
+    // `$2::date IS NOT NULL` mantém o parâmetro `hoje` sempre referenciado (o Postgres exige todos os parâmetros usados).
+    let where = `a.deleted_at IS NULL AND a.company_uuid = $1 AND $2::date IS NOT NULL`;
+    const igual: [string | undefined, string][] = [
+      [filtro.contratoUuid, "a.contrato_uuid"],
+      [filtro.inquilinoUuid, "c.inquilino_uuid"],
+      [filtro.imovelUuid, "c.imovel_uuid"],
+      [filtro.proprietarioUuid, "i.proprietario_uuid"],
+    ];
+    for (const [valor, coluna] of igual) {
+      if (!valor) continue;
+      valores.push(valor);
+      where += ` AND ${coluna} = $${valores.length}`;
+    }
+    if (filtro.situacao === "pago") where += ` AND a.pago_em IS NOT NULL`;
+    if (filtro.situacao === "atrasado") where += ` AND a.pago_em IS NULL AND a.vencimento < $2::date`;
+    if (filtro.situacao === "a_vencer") where += ` AND a.pago_em IS NULL AND a.vencimento >= $2::date`;
+    if (filtro.competencia) {
+      valores.push(filtro.competencia.length === 7 ? `${filtro.competencia}-01` : filtro.competencia);
+      where += ` AND a.competencia = $${valores.length}::date`;
+    }
+    if (filtro.vencimentoDe) {
+      valores.push(filtro.vencimentoDe);
+      where += ` AND a.vencimento >= $${valores.length}::date`;
+    }
+    if (filtro.vencimentoAte) {
+      valores.push(filtro.vencimentoAte);
+      where += ` AND a.vencimento <= $${valores.length}::date`;
+    }
+    const busca = filtro.busca?.trim();
+    if (busca) {
+      valores.push(`%${busca.replace(/[\\%_]/g, "\\$&")}%`);
+      const n = `$${valores.length}`;
+      where += ` AND (inq.nome ILIKE ${n} OR i.identificacao ILIKE ${n} OR c.numero ILIKE ${n})`;
+    }
+    return { where, valores };
+  }
+
+  async listarAlugueis(
+    companyUuid: string,
+    filtro: ListarAlugueisFiltro,
+    hoje: string,
+  ): Promise<{ data: AluguelItem[]; total: number; totalValor: number; totalPago: number; totalAtualizadoEmAberto: number }> {
+    const { where, valores } = this.filtrarAlugueis(companyUuid, hoje, filtro);
+
+    const [meta] = await this.connections.database.query(
+      `SELECT COUNT(*)::int AS total, COALESCE(SUM(a.valor), 0)::float8 AS "totalValor", COALESCE(SUM(a.valor_pago), 0)::float8 AS "totalPago"
+       ${FROM_ALUGUEL} WHERE ${where}`,
+      valores,
+    );
+    const abertos: AluguelBruto[] = await this.connections.database.query(
+      `SELECT a.valor::float8 AS valor, TO_CHAR(a.vencimento, 'YYYY-MM-DD') AS vencimento, a.multa_atraso_pct::float8 AS "multaAtrasoPct",
+              a.juros_mes_pct::float8 AS "jurosMesPct", a.desconto_pontualidade_pct::float8 AS "descontoPontualidadePct"
+       ${FROM_ALUGUEL} WHERE ${where} AND a.pago_em IS NULL`,
+      valores,
+    );
+    const totalAtualizadoEmAberto =
+      Math.round(abertos.reduce((soma, a) => soma + calcularBaixa(a, hoje).valorPago * 100, 0)) / 100;
+
+    const porPagina = Math.max(1, filtro.porPagina);
+    const offset = (Math.max(1, filtro.pagina) - 1) * porPagina;
+    const linhas: AluguelBruto[] = await this.connections.database.query(
+      `SELECT ${COLUNAS_ALUGUEL} ${FROM_ALUGUEL} WHERE ${where}
+       ORDER BY a.vencimento ASC, i.identificacao ASC, a.uuid ASC LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
+      [...valores, porPagina, offset],
+    );
+    return {
+      data: linhas.map((l) => completarAluguel(l, hoje)),
+      total: meta.total,
+      totalValor: meta.totalValor,
+      totalPago: meta.totalPago,
+      totalAtualizadoEmAberto,
+    };
+  }
+
+  async buscarAluguel(companyUuid: string, uuid: string, hoje: string): Promise<AluguelItem | null> {
+    const [linha]: AluguelBruto[] = await this.connections.database.query(
+      `SELECT ${COLUNAS_ALUGUEL} ${FROM_ALUGUEL} WHERE a.deleted_at IS NULL AND a.company_uuid = $1 AND a.uuid = $2`,
+      [companyUuid, uuid],
+    );
+    return linha ? completarAluguel(linha, hoje) : null;
+  }
+
+  /** Aluguéis em aberto e vencidos agrupados por inquilino, do vencimento mais antigo para o mais novo. */
+  async alugueisAtrasados(
+    companyUuid: string,
+    hoje: string,
+    filtro: { proprietarioUuid?: string; imovelUuid?: string },
+  ): Promise<AtrasadoPorInquilino[]> {
+    const { where, valores } = this.filtrarAlugueis(companyUuid, hoje, { ...filtro, situacao: "atrasado" });
+    const linhas: AluguelBruto[] = await this.connections.database.query(
+      `SELECT ${COLUNAS_ALUGUEL} ${FROM_ALUGUEL} WHERE ${where} ORDER BY a.vencimento ASC, i.identificacao ASC, a.uuid ASC`,
+      valores,
+    );
+    const grupos = new Map<string, AtrasadoPorInquilino>();
+    for (const l of linhas) {
+      const item = completarAluguel(l, hoje);
+      let g = grupos.get(item.inquilinoUuid);
+      if (!g) {
+        g = {
+          inquilinoUuid: item.inquilinoUuid,
+          inquilinoNome: item.inquilinoNome,
+          imoveis: [],
+          quantidade: 0,
+          somaValor: 0,
+          somaAtualizado: 0,
+          vencimentoMaisAntigo: item.vencimento,
+        };
+        grupos.set(item.inquilinoUuid, g);
+      }
+      if (!g.imoveis.includes(item.imovelIdentificacao)) g.imoveis.push(item.imovelIdentificacao);
+      g.quantidade += 1;
+      g.somaValor = Math.round((g.somaValor + item.valor) * 100) / 100;
+      g.somaAtualizado = Math.round((g.somaAtualizado + item.valorAtualizado) * 100) / 100;
+    }
+    return [...grupos.values()].sort(
+      (a, b) => a.vencimentoMaisAntigo.localeCompare(b.vencimentoMaisAntigo) || a.inquilinoNome.localeCompare(b.inquilinoNome),
+    );
   }
 
   async listarContas(
