@@ -16,6 +16,7 @@ function camposEditaveis(body: any) {
     numero: body.numero,
     inicio: body.inicio,
     diaVencimento: body.diaVencimento,
+    vencimentoCompetencia: body.vencimentoCompetencia,
     indiceReajuste: body.indiceReajuste,
     mesReajuste: body.mesReajuste,
     multaAtrasoPct: body.multaAtrasoPct,

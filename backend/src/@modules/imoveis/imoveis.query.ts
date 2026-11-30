@@ -12,6 +12,7 @@ import {
   ImovelSituacao,
   ImovelTipo,
   IndiceReajuste,
+  VencimentoCompetencia,
   PessoaPapel,
   PessoaTipo,
 } from "./shared/imoveis.tipos";
@@ -158,6 +159,7 @@ export type ContratoItem = {
   fim: string;
   valorAluguel: number;
   diaVencimento: number;
+  vencimentoCompetencia: VencimentoCompetencia;
   indiceReajuste: IndiceReajuste;
   mesReajuste: number | null;
   multaAtrasoPct: number;
@@ -213,6 +215,7 @@ const COLUNAS_CONTRATO = `
         TO_CHAR(c.fim, 'YYYY-MM-DD') AS fim,
         c.valor_aluguel::float8 AS "valorAluguel",
         c.dia_vencimento AS "diaVencimento",
+        c.vencimento_competencia AS "vencimentoCompetencia",
         c.indice_reajuste AS "indiceReajuste",
         c.mes_reajuste AS "mesReajuste",
         c.multa_atraso_pct::float8 AS "multaAtrasoPct",

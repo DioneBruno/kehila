@@ -16,6 +16,7 @@ import { IncluirContratoRepository } from "../incluirContrato/incluirContratoRep
 import { AlterarContratoUsecase } from "../alterarContrato/alterarContrato.usecase";
 import { AlterarContratoRepository } from "../alterarContrato/alterarContratoRepository";
 import { RegistrarEventoContratoUsecase } from "../registrarEventoContrato/registrarEventoContrato.usecase";
+import { MSG_VENCIMENTO_COMPETENCIA_INVALIDO } from "../contrato.entity";
 import { RegistrarEventoContratoRepository } from "../registrarEventoContrato/registrarEventoContratoRepository";
 
 const companyUuid = "b0a30000-0000-4000-8000-000000000a01";
@@ -157,6 +158,23 @@ describe("Contratos do módulo imóveis", () => {
   afterEach(limpar);
 
   describe("Incluir", () => {
+    test("Inclui contrato sem vencimentoCompetencia -> mesmo_mes", async () => {
+      const { uuid } = await incluir.execute(base());
+      expect((await query.buscarContrato(companyUuid, uuid))?.vencimentoCompetencia).toBe("mesmo_mes");
+    });
+
+    test("Inclui com mes_seguinte e buscarContrato devolve mes_seguinte", async () => {
+      const { uuid } = await incluir.execute(base({ vencimentoCompetencia: "mes_seguinte" }));
+      expect((await query.buscarContrato(companyUuid, uuid))?.vencimentoCompetencia).toBe("mes_seguinte");
+    });
+
+    test("Valor inválido 'antecipado' -> 400 MSG_VENCIMENTO_COMPETENCIA_INVALIDO", async () => {
+      await expect(incluir.execute(base({ vencimentoCompetencia: "antecipado" }))).rejects.toMatchObject({
+        message: MSG_VENCIMENTO_COMPETENCIA_INVALIDO,
+        statusCode: 400,
+      });
+    });
+
     test("Deve incluir contrato: imóvel vira alugado, inquilino/fiador recebem flags, defaults de reajuste, multa e juros", async () => {
       expect(await flags(inquilino)).toEqual({ eh_inquilino: false, eh_fiador: false });
       const { uuid } = await incluir.execute(base({ garantiaTipo: "fiador", fiadorUuid: fiador }));
@@ -334,6 +352,16 @@ describe("Contratos do módulo imóveis", () => {
   });
 
   describe("Alterar", () => {
+    test("Alterar para mes_seguinte grava a coluna", async () => {
+      const { uuid } = await incluir.execute(base());
+      await alterar.execute({ companyUuid, uuid, vencimentoCompetencia: "mes_seguinte" });
+      const [{ v }] = await dataSource.query(`SELECT vencimento_competencia AS v FROM imovel_contratos WHERE uuid = $1`, [uuid]);
+      expect(v).toBe("mes_seguinte");
+      await expect(alterar.execute({ companyUuid, uuid, vencimentoCompetencia: "antecipado" as any })).rejects.toMatchObject({
+        message: MSG_VENCIMENTO_COMPETENCIA_INVALIDO,
+      });
+    });
+
     test("Alterar observações funciona; fim/valorAluguel são rejeitados", async () => {
       const { uuid } = await incluir.execute(base());
       await alterar.execute({ companyUuid, uuid, observacoes: " Chaves com o porteiro ", diaVencimento: 5 });

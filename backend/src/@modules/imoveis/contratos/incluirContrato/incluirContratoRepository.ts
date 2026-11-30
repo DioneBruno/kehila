@@ -56,10 +56,10 @@ export class IncluirContratoRepository {
         await manager.query(
           `
           INSERT INTO imovel_contratos (
-            uuid, company_uuid, imovel_uuid, inquilino_uuid, numero, inicio, fim, valor_aluguel, dia_vencimento,
+            uuid, company_uuid, imovel_uuid, inquilino_uuid, numero, inicio, fim, valor_aluguel, dia_vencimento, vencimento_competencia,
             indice_reajuste, mes_reajuste, multa_atraso_pct, juros_mes_pct, desconto_pontualidade_pct, multa_rescisoria_meses,
             garantia_tipo, garantia_valor, fiador_uuid, status, observacoes
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'vigente', $19)
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 'vigente', $20)
           `,
           [
             p.uuid,
@@ -71,6 +71,7 @@ export class IncluirContratoRepository {
             p.fim,
             p.valorAluguel,
             p.diaVencimento,
+            p.vencimentoCompetencia,
             p.indiceReajuste,
             p.mesReajuste,
             p.multaAtrasoPct,

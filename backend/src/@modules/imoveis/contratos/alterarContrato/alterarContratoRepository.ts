@@ -1,6 +1,6 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
-import { ContratoStatus, GarantiaTipo, IndiceReajuste } from "../../shared/imoveis.tipos";
+import { ContratoStatus, GarantiaTipo, IndiceReajuste, VencimentoCompetencia } from "../../shared/imoveis.tipos";
 import { MSG_CONTRATO_NAO_ENCONTRADO, MSG_CONTRATO_NAO_VIGENTE, MSG_FIADOR_NAO_ENCONTRADO } from "../contrato.entity";
 
 export type ContratoParaAlterar = {
@@ -19,6 +19,7 @@ export type AlterarContratoColunas = Partial<{
   numero: string | null;
   inicio: string;
   dia_vencimento: number;
+  vencimento_competencia: VencimentoCompetencia;
   indice_reajuste: IndiceReajuste;
   mes_reajuste: number | null;
   multa_atraso_pct: number;
@@ -35,6 +36,7 @@ const COLUNAS_PERMITIDAS = [
   "numero",
   "inicio",
   "dia_vencimento",
+  "vencimento_competencia",
   "indice_reajuste",
   "mes_reajuste",
   "multa_atraso_pct",

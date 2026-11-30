@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { ApiError } from "src/@modules/shared/apiError";
 import { textoOpcional } from "../pessoas/pessoa.entity";
 import { garantirUuid } from "../shared/garantirUuid";
-import { GARANTIA_TIPOS, GarantiaTipo, INDICES_REAJUSTE, IndiceReajuste } from "../shared/imoveis.tipos";
+import { GARANTIA_TIPOS, GarantiaTipo, INDICES_REAJUSTE, IndiceReajuste, VENCIMENTOS_COMPETENCIA, VencimentoCompetencia } from "../shared/imoveis.tipos";
 
 export const MSG_IMOVEL_NAO_ENCONTRADO = "Imóvel não encontrado";
 export const MSG_INQUILINO_NAO_ENCONTRADO = "Inquilino não encontrado";
@@ -13,6 +13,7 @@ export const MSG_IMOVEL_NAO_LIVRE = "Imóvel não está livre para locação";
 export const MSG_INQUILINO_PROPRIETARIO = "Inquilino não pode ser o proprietário do imóvel";
 export const MSG_INFORME_FIADOR = "Informe o fiador";
 export const MSG_FIADOR_INQUILINO = "Fiador não pode ser o inquilino";
+export const MSG_VENCIMENTO_COMPETENCIA_INVALIDO = "Vencimento da competência inválido";
 export const MSG_FIM_ANTES_INICIO = "A data de fim deve ser posterior ao início";
 
 /** Nome do índice único parcial que garante um contrato vigente por imóvel (rede de segurança do lock). */
@@ -76,6 +77,11 @@ export function validarMesReajuste(valor: unknown): number | null {
   return numero;
 }
 
+export function validarVencimentoCompetencia(valor: unknown): VencimentoCompetencia {
+  if (!VENCIMENTOS_COMPETENCIA.includes(valor as VencimentoCompetencia)) throw new ApiError(MSG_VENCIMENTO_COMPETENCIA_INVALIDO);
+  return valor as VencimentoCompetencia;
+}
+
 export function validarGarantiaTipo(valor: unknown): GarantiaTipo {
   if (!GARANTIA_TIPOS.includes(valor as GarantiaTipo)) throw new ApiError("Tipo de garantia inválido");
   return valor as GarantiaTipo;
@@ -103,6 +109,7 @@ export type ContratoProps = {
   fim: string;
   valorAluguel: number;
   diaVencimento: number;
+  vencimentoCompetencia: VencimentoCompetencia;
   indiceReajuste: IndiceReajuste;
   mesReajuste: number | null;
   multaAtrasoPct: number;
@@ -123,6 +130,7 @@ export type CriarContratoProps = {
   fim: string;
   valorAluguel: number;
   diaVencimento: number;
+  vencimentoCompetencia?: VencimentoCompetencia | null;
   indiceReajuste: IndiceReajuste;
   mesReajuste?: number | null;
   multaAtrasoPct?: number | null;
@@ -160,6 +168,8 @@ export class ContratoEntity {
       fim,
       valorAluguel: validarValorAluguel(input.valorAluguel),
       diaVencimento: validarDiaVencimento(input.diaVencimento),
+      vencimentoCompetencia:
+        input.vencimentoCompetencia === undefined || input.vencimentoCompetencia === null ? "mesmo_mes" : validarVencimentoCompetencia(input.vencimentoCompetencia),
       indiceReajuste,
       mesReajuste: mesInformado ?? (indiceReajuste !== "nenhum" ? mesDoInicio(inicio) : null),
       multaAtrasoPct: input.multaAtrasoPct === undefined || input.multaAtrasoPct === null ? 2 : validarMultaAtraso(input.multaAtrasoPct),

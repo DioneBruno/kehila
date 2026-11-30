@@ -1,7 +1,7 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { textoOpcional } from "../../pessoas/pessoa.entity";
 import { garantirUuid } from "../../shared/garantirUuid";
-import { GarantiaTipo, IndiceReajuste } from "../../shared/imoveis.tipos";
+import { GarantiaTipo, IndiceReajuste, VencimentoCompetencia } from "../../shared/imoveis.tipos";
 import {
   mesDoInicio,
   MSG_CONTRATO_NAO_ENCONTRADO,
@@ -17,6 +17,7 @@ import {
   validarMesReajuste,
   validarMultaAtraso,
   validarMultaRescisoria,
+  validarVencimentoCompetencia,
 } from "../contrato.entity";
 import { AlterarContratoColunas, AlterarContratoRepository, ContratoParaAlterar } from "./alterarContratoRepository";
 
@@ -30,6 +31,7 @@ export type AlterarContratoInput = {
   numero?: string | null;
   inicio?: string;
   diaVencimento?: number;
+  vencimentoCompetencia?: VencimentoCompetencia;
   indiceReajuste?: IndiceReajuste;
   mesReajuste?: number | null;
   multaAtrasoPct?: number;
@@ -67,6 +69,7 @@ export class AlterarContratoUsecase {
       numero: opcional(input.numero),
       inicio,
       dia_vencimento: input.diaVencimento === undefined ? undefined : validarDiaVencimento(input.diaVencimento),
+      vencimento_competencia: input.vencimentoCompetencia === undefined ? undefined : validarVencimentoCompetencia(input.vencimentoCompetencia),
       indice_reajuste: indiceReajuste,
       mes_reajuste: mesReajuste,
       multa_atraso_pct: input.multaAtrasoPct === undefined ? undefined : validarMultaAtraso(input.multaAtrasoPct),
