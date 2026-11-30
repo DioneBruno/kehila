@@ -1,6 +1,7 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MSG_IMOVEL_COM_CONTAS } from "../../contas/conta.entity";
+import { MSG_IMOVEL_COM_DOCUMENTOS } from "../../documentos/documento.entity";
 import { imovelTemContratoVigente, travarImovel } from "../situacaoImovel";
 
 export class DeletarImovelRepository {
@@ -19,6 +20,11 @@ export class DeletarImovelRepository {
         [companyUuid, uuid],
       );
       if (conta) throw new ApiError(MSG_IMOVEL_COM_CONTAS, 409);
+      const [documento] = await manager.query(
+        `SELECT 1 FROM imovel_documentos WHERE deleted_at IS NULL AND company_uuid = $1 AND imovel_uuid = $2 LIMIT 1`,
+        [companyUuid, uuid],
+      );
+      if (documento) throw new ApiError(MSG_IMOVEL_COM_DOCUMENTOS, 409);
       await manager.query(
         `UPDATE imovel_imoveis SET deleted_at = now(), updated_at = now() WHERE deleted_at IS NULL AND company_uuid = $1 AND uuid = $2`,
         [companyUuid, uuid],

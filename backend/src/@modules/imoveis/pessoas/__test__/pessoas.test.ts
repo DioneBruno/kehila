@@ -8,6 +8,7 @@ import { AlterarPessoaRepository } from "../alterarPessoa/alterarPessoaRepositor
 import { DeletarPessoaUsecase } from "../deletarPessoa/deletarPessoa.usecase";
 import { DeletarPessoaRepository } from "../deletarPessoa/deletarPessoaRepository";
 import { MSG_PESSOA_COM_CONTAS } from "../../contas/conta.entity";
+import { MSG_PESSOA_COM_DOCUMENTOS } from "../../documentos/documento.entity";
 
 const companyUuid = "b0a10000-0000-4000-8000-000000000a01";
 const companyUuidB = "b0a10000-0000-4000-8000-000000000b01";
@@ -41,6 +42,8 @@ describe("Pessoas (PF/PJ) do módulo imóveis", () => {
   });
 
   afterAll(async () => {
+    await dataSource.query(`DELETE FROM imovel_documento_versoes WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
+    await dataSource.query(`DELETE FROM imovel_documentos WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     await dataSource.query(`DELETE FROM imovel_contas WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     await dataSource.query(`DELETE FROM imovel_pessoas WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     await dataSource.query(`DELETE FROM auth_companies WHERE uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
@@ -48,6 +51,8 @@ describe("Pessoas (PF/PJ) do módulo imóveis", () => {
   });
 
   afterEach(async () => {
+    await dataSource.query(`DELETE FROM imovel_documento_versoes WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
+    await dataSource.query(`DELETE FROM imovel_documentos WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     await dataSource.query(`DELETE FROM imovel_contas WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     await dataSource.query(`DELETE FROM imovel_pessoas WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
   });
@@ -189,6 +194,16 @@ describe("Pessoas (PF/PJ) do módulo imóveis", () => {
     );
     await expect(deletar.execute({ companyUuid, uuid })).rejects.toMatchObject({ message: MSG_PESSOA_COM_CONTAS, statusCode: 409 });
     await dataSource.query(`UPDATE imovel_contas SET deleted_at = now() WHERE uuid = 'b0a10000-0000-4000-8000-0000000000c1'`);
+    await deletar.execute({ companyUuid, uuid });
+  });
+  test("excluir pessoa com documento -> 409 MSG_PESSOA_COM_DOCUMENTOS", async () => {
+    const { uuid } = await incluir.execute({ companyUuid, tipo: "PF", documento: CPF, nome: "Dona", ehProprietario: true });
+    await dataSource.query(
+      `INSERT INTO imovel_documentos (uuid, company_uuid, pessoa_uuid, nome) VALUES ('b0a10000-0000-4000-8000-0000000000d1', $1, $2, 'CND')`,
+      [companyUuid, uuid],
+    );
+    await expect(deletar.execute({ companyUuid, uuid })).rejects.toMatchObject({ message: MSG_PESSOA_COM_DOCUMENTOS, statusCode: 409 });
+    await dataSource.query(`UPDATE imovel_documentos SET deleted_at = now() WHERE uuid = 'b0a10000-0000-4000-8000-0000000000d1'`);
     await deletar.execute({ companyUuid, uuid });
   });
 });

@@ -12,6 +12,7 @@ import { AlterarImovelRepository } from "../alterarImovel/alterarImovelRepositor
 import { DeletarImovelUsecase } from "../deletarImovel/deletarImovel.usecase";
 import { DeletarImovelRepository } from "../deletarImovel/deletarImovelRepository";
 import { MSG_IMOVEL_COM_CONTAS } from "../../contas/conta.entity";
+import { MSG_IMOVEL_COM_DOCUMENTOS } from "../../documentos/documento.entity";
 import { IncluirContratoUsecase } from "../../contratos/incluirContrato/incluirContrato.usecase";
 import { IncluirContratoRepository } from "../../contratos/incluirContrato/incluirContratoRepository";
 
@@ -74,6 +75,8 @@ describe("Imóveis do módulo imóveis", () => {
   });
 
   const limpar = async () => {
+    await dataSource.query(`DELETE FROM imovel_documento_versoes WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
+    await dataSource.query(`DELETE FROM imovel_documentos WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     await dataSource.query(`DELETE FROM imovel_conta_anexos WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     await dataSource.query(`DELETE FROM imovel_contas WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     await dataSource.query(`DELETE FROM imovel_contrato_eventos WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
@@ -280,5 +283,16 @@ describe("Imóveis do módulo imóveis", () => {
     );
     await expect(deletar.execute({ companyUuid, uuid })).rejects.toMatchObject({ message: MSG_IMOVEL_COM_CONTAS, statusCode: 409 });
     expect((await buscarLinha(uuid)).deleted_at).toBeNull();
+  });
+  test("excluir imóvel com documento -> 409 MSG_IMOVEL_COM_DOCUMENTOS", async () => {
+    const { uuid } = await incluir.execute(base());
+    await dataSource.query(
+      `INSERT INTO imovel_documentos (uuid, company_uuid, imovel_uuid, nome) VALUES ('b0a20000-0000-4000-8000-0000000000d1', $1, $2, 'AVCB')`,
+      [companyUuid, uuid],
+    );
+    await expect(deletar.execute({ companyUuid, uuid })).rejects.toMatchObject({ message: MSG_IMOVEL_COM_DOCUMENTOS, statusCode: 409 });
+    expect((await buscarLinha(uuid)).deleted_at).toBeNull();
+    await dataSource.query(`UPDATE imovel_documentos SET deleted_at = now() WHERE uuid = 'b0a20000-0000-4000-8000-0000000000d1'`);
+    await deletar.execute({ companyUuid, uuid });
   });
 });

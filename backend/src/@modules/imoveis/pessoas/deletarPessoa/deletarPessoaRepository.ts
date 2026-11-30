@@ -1,6 +1,7 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MSG_PESSOA_COM_CONTAS } from "../../contas/conta.entity";
+import { MSG_PESSOA_COM_DOCUMENTOS } from "../../documentos/documento.entity";
 
 export const MSG_EXCLUIR_PESSOA_VINCULADA = "Não é possível excluir: a pessoa é proprietária de imóvel ou parte de contrato vigente";
 
@@ -35,6 +36,12 @@ export class DeletarPessoaRepository {
         [companyUuid, uuid],
       );
       if (conta) throw new ApiError(MSG_PESSOA_COM_CONTAS, 409);
+
+      const [documento] = await manager.query(
+        `SELECT 1 FROM imovel_documentos WHERE deleted_at IS NULL AND company_uuid = $1 AND pessoa_uuid = $2 LIMIT 1`,
+        [companyUuid, uuid],
+      );
+      if (documento) throw new ApiError(MSG_PESSOA_COM_DOCUMENTOS, 409);
 
       await manager.query(
         `UPDATE imovel_pessoas SET deleted_at = now(), updated_at = now() WHERE deleted_at IS NULL AND company_uuid = $1 AND uuid = $2`,
