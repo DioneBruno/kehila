@@ -9,6 +9,7 @@ import {
   ContaTipo,
   ContratoEventoTipo,
   ContratoStatus,
+  DocumentoSituacao,
   GarantiaTipo,
   ImovelFinalidade,
   ImovelSituacao,
@@ -266,6 +267,8 @@ export type PainelImoveis = {
   contasVencidas: number;
   alugueisAtrasados: { quantidade: number; total: number };
   lancamentosPendentes: { mesVencimento: string; quantidade: number };
+  documentosVencidos: number;
+  documentosVencendo: number;
 };
 
 export type AluguelItem = {
@@ -458,6 +461,86 @@ const FROM_CONTA = `
   LEFT JOIN imovel_imoveis i ON i.uuid = ct.imovel_uuid
   LEFT JOIN imovel_contratos c ON c.uuid = ct.contrato_uuid
   LEFT JOIN imovel_pessoas inq ON inq.uuid = c.inquilino_uuid
+`;
+
+export type DocumentoItem = {
+  uuid: string;
+  nome: string;
+  observacoes: string | null;
+  donoTipo: "imovel" | "pessoa";
+  imovelUuid: string | null;
+  imovelIdentificacao: string | null;
+  pessoaUuid: string | null;
+  pessoaNome: string | null;
+  proprietarioUuid: string;
+  proprietarioNome: string;
+  validade: string | null;
+  situacao: DocumentoSituacao;
+  versaoAtualUuid: string;
+  nomeArquivo: string;
+  enviadoEm: string;
+  versoes: number;
+  createdAt: Date;
+};
+
+export type DocumentoVersaoItem = {
+  uuid: string;
+  validade: string | null;
+  nomeArquivo: string;
+  contentType: string;
+  tamanho: number;
+  enviadoEm: string;
+  enviadoPorNome: string | null;
+};
+
+export type ListarDocumentosFiltro = {
+  imovelUuid?: string;
+  pessoaUuid?: string;
+  proprietarioUuid?: string;
+  situacao?: DocumentoSituacao;
+  busca?: string;
+  pagina: number;
+  porPagina: number;
+};
+
+/** Mesma regra de `situacaoDocumento` (documento.entity). `hoje` é o texto do parâmetro SQL (ex.: "$2"); a validade é a da versão atual (`v`). */
+const situacaoDocumentoSql = (hoje: string) =>
+  `(CASE WHEN v.validade IS NULL THEN 'sem_validade' WHEN v.validade < ${hoje}::date THEN 'vencido' WHEN v.validade <= ${hoje}::date + 29 THEN 'vence_em_breve' ELSE 'em_dia' END)`;
+
+// Joins sem filtro de deleted_at nas pessoas/imóveis (o nome continua aparecendo). A versão atual é a mais recente não excluída;
+// documento sem versão ativa não aparece. Para documento de pessoa, o "proprietário" é a própria pessoa.
+const FROM_DOCUMENTO = `
+  FROM imovel_documentos d
+  JOIN LATERAL (
+    SELECT vv.uuid, vv.validade, vv.nome_arquivo, vv.created_at
+    FROM imovel_documento_versoes vv
+    WHERE vv.documento_uuid = d.uuid AND vv.deleted_at IS NULL
+    ORDER BY vv.created_at DESC, vv.uuid DESC
+    LIMIT 1
+  ) v ON true
+  LEFT JOIN imovel_imoveis i ON i.uuid = d.imovel_uuid
+  LEFT JOIN imovel_pessoas pes ON pes.uuid = d.pessoa_uuid
+  JOIN imovel_pessoas prop ON prop.uuid = COALESCE(d.pessoa_uuid, i.proprietario_uuid)
+`;
+
+const colunasDocumento = (hoje: string) => `
+        d.uuid,
+        d.nome,
+        d.observacoes,
+        (CASE WHEN d.pessoa_uuid IS NOT NULL THEN 'pessoa' ELSE 'imovel' END) AS "donoTipo",
+        d.imovel_uuid AS "imovelUuid",
+        i.identificacao AS "imovelIdentificacao",
+        d.pessoa_uuid AS "pessoaUuid",
+        pes.nome AS "pessoaNome",
+        prop.uuid AS "proprietarioUuid",
+        prop.nome AS "proprietarioNome",
+        TO_CHAR(v.validade, 'YYYY-MM-DD') AS validade,
+        ${situacaoDocumentoSql(hoje)} AS situacao,
+        v.uuid AS "versaoAtualUuid",
+        v.nome_arquivo AS "nomeArquivo",
+        v.created_at AS "enviadoEm",
+        (SELECT COUNT(*)::int FROM imovel_documento_versoes x WHERE x.documento_uuid = d.uuid AND x.deleted_at IS NULL) AS versoes,
+        d.created_at AS "createdAt"
 `;
 
 export class ImoveisQuery {
@@ -691,6 +774,12 @@ export class ImoveisQuery {
          )`,
       [companyUuid, hoje],
     );
+    const [docs] = await this.connections.database.query(
+      `SELECT COUNT(*) FILTER (WHERE ${situacaoDocumentoSql("$2")} = 'vencido')::int AS vencidos,
+              COUNT(*) FILTER (WHERE ${situacaoDocumentoSql("$2")} = 'vence_em_breve')::int AS vencendo
+       ${FROM_DOCUMENTO} WHERE d.deleted_at IS NULL AND d.company_uuid = $1`,
+      [companyUuid, hoje],
+    );
     return {
       vencidos,
       vence0a30,
@@ -701,6 +790,8 @@ export class ImoveisQuery {
       contasVencidas,
       alugueisAtrasados: { quantidade: atrasados.quantidade, total: atrasados.total },
       lancamentosPendentes: { mesVencimento: pendentes.mesVencimento, quantidade: pendentes.quantidade },
+      documentosVencidos: docs.vencidos,
+      documentosVencendo: docs.vencendo,
     };
   }
 
@@ -916,6 +1007,85 @@ export class ImoveisQuery {
         )
       : [];
     return { ...conta, anexos, parcelas };
+  }
+
+  async listarDocumentos(
+    companyUuid: string,
+    filtro: ListarDocumentosFiltro,
+    hoje: string,
+  ): Promise<{ data: DocumentoItem[]; total: number; vencidos: number; vencendo: number }> {
+    const valores: unknown[] = [companyUuid, hoje];
+    // `$2::date IS NOT NULL` mantém o parâmetro `hoje` referenciado também na contagem (o Postgres exige todos os parâmetros usados).
+    let where = `d.deleted_at IS NULL AND d.company_uuid = $1 AND $2::date IS NOT NULL`;
+
+    if (filtro.imovelUuid) {
+      valores.push(filtro.imovelUuid);
+      where += ` AND d.imovel_uuid = $${valores.length}`;
+    }
+    if (filtro.pessoaUuid) {
+      valores.push(filtro.pessoaUuid);
+      where += ` AND d.pessoa_uuid = $${valores.length}`;
+    }
+    if (filtro.proprietarioUuid) {
+      valores.push(filtro.proprietarioUuid);
+      where += ` AND (d.pessoa_uuid = $${valores.length} OR i.proprietario_uuid = $${valores.length})`;
+    }
+    if (filtro.situacao) {
+      valores.push(filtro.situacao);
+      where += ` AND ${situacaoDocumentoSql("$2")} = $${valores.length}`;
+    }
+    const busca = filtro.busca?.trim();
+    if (busca) {
+      valores.push(`%${busca.replace(/[\\%_]/g, "\\$&")}%`);
+      const n = `$${valores.length}`;
+      where += ` AND (d.nome ILIKE ${n} OR i.identificacao ILIKE ${n} OR pes.nome ILIKE ${n})`;
+    }
+
+    const [meta] = await this.connections.database.query(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE ${situacaoDocumentoSql("$2")} = 'vencido')::int AS vencidos,
+              COUNT(*) FILTER (WHERE ${situacaoDocumentoSql("$2")} = 'vence_em_breve')::int AS vencendo
+       ${FROM_DOCUMENTO} WHERE ${where}`,
+      valores,
+    );
+
+    const porPagina = Math.max(1, filtro.porPagina);
+    const offset = (Math.max(1, filtro.pagina) - 1) * porPagina;
+    const data: DocumentoItem[] = await this.connections.database.query(
+      `SELECT ${colunasDocumento("$2")} ${FROM_DOCUMENTO} WHERE ${where}
+       ORDER BY (${situacaoDocumentoSql("$2")} = 'vencido') DESC, v.validade ASC NULLS LAST, d.nome ASC, d.uuid ASC
+       LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
+      [...valores, porPagina, offset],
+    );
+    return { data, total: meta.total, vencidos: meta.vencidos, vencendo: meta.vencendo };
+  }
+
+  async buscarDocumento(companyUuid: string, uuid: string, hoje: string): Promise<(DocumentoItem & { historico: DocumentoVersaoItem[] }) | null> {
+    const [documento]: DocumentoItem[] = await this.connections.database.query(
+      `SELECT ${colunasDocumento("$3")} ${FROM_DOCUMENTO} WHERE d.deleted_at IS NULL AND d.company_uuid = $1 AND d.uuid = $2`,
+      [companyUuid, uuid, hoje],
+    );
+    if (!documento) return null;
+    const historico: DocumentoVersaoItem[] = await this.connections.database.query(
+      `SELECT vv.uuid, TO_CHAR(vv.validade, 'YYYY-MM-DD') AS validade, vv.nome_arquivo AS "nomeArquivo", vv.content_type AS "contentType",
+              vv.tamanho, vv.created_at AS "enviadoEm", u.name AS "enviadoPorNome"
+       FROM imovel_documento_versoes vv
+       LEFT JOIN auth_users u ON u.uuid = vv.enviado_por_uuid
+       WHERE vv.deleted_at IS NULL AND vv.company_uuid = $1 AND vv.documento_uuid = $2
+       ORDER BY vv.created_at DESC, vv.uuid DESC`,
+      [companyUuid, uuid],
+    );
+    return { ...documento, historico };
+  }
+
+  /** Nomes de documento já usados na empresa, mais frequentes primeiro (até 50), para sugestão no formulário. */
+  async nomesDocumentos(companyUuid: string): Promise<string[]> {
+    const linhas: { nome: string }[] = await this.connections.database.query(
+      `SELECT nome FROM imovel_documentos WHERE deleted_at IS NULL AND company_uuid = $1
+       GROUP BY nome ORDER BY COUNT(*) DESC, nome ASC LIMIT 50`,
+      [companyUuid],
+    );
+    return linhas.map((l) => l.nome);
   }
 
   /** Contas não pagas em três faixas que não se sobrepõem: vencidas, hoje..hoje+6 e hoje+7..hoje+29. */

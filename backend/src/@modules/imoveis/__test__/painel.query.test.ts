@@ -48,7 +48,7 @@ async function contrato(
 
 describe("Painel do módulo imóveis", () => {
   const limpar = async () => {
-    for (const tabela of ["imovel_alugueis", "imovel_contrato_eventos", "imovel_contas", "imovel_contratos", "imovel_imoveis", "imovel_pessoas"]) {
+    for (const tabela of ["imovel_documento_versoes", "imovel_documentos", "imovel_alugueis", "imovel_contrato_eventos", "imovel_contas", "imovel_contratos", "imovel_imoveis", "imovel_pessoas"]) {
       await dataSource.query(`DELETE FROM ${tabela} WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     }
   };
@@ -162,7 +162,43 @@ describe("Painel do módulo imóveis", () => {
       contasVencidas: 0,
       alugueisAtrasados: { quantidade: 0, total: 0 },
       lancamentosPendentes: { mesVencimento: "2026-11-01", quantidade: 0 },
+      documentosVencidos: 0,
+      documentosVencendo: 0,
     });
+  });
+
+  test("Painel conta documentos vencidos e vencendo pela versão atual", async () => {
+    const dono = await pessoa(companyUuid, "Dono");
+    const donoB = await pessoa(companyUuidB, "Dono B");
+    const doc = async (company: string, pessoaUuid: string, validades: (string | null)[], apagado = false) => {
+      const id = uuid(++seq);
+      await dataSource.query(`INSERT INTO imovel_documentos (uuid, company_uuid, pessoa_uuid, nome, deleted_at) VALUES ($1, $2, $3, 'Doc', $4)`, [
+        id,
+        company,
+        pessoaUuid,
+        apagado ? new Date() : null,
+      ]);
+      let n = 0;
+      for (const v of validades)
+        await dataSource.query(
+          `INSERT INTO imovel_documento_versoes (uuid, company_uuid, documento_uuid, validade, nome_arquivo, caminho, content_type, tamanho, created_at)
+           VALUES ($1, $2, $3, $4, 'a.pdf', 'c', 'application/pdf', 1, $5)`,
+          [uuid(++seq), company, id, v, `2026-01-0${++n} 10:00:00`],
+        );
+    };
+    await doc(companyUuid, dono, ["2026-11-23"]); // vencido
+    await doc(companyUuid, dono, ["2020-01-01", "2026-11-23"]); // versão nova vencida
+    await doc(companyUuid, dono, ["2026-11-24"]); // vencendo (hoje)
+    await doc(companyUuid, dono, ["2026-12-23"]); // vencendo (hoje+29)
+    await doc(companyUuid, dono, ["2026-12-24"]); // em dia
+    await doc(companyUuid, dono, [null]); // sem validade
+    await doc(companyUuid, dono, ["2020-01-01", "2030-01-01"]); // antiga vencida, nova em dia
+    await doc(companyUuid, dono, ["2020-01-01"], true); // excluído
+    await doc(companyUuidB, donoB, ["2020-01-01"]); // outra empresa
+
+    const painel = await query.painel(companyUuid, HOJE);
+    expect(painel.documentosVencidos).toBe(2);
+    expect(painel.documentosVencendo).toBe(2);
   });
 
   test("Painel conta contas vencidas da empresa", async () => {
