@@ -40,6 +40,9 @@
             filled
             hint="Em branco: usa o texto padrão"
           />
+          <div v-if="emAberto > 0" class="text-caption text-grey-8" data-test="aviso-em-aberto">
+            {{ emAberto }} lançamento(s) em aberto serão atualizados
+          </div>
           <div class="row items-center text-subtitle1 text-weight-bold">
             <div class="col">Valor novo</div>
             <div class="col-auto">{{ valorNovo === null ? "-" : formatarMoeda(valorNovo) }}</div>
@@ -63,7 +66,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, reactive, watch, type PropType } from "vue";
+import { computed, defineComponent, reactive, ref, watch, type PropType } from "vue";
 import type { IndiceReajuste } from "src/@modules/imoveis/contrato.http";
 import { hoje } from "./contaForm.vue";
 import { ImoveisService, formatarMoeda, labelIndice } from "./imoveis.service";
@@ -85,9 +88,15 @@ function lerPercentual(texto: string): number | null {
   return n >= -20 && n <= 100 ? n : null;
 }
 
-/** Mesma conta do backend: valor × (1 + p/100), com 2 casas. */
+/**
+ * Mesma conta do backend: valor × (1 + p/100) em aritmética inteira (centavos × percentual com 4 casas),
+ * meio centavo arredondado para longe do zero (como o ROUND(numeric, 2) do Postgres).
+ */
 function aplicarPercentual(valor: number, percentual: number) {
-  return Math.round(valor * (1 + percentual / 100) * 100) / 100;
+  const centavos = Math.round(valor * 100);
+  const escala = 1_000_000 + Math.round(percentual * 10000);
+  const arredondado = Math.floor((Math.abs(centavos * escala) + 500_000) / 1_000_000);
+  return (centavos < 0 ? -arredondado : arredondado) / 100;
 }
 
 function ultimoDiaDoMes() {
@@ -117,6 +126,29 @@ export default defineComponent({
       return p === null ? null : aplicarPercentual(props.contrato.valorAluguel, p);
     });
 
+    // Competências (YYYY-MM-01) dos lançamentos ainda não pagos do contrato.
+    const competenciasAbertas = ref<string[]>([]);
+    const emAberto = computed(() => {
+      if (!form.data) return 0;
+      const mes = `${form.data.slice(0, 7)}-01`;
+      return competenciasAbertas.value.filter((c) => c >= mes).length;
+    });
+
+    async function carregarAbertos() {
+      competenciasAbertas.value = [];
+      const uuid = props.contrato.uuid;
+      const r = await $service.listarAlugueis({
+        contratoUuid: uuid,
+        ordem: "recentes",
+        pagina: 1,
+        porPagina: 100,
+      });
+      if (!props.modelValue || props.contrato.uuid !== uuid) return;
+      competenciasAbertas.value = (r?.itens ?? [])
+        .filter((a) => a.situacao !== "pago")
+        .map((a) => a.competencia);
+    }
+
     watch(
       () => props.modelValue,
       (aberto) => {
@@ -124,6 +156,7 @@ export default defineComponent({
         form.percentual = "";
         form.data = hoje();
         form.descricao = "";
+        void carregarAbertos();
       },
       { immediate: true },
     );
@@ -150,6 +183,7 @@ export default defineComponent({
       form,
       regraPercentual,
       valorNovo,
+      emAberto,
       fechar,
       salvar,
       ultimoDiaDoMes,

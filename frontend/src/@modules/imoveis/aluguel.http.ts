@@ -39,6 +39,8 @@ export type ListarAlugueisFiltro = {
   vencimentoDe?: string | undefined;
   vencimentoAte?: string | undefined;
   busca?: string | undefined;
+  /** `recentes`: competência decrescente; padrão: vencimento crescente. */
+  ordem?: "recentes" | undefined;
   pagina?: number | undefined;
   porPagina?: number | undefined;
 };

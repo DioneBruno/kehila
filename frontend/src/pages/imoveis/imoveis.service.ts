@@ -799,6 +799,7 @@ export class ImoveisService {
   }
 
   async desfazerPagamentoAluguel(uuid: string) {
+    if (!(await this.$confirmacao.execute("Desfazer a baixa deste aluguel?"))) return false;
     try {
       this.$q.loading.show();
       await this.$aluguelHttp.desfazerPagamento(uuid);

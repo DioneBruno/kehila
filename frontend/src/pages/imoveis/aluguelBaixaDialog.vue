@@ -85,7 +85,7 @@
             type="submit"
             label="Confirmar baixa"
             color="primary"
-            :disable="calculando || total < 0"
+            :disable="calculando || !calculoOk || total < 0"
           />
         </q-card-actions>
       </q-form>
@@ -119,6 +119,8 @@ export default defineComponent({
     });
     const diasAtraso = ref(0);
     const calculando = ref(false);
+    // A última consulta de multa/juros/desconto deu certo; sem isso a baixa não pode ser confirmada.
+    const calculoOk = ref(false);
     // Data da última consulta: respostas de datas anteriores chegam fora de ordem e são descartadas.
     let ultimaData = "";
 
@@ -137,6 +139,7 @@ export default defineComponent({
 
     async function calcular(data: string) {
       ultimaData = data;
+      calculoOk.value = false;
       if (!data) {
         calculando.value = false;
         return;
@@ -146,6 +149,7 @@ export default defineComponent({
       if (ultimaData !== data) return;
       calculando.value = false;
       if (!calculo) return;
+      calculoOk.value = true;
       form.multaValor = String(calculo.multaValor);
       form.jurosValor = String(calculo.jurosValor);
       form.descontoValor = String(calculo.descontoValor);
@@ -179,7 +183,7 @@ export default defineComponent({
     }
 
     async function salvar() {
-      if (calculando.value || total.value < 0) return;
+      if (calculando.value || !calculoOk.value || total.value < 0) return;
       const ok = await $service.registrarPagamentoAluguel(props.aluguel.uuid, {
         pagoEm: form.pagoEm,
         multaValor: numero(form.multaValor),
@@ -197,6 +201,7 @@ export default defineComponent({
       form,
       diasAtraso,
       calculando,
+      calculoOk,
       total,
       regraValor,
       aoMudarData,

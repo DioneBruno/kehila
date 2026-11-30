@@ -181,7 +181,7 @@
           <q-card-section>
             <div class="row items-center q-mb-sm q-col-gutter-sm">
               <p class="col text-subtitle1 text-weight-bold q-ma-none">Aluguéis</p>
-              <div v-if="vigente" class="col-auto row items-center q-gutter-sm">
+              <div class="col-auto row items-center q-gutter-sm">
                 <q-input
                   v-model="mesGerar"
                   label="Competência"
@@ -381,10 +381,11 @@ export default defineComponent({
 
     const mesGerarValido = computed(() => /^\d{4}-(0[1-9]|1[0-2])$/.test(data.mesGerar));
 
-    /** Últimos 12 lançamentos do contrato. */
+    /** Últimos 12 lançamentos do contrato (competência mais recente primeiro). */
     async function carregarAlugueis() {
       const r = await $service.listarAlugueis({
         contratoUuid: uuid.value,
+        ordem: "recentes",
         pagina: 1,
         porPagina: 12,
       });
