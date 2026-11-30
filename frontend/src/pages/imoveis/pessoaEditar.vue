@@ -60,6 +60,8 @@
         </q-card-section>
       </q-card>
     </q-form>
+
+    <documentos-do-vinculo v-if="pessoa" class="q-mt-md" :pessoa-uuid="pessoa.uuid" />
   </q-page>
 </template>
 
@@ -68,12 +70,13 @@ import { computed, defineComponent, onMounted, reactive, ref, toRefs, watch } fr
 import TokenDecode from "src/@modules/auth/tokenDecode";
 import { useRoute } from "vue-router";
 import type { Pessoa, PessoaInput } from "src/@modules/imoveis/pessoa.http";
+import DocumentosDoVinculo from "src/components/DocumentosDoVinculo.vue";
 import PessoaForm, { novaPessoaForm, pessoaFormParaInput } from "./pessoaForm.vue";
 import { ImoveisService, labelPessoaTipo } from "./imoveis.service";
 
 export default defineComponent({
   name: "PessoaEditar",
-  components: { PessoaForm },
+  components: { PessoaForm, DocumentosDoVinculo },
   setup() {
     const $route = useRoute();
     const $service = new ImoveisService();

@@ -237,6 +237,26 @@ export const labelVencimentoCompetencia = (v: VencimentoCompetencia) =>
 export const labelSituacaoDocumento = (v: DocumentoSituacao) => rotulo(DOCUMENTO_SITUACOES, v);
 export const corSituacaoDocumento = (v: DocumentoSituacao) => cor(DOCUMENTO_SITUACOES, v);
 
+/** Dias entre hoje (do navegador) e a validade (AAAA-MM-DD). */
+export function diasParaVencer(validade: string) {
+  const [a, m, d] = validade.split("-").map(Number) as [number, number, number];
+  const agora = new Date();
+  const base = Date.UTC(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  return Math.round((Date.UTC(a, m - 1, d) - base) / 86_400_000);
+}
+
+/** Situação para exibir: "Vence em 15d" quando vence em breve. */
+export function textoSituacaoDocumento(doc: {
+  situacao: DocumentoSituacao;
+  validade: string | null;
+}) {
+  if (doc.situacao === "vence_em_breve" && doc.validade) {
+    const dias = diasParaVencer(doc.validade);
+    return dias <= 0 ? "Vence hoje" : `Vence em ${dias}d`;
+  }
+  return labelSituacaoDocumento(doc.situacao);
+}
+
 export const labelContaTipo = (v: ContaTipo) => rotulo(CONTA_TIPOS, v);
 export const labelEsfera = (v: ContaEsfera) => rotulo(CONTA_ESFERAS, v);
 export const labelResponsavel = (v: ContaResponsavel) => rotulo(CONTA_RESPONSAVEIS, v);
@@ -583,7 +603,10 @@ export class ImoveisService {
     try {
       this.$q.loading.show();
       const response = await this.$contaHttp.gerarParcelas(input);
-      this.$q.notify({ type: "positive", message: `${response.data.uuids.length} parcelas lançadas` });
+      this.$q.notify({
+        type: "positive",
+        message: `${response.data.uuids.length} parcelas lançadas`,
+      });
       return response.data;
     } catch {
       return null;
@@ -620,7 +643,10 @@ export class ImoveisService {
     }
   }
 
-  async registrarPagamentoConta(uuid: string, input: { pagoEm: string; valorPago?: number | null }) {
+  async registrarPagamentoConta(
+    uuid: string,
+    input: { pagoEm: string; valorPago?: number | null },
+  ) {
     try {
       this.$q.loading.show();
       await this.$contaHttp.registrarPagamento(uuid, input);
@@ -935,6 +961,12 @@ export class ImoveisService {
     } catch {
       return null;
     }
+  }
+
+  /** Abre a versão (URL assinada) em nova aba. */
+  async abrirVersaoDocumento(uuid: string, versaoUuid: string) {
+    const r = await this.urlVersaoDocumento(uuid, versaoUuid);
+    if (r?.url) window.open(r.url, "_blank");
   }
 
   async removerVersaoDocumento(uuid: string, versaoUuid: string) {

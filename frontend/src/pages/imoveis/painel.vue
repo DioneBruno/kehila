@@ -74,6 +74,26 @@
       </div>
     </div>
 
+    <q-card
+      v-if="painel"
+      flat
+      bordered
+      v-ripple
+      class="cursor-pointer q-mb-md"
+      :class="{ 'bg-red-1': painel.documentosVencidos > 0 }"
+      @click="abrirDocumentos"
+    >
+      <q-card-section class="row items-center q-py-sm">
+        <q-icon name="folder_open" size="sm" color="grey-7" class="q-mr-sm" />
+        <span class="text-weight-medium">
+          Documentos vencidos (<span
+            :class="painel.documentosVencidos > 0 ? 'text-negative text-weight-bold' : ''"
+            >{{ painel.documentosVencidos }}</span
+          >) · vencem em 30 dias ({{ painel.documentosVencendo }})
+        </span>
+      </q-card-section>
+    </q-card>
+
     <q-banner
       v-if="painel && painel.lancamentosPendentes.quantidade > 0"
       rounded
@@ -249,6 +269,10 @@ export default defineComponent({
       void $router.push({ name: "imoveis.alugueis", query: { situacao: "atrasado" } });
     }
 
+    function abrirDocumentos() {
+      void $router.push({ name: "imoveis.documentos", query: { situacao: "vencido" } });
+    }
+
     function abrirAgenda() {
       void $router.push({ name: "imoveis.agenda" });
     }
@@ -260,6 +284,7 @@ export default defineComponent({
       linhas,
       carregar,
       abrirAgenda,
+      abrirDocumentos,
       abrirAtrasados,
       formatarMoeda,
       labelCompetencia,

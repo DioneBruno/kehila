@@ -30,6 +30,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { label: "Contratos", icon: "description", route: "imoveis.contratos", modulo: "imoveis" },
   { label: "Aluguéis", icon: "payments", route: "imoveis.alugueis", modulo: "imoveis" },
   { label: "Contas", icon: "receipt_long", route: "imoveis.contas", modulo: "imoveis" },
+  { label: "Documentos", icon: "folder_open", route: "imoveis.documentos", modulo: "imoveis" },
   { label: "Inquilinos", icon: "people", route: "imoveis.inquilinos", modulo: "imoveis" },
   { label: "ADMIN", type: "section", modulo: "admin" },
   { label: "Empresas", icon: "domain", route: "admin.empresas", modulo: "admin" },

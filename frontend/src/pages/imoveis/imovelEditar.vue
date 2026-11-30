@@ -159,6 +159,10 @@
       <div class="col-12">
         <contas-do-vinculo :imovel-uuid="imovel.uuid" />
       </div>
+
+      <div class="col-12">
+        <documentos-do-vinculo :imovel-uuid="imovel.uuid" />
+      </div>
     </div>
   </q-page>
 </template>
@@ -169,6 +173,7 @@ import TokenDecode from "src/@modules/auth/tokenDecode";
 import { useRoute } from "vue-router";
 import type { ImovelDetalhe } from "src/@modules/imoveis/imovel.http";
 import ContasDoVinculo from "src/components/ContasDoVinculo.vue";
+import DocumentosDoVinculo from "src/components/DocumentosDoVinculo.vue";
 import ImovelForm, { imovelFormParaInput, novoImovelForm } from "./imovelForm.vue";
 import {
   ImoveisService,
@@ -181,7 +186,7 @@ import {
 
 export default defineComponent({
   name: "ImovelEditar",
-  components: { ImovelForm, ContasDoVinculo },
+  components: { ImovelForm, ContasDoVinculo, DocumentosDoVinculo },
   setup() {
     const $route = useRoute();
     const $service = new ImoveisService();
