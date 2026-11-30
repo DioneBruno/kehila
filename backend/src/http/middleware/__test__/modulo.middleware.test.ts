@@ -22,6 +22,7 @@ import { ImoveisController } from "src/http/imoveis/imoveis.controller";
 import { ContratosController } from "src/http/imoveis/contratos.controller";
 import { PainelController } from "src/http/imoveis/painel.controller";
 import { ContasController } from "src/http/imoveis/contas.controller";
+import { DocumentosController } from "src/http/imoveis/documentos.controller";
 import { AlugueisController } from "src/http/imoveis/alugueis.controller";
 import { JwtAuthMiddleware } from "src/http/middleware/jwtAuth.middleware";
 import { AdminMiddleware, InternoMiddleware } from "src/http/middleware/perfil.middleware";
@@ -172,11 +173,19 @@ describe("matriz de rotas", () => {
     for (const a of configurar(modulo)) expect(a.middlewares).not.toContain(ModuloIgrejaMiddleware);
   });
 
-  test("ImoveisModule aplica JwtAuth, Interno e ModuloImoveis, nessa ordem, nos cinco controllers", () => {
+  test("ImoveisModule aplica JwtAuth, Interno e ModuloImoveis, nessa ordem, nos sete controllers", () => {
     const aplicados = configurar(ImoveisModule);
     expect(aplicados).toHaveLength(1);
     expect(aplicados[0].middlewares).toEqual([JwtAuthMiddleware, InternoMiddleware, ModuloImoveisMiddleware]);
-    expect(aplicados[0].rotas).toEqual([PessoasController, ImoveisController, ContratosController, PainelController, ContasController, AlugueisController]);
+    expect(aplicados[0].rotas).toEqual([
+      PessoasController,
+      ImoveisController,
+      ContratosController,
+      PainelController,
+      ContasController,
+      AlugueisController,
+      DocumentosController,
+    ]);
   });
 
   test("AdminModule aplica JwtAuth, Admin e ModuloAdmin, nessa ordem, no AdminEmpresaController", () => {

@@ -478,7 +478,7 @@ export type DocumentoItem = {
   situacao: DocumentoSituacao;
   versaoAtualUuid: string;
   nomeArquivo: string;
-  enviadoEm: string;
+  enviadoEm: Date;
   versoes: number;
   createdAt: Date;
 };
@@ -489,7 +489,7 @@ export type DocumentoVersaoItem = {
   nomeArquivo: string;
   contentType: string;
   tamanho: number;
-  enviadoEm: string;
+  enviadoEm: Date;
   enviadoPorNome: string | null;
 };
 
