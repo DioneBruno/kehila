@@ -20,6 +20,8 @@ export type RegistrarEventoContratoOutput = {
   uuid: string;
 };
 
+export const MSG_EVENTO_REAJUSTE_ROTA = "Use a ação de reajuste para reajustar o contrato";
+
 const vazio = (valor: unknown) => valor === undefined || valor === null || valor === "";
 
 export class RegistrarEventoContratoUsecase {
@@ -29,6 +31,7 @@ export class RegistrarEventoContratoUsecase {
     if (!input.companyUuid) throw new ApiError("Empresa não identificada", 401);
     const contratoUuid = garantirUuid(input.contratoUuid, MSG_CONTRATO_NAO_ENCONTRADO);
     if (!CONTRATO_EVENTO_TIPOS.includes(input.tipo)) throw new ApiError("Tipo de evento inválido");
+    if (input.tipo === "reajuste") throw new ApiError(MSG_EVENTO_REAJUSTE_ROTA);
     const tipo = input.tipo;
     const data = validarData(input.data, "Data do evento inválida");
     const descricao = textoOpcional(input.descricao);
