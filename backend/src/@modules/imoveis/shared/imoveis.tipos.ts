@@ -51,3 +51,6 @@ export const VENCIMENTOS_COMPETENCIA: VencimentoCompetencia[] = ["mesmo_mes", "m
 
 export type AluguelSituacao = "a_vencer" | "atrasado" | "pago";
 export const ALUGUEL_SITUACOES: AluguelSituacao[] = ["a_vencer", "atrasado", "pago"];
+
+export type DocumentoSituacao = "vencido" | "vence_em_breve" | "em_dia" | "sem_validade";
+export const DOCUMENTO_SITUACOES: DocumentoSituacao[] = ["vencido", "vence_em_breve", "em_dia", "sem_validade"];
