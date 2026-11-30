@@ -36,6 +36,7 @@ Gestão de imóveis para escritórios de contabilidade/imobiliárias. Checklist 
 - [x] 3. Reajuste anual do aluguel (percentual digitado, histórico no contrato)
 - [~] 4. Boletos — **parcial**: há o lançamento mensal do aluguel, mas sem emissão de boleto
 - [x] 5. Recebimentos, inadimplência, multas, juros e descontos (baixa manual e lista de atrasos)
+- [x] 9. Documentação cadastral, fiscal e patrimonial (documentos do imóvel e da pessoa, versões e controle de validade)
 
 ## Tecnologias
 

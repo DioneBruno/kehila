@@ -1,11 +1,11 @@
 # Imóveis (frontend)
 
 - HTTP + tipos: `src/@modules/imoveis/` — `pessoa.http.ts`, `imovel.http.ts`, `contrato.http.ts`,
-  `painel.http.ts`, `conta.http.ts` (contas, agenda, pagamento, anexos), `aluguel.http.ts` (lançamentos, baixa, atrasados; a geração por contrato e o reajuste ficam em `contrato.http.ts`)
+  `painel.http.ts`, `conta.http.ts` (contas, agenda, pagamento, anexos), `aluguel.http.ts` (lançamentos, baixa, atrasados; a geração por contrato e o reajuste ficam em `contrato.http.ts`), `documento.http.ts` (documentos, versões, nomes, URL assinada)
 - Service: `pages/imoveis/imoveis.service.ts` — CRUD com loading/notify de sucesso e as listas de
   opções (`PESSOA_TIPOS`, `PAPEIS`, `IMOVEL_TIPOS`, `IMOVEL_FINALIDADES`, `IMOVEL_SITUACOES`,
-  `INDICES_REAJUSTE`, `GARANTIA_TIPOS`, `CONTA_TIPOS`…) e formatadores (`formatarMoeda`, `formatarData`, `labelIndice`, `labelConta`, `labelContaSituacao`…), `ALUGUEL_SITUACOES`, `VENCIMENTOS_COMPETENCIA` (+ `labelAluguelSituacao`, `corAluguelSituacao`, `labelVencimentoCompetencia`, `labelCompetencia`) e os métodos de contas (listar, agenda, pagar, anexos) e de aluguéis (listar, gerar, alterar, excluir, calcular/registrar/desfazer baixa, atrasados, gerar do contrato, reajustar)
-- Boot: `boot/imoveis.boot.ts` → `provide("pessoaHttp" | "imovelHttp" | "contratoHttp" | "painelHttp" | "contaHttp" | "aluguelHttp")`
+  `INDICES_REAJUSTE`, `GARANTIA_TIPOS`, `CONTA_TIPOS`…) e formatadores (`formatarMoeda`, `formatarData`, `labelIndice`, `labelConta`, `labelContaSituacao`…), `ALUGUEL_SITUACOES`, `VENCIMENTOS_COMPETENCIA` (+ `labelAluguelSituacao`, `corAluguelSituacao`, `labelVencimentoCompetencia`, `labelCompetencia`) e os métodos de contas (listar, agenda, pagar, anexos), de aluguéis (listar, gerar, alterar, excluir, calcular/registrar/desfazer baixa, atrasados, gerar do contrato, reajustar) e de documentos (listar, buscar, nomes, incluir, alterar, excluir, nova versão, abrir/remover versão), com `DOCUMENTO_SITUACOES`, `corSituacaoDocumento` e `textoSituacaoDocumento`
+- Boot: `boot/imoveis.boot.ts` → `provide("pessoaHttp" | "imovelHttp" | "contratoHttp" | "painelHttp" | "contaHttp" | "aluguelHttp" | "documentoHttp")`
   (registrado em `quasar.config.ts`)
 - Backend: [imóveis](../../backend/modulos/imoveis.md)
 
@@ -27,6 +27,7 @@
 | `imoveis.contas` (`/imoveis/contas`) | `contaListar.vue` | lista com os filtros da API (tipo, categoria, proprietário, imóvel, situação, responsável, período, busca), totais do filtro (`totalValor`/`totalPago`) e paginação; lê os filtros da query da rota |
 | `imoveis.contas.criar` | `contaIncluir.vue` + `contaForm.vue` | nova conta ou **gerar em parcelas**; aceita `?imovelUuid=` e `?contratoUuid=` pré-preenchidos |
 | `imoveis.contas.detalhe` | `contaEditar.vue` + `contaForm.vue` | dados e situação, edição, pagamento (registrar/desfazer), anexos, links para as outras parcelas do grupo, exclusão (admin) |
+| `imoveis.documentos` (`/imoveis/documentos`) | `documentoListar.vue` + `documentoIncluirDialog.vue`, `documentoVersaoDialog.vue`, `documentoDetalheDialog.vue` | lista com situação e vencimentos, ver [Documentos](#documentos) |
 
 **Formulário da conta** (`contaForm.vue`): tipo → categoria (e esfera, se guia; a categoria pré-preenche a
 esfera: carnê-leão/DARF/DAS/GPS federal, ITCMD estadual, ISS/ITBI municipal, trocável) → imóvel
@@ -90,9 +91,52 @@ reajustados nos últimos 12 meses somem da lista.
 `pessoaForm.vue`, `imovelForm.vue` e `contratoForm.vue` seguem o padrão do projeto
 (`novo<X>Form()` / `<x>FormParaInput()`, vazio → `null`).
 
+## Documentos
+
+Backend: [documentos do imóvel](../../backend/modulos/imoveis.md#documentos-do-imóvel).
+
+**Tela Documentos** (`documentoListar.vue`, rota `imoveis.documentos` em `/imoveis/documentos`, menu
+IMÓVEIS depois de Contas):
+
+- Filtros: busca (nome do documento, imóvel ou pessoa), proprietário, imóvel, pessoa e situação (os três
+  seletores buscam na API enquanto se digita); chips removíveis para os filtros ativos. Os filtros
+  iniciais vêm da query da rota (`busca`, `proprietarioUuid`, `imovelUuid`, `pessoaUuid`, `situacao`:
+  o painel, o menu e "Ver todos" linkam assim) e seguir um link estando já na tela reaplica a query.
+  Mudar um filtro **na tela não atualiza a URL**.
+- Cards **Vencidos**, **Vencem em 30 dias** e **Total**: clicar filtra a lista por situação. Eles contam
+  **sem** o filtro de situação (segunda requisição com `porPagina: 1`), então não zeram ao filtrar; o
+  `meta` da API, em contrapartida, respeita todos os filtros.
+- Tabela paginada (cartões no mobile) com documento, dono (imóvel ou pessoa), validade e situação
+  ("Vence em 15d" / "Vence hoje" quando vence em breve; vencidos em vermelho). Ações por linha:
+  **Abrir** (versão atual), **Nova versão** e **Detalhe**.
+
+**Diálogos:**
+
+- `documentoIncluirDialog.vue` (**Novo documento**): dono (imóvel ou pessoa, com busca; pré-preenchido e
+  travado quando aberto a partir de um imóvel/pessoa), nome (campo com sugestões de `/nomes`, aceita
+  texto novo), validade, observações e arquivo (PDF, PNG ou JPG, até 10 MB; o erro de tamanho/formato
+  vem da API).
+- `documentoVersaoDialog.vue` (**Nova versão**): arquivo e validade (vazia = não vence).
+- `documentoDetalheDialog.vue`: dados com edição de nome, validade (corrige a versão atual) e
+  observações; histórico de versões (arquivo, quem e quando enviou, validade, **Atual** na mais recente)
+  com **Abrir** e **Remover** (só se há mais de uma versão); **Excluir documento** só aparece para admin
+  (`TokenDecode`) e pede confirmação.
+
+**Abrir:** `abrirVersaoDocumento` abre uma aba em branco **antes** da requisição (para o navegador não
+bloquear o pop-up) e redireciona para a URL assinada de 5 min; se a URL falha, fecha a aba.
+
+**Componente `components/DocumentosDoVinculo.vue`:** seção "Documentos" em `imovelEditar.vue`
+(`imovelUuid`) e `pessoaEditar.vue` (`pessoaUuid`). Lista até 20 documentos com validade e situação,
+**Abrir**, **Nova versão**, **Detalhe**, **Novo documento** (já com o dono) e **Ver todos (N)** (abre
+Documentos filtrada por `imovelUuid` ou `pessoaUuid`). A seção da pessoa mostra **só os documentos da
+própria pessoa**, não os dos imóveis dela; o filtro `proprietarioUuid` da tela Documentos inclui os dois.
+
+**Painel (`painel.vue`):** card "Documentos vencidos (N) · vencem em 30 dias (M)" que abre Documentos
+com `situacao=vencido`.
+
 ## Menu por módulo
 
-O menu IMÓVEIS fica: Painel · **Agenda** · Proprietários · Imóveis · Contratos · **Aluguéis** · **Contas** · Inquilinos.
+O menu IMÓVEIS fica: Painel · **Agenda** · Proprietários · Imóveis · Contratos · **Aluguéis** · **Contas** · **Documentos** · Inquilinos.
 
 `layouts/menu.ts` define `MENU_ITEMS` (cada item pode ter `modulo: "igreja" | "imoveis"`) e
 `filtrarMenu(itens, modulos, isAdmin, isInterno)`:
@@ -121,4 +165,7 @@ empresa sem `igreja` mas com `imoveis` para `imoveis.painel`.
 - Aluguéis: a verificação manual das telas no navegador ainda não foi feita (ver
   [pendências](../../pendencias.md#imóveis--aluguéis)). Baixa e "valor atualizado" usam o "hoje" do
   navegador na tela, mas o servidor recalcula com o dele.
+- Documentos: a verificação manual das telas no navegador ainda não foi feita; a tela não guarda filtros
+  na URL, não descarta resposta atrasada da lista e, se o navegador bloquear o pop-up ao **Abrir**, não
+  há aviso. Ver [pendências](../../pendencias.md#imóveis--documentos).
 - Dev: `quasar prepare` e `vue-tsc` exigem **Node ≥ 22.22** (requisito do `@quasar/app-vite`).

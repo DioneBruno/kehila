@@ -90,6 +90,7 @@ Todas com `uuid`, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), `cr
 | `imovel_contas` | ver [Contas do imóvel](#contas-do-imóvel) |
 | `imovel_conta_anexos` | idem |
 | `imovel_alugueis` | ver [Aluguéis](#aluguéis) |
+| `imovel_documentos` / `imovel_documento_versoes` | ver [Documentos do imóvel](#documentos-do-imóvel) |
 | `imovel_contrato_eventos` | `contrato_uuid` (cascade), `tipo` (`renovacao/aditivo/encerramento/rescisao/reajuste`), `data`, `descricao`, `valor_anterior/novo`, `fim_anterior/novo`, `percentual decimal(7,4)` (só no reajuste), `criado_por_uuid` (FK `auth_users`, `SET NULL`) |
 
 Índice único parcial **`UQ_imovel_contratos_imovel_vigente`**: no máximo **um contrato vigente por
@@ -170,6 +171,7 @@ Resposta: `{ success: true, data, meta? }`. Listas: `pagina` (1-based, padrão 1
 | `POST /imoveis/contratos/:uuid/alugueis` | `GerarAlugueisUsecase.porContrato` | gera o lançamento de uma competência; ver [Aluguéis](#aluguéis) |
 | `POST /imoveis/contratos/:uuid/reajuste` | `AplicarReajusteUsecase` | ver [Reajuste](#reajuste) |
 | `/imoveis/alugueis/...` | `AlugueisController` | 9 rotas, ver [Aluguéis](#aluguéis) |
+| `/imoveis/documentos/...` | `DocumentosController` | 9 rotas, ver [Documentos do imóvel](#documentos-do-imóvel) |
 
 Controllers montam o input **campo a campo** (nunca `...body`); `company_uuid` vem do token. Exceção: o `ContasController` e o `AlugueisController` (só no `PATCH`/baixa) espalham o corpo primeiro (`...body`) e colocam `companyUuid`, `uuid` e `hoje` por último, para que o cliente nunca os sobrescreva.
 
@@ -197,6 +199,9 @@ Campos dos aluguéis:
   essa competência) e ainda não têm.
 - `reajustesMes` agora **esconde** contratos que já têm evento `reajuste` com `data` no mês corrente
   ou nos 11 meses anteriores (o mesmo prazo mínimo de 12 meses do reajuste).
+
+Documentos: `documentosVencidos` e `documentosVencendo` são **contagens** (números) dos documentos da
+empresa toda cuja versão atual está `vencido` / `vence_em_breve` (ver [Documentos do imóvel](#documentos-do-imóvel)).
 
 Ordenação: `fim`, identificação do imóvel, uuid.
 
@@ -435,6 +440,81 @@ Filtros inválidos → 400 com mensagem própria (`"Situação inválida"`, data
 query repetida (`?situacao=a&situacao=b`) também é 400; UUID malformado → 404 da entidade
 (`"Lançamento não encontrado"`, etc.).
 
+## Documentos do imóvel
+
+Arquivo dos documentos de um **imóvel** ou de uma **pessoa** (proprietário, inquilino, fiador), com nome
+livre, arquivo e validade opcional, para que a certidão que vence não passe despercebida. "Atualizar" é
+enviar uma **nova versão**: a anterior fica no histórico e a validade que vale é a da versão mais
+recente. O sistema só guarda e mostra: não avisa por e-mail/SMS, não emite certidão e não calcula
+validade. Código em `@modules/imoveis/documentos/` (`documento.entity.ts` com validações, mensagens e a
+regra da situação; `documentos.repository.ts` com as transações; `documentos.usecases.ts`, um use case
+por ação); leitura em `ImoveisQuery` (`listarDocumentos`, `buscarDocumento`, `nomesDocumentos`, `painel`);
+HTTP em `http/imoveis/documentos.controller.ts`. Lista fixa `DOCUMENTO_SITUACOES` em
+`shared/imoveis.tipos.ts`.
+
+### Tabelas e migrations
+
+| Migration (`@infra/database/migrations/imoveis/`) | O que faz |
+|---|---|
+| `1792000001000-create-imovel_documentos` | cria `imovel_documentos`: `imovel_uuid` ou `pessoa_uuid` (FKs), `nome` varchar(120), `observacoes`. CHECK `CK_imovel_documentos_dono`: exatamente um dos dois donos. Índices parciais (`deleted_at IS NULL`) por imóvel, pessoa e `(company_uuid, nome)` |
+| `1792000001100-create-imovel_documento_versoes` | cria `imovel_documento_versoes`: `documento_uuid`, `validade` (date, nula = não vence), `nome_arquivo` (só exibição), `caminho` (chave no bucket), `content_type`, `tamanho`, `enviado_por_uuid` (`auth_users`, nulo permitido). Índice parcial `(documento_uuid, created_at DESC)` |
+
+Não há coluna "versão atual": é a versão não excluída mais recente (`created_at DESC, uuid DESC`).
+
+### Regras
+
+- **Dono:** exatamente um de `imovelUuid` / `pessoaUuid` (nenhum: 400 "Informe o imóvel ou a pessoa do
+  documento"; os dois: 400 "O documento é de um imóvel ou de uma pessoa, não dos dois"). Imóvel ou pessoa
+  inexistente na empresa: 404. Ao incluir, o dono é travado com `FOR UPDATE` (mesma ordem das contas),
+  o que serializa com a exclusão dele. O dono não muda depois.
+- **Nome:** obrigatório, até 120 caracteres, espaços nas pontas removidos. **Validade:** data válida
+  ou vazia; pode ser passada (o documento já nasce "vencido").
+- **Arquivo:** obrigatório ao incluir e em cada versão; mesmas regras dos anexos das contas
+  (`validarArquivoAnexo`: PDF, PNG ou JPG, até 10 MB, formato conferido pelos bytes; arquivo grande vira
+  400 pelo `ArquivoGrandeInterceptor`). Caminho
+  `empresas/<company>/imoveis/documentos/<documento>/<versao>.<ext>`. Ordem: envia ao bucket e depois
+  grava o registro, dentro da transação (arquivo órfão no bucket é aceito).
+- **Incluir** grava documento e primeira versão na mesma transação. **Nova versão** trava o documento e
+  grava a versão com a validade informada; vazia = não vence (**não herda** a validade da anterior).
+- **Editar (PATCH):** `nome` e `observacoes` do documento; `validade` corrige a **versão atual** (só
+  quando a chave vem no corpo).
+- **Remover versão:** soft delete; a única versão → 409 "Não é possível remover a única versão: exclua o
+  documento". Removida a atual, a anterior volta a valer. Qualquer usuário interno.
+- **Excluir documento:** soft delete do documento e de todas as versões; só admin (`exigirAdmin`).
+- **Bloqueios:** excluir pessoa ou imóvel com documentos (não excluídos) → 409 ("Não é possível excluir:
+  há documentos desta pessoa" / "Não é possível excluir imóvel com documentos"). A checagem fica em
+  `DeletarPessoaRepository` e `DeletarImovelRepository`, depois do lock que a exclusão já faz.
+- **Download:** URL assinada de 5 minutos, gerada na hora; devolve `{ url, nomeArquivo }`.
+
+### Situação
+
+Derivada da validade da versão atual com o `hoje` de `ApiDate` (mesma fonte das contas e aluguéis; em
+produção `TZ` precisa estar definido): sem validade → `sem_validade`; `validade < hoje` → `vencido`;
+`validade` até `hoje + 29` → `vence_em_breve` (janela de 30 dias, hoje incluído); senão `em_dia`. A regra
+existe em duas cópias que precisam andar juntas: `situacaoDocumento` (TypeScript) e `situacaoDocumentoSql`
+(`imoveis.query.ts`).
+
+### Rotas
+
+`DocumentosController`, mesmos middlewares de `/imoveis/*`; resposta `success/data/meta`.
+
+| Método e rota | Notas |
+|---|---|
+| `GET /imoveis/documentos` | filtros `imovelUuid`, `pessoaUuid`, `proprietarioUuid`, `situacao`, `busca` (nome do documento, identificação do imóvel, nome da pessoa), `pagina`/`porPagina` (máx. 100). `proprietarioUuid` traz os documentos da própria pessoa **e** os dos imóveis dela. Ordem: vencidos primeiro, depois validade (nulas por último), nome e uuid. Cada item traz dono (`donoTipo`, imóvel/pessoa), proprietário, validade, situação, versão atual (`versaoAtualUuid`, `nomeArquivo`, `enviadoEm`) e `versoes`. `meta`: `total`, `vencidos`, `vencendo` — **respeitam todos os filtros**, inclusive `situacao` |
+| `GET /imoveis/documentos/nomes` | nomes já usados na empresa (distintos, mais usados primeiro, até 50) |
+| `POST /imoveis/documentos` | 201 `{ uuid }`; multipart: `arquivo`, `nome`, `imovelUuid` **ou** `pessoaUuid`, `validade?`, `observacoes?` |
+| `GET /imoveis/documentos/:uuid` | detalhe com o histórico de versões (mais recente primeiro, com quem enviou) |
+| `PATCH /imoveis/documentos/:uuid` | `nome`, `observacoes`, `validade` (da versão atual) |
+| `DELETE /imoveis/documentos/:uuid` | só admin |
+| `POST /imoveis/documentos/:uuid/versoes` | 201 `{ uuid }`; multipart: `arquivo`, `validade?` |
+| `GET /imoveis/documentos/:uuid/versoes/:versaoUuid/url` | URL assinada |
+| `DELETE /imoveis/documentos/:uuid/versoes/:versaoUuid` | remove a versão (não a única) |
+
+`nomes` vem antes de `:uuid` no controller. Filtros inválidos → 400 com mensagem própria
+(`"Situação inválida"`); query repetida (`?situacao=a&situacao=b`) também é 400; UUID malformado → 404 da
+entidade (`"Documento não encontrado"`, `"Versão não encontrada"`, `"Imóvel não encontrado"`,
+`"Pessoa não encontrada"`).
+
 ## Concorrência e travas (mantenha a ordem)
 
 Criação de contrato, eventos, exclusão de imóvel/pessoa e mudança de situação do imóvel rodam em
@@ -446,7 +526,9 @@ nessas tabelas, respeite essa ordem.
 - `IncluirContrato`: trava imóvel → exige `livre` → trava pessoas → liga flags → insere → imóvel `alugado`.
 - `RegistrarEventoContrato`: trava o contrato → decide sobre o estado travado → grava evento →
   (se encerra) contrato e imóvel.
-- `DeletarImovel`/`AlterarImovel` travam o imóvel; `DeletarPessoa` trava a pessoa e checa vínculos.
+- `DeletarImovel`/`AlterarImovel` travam o imóvel; `DeletarPessoa` trava a pessoa e checa vínculos
+  (inclusive contas e documentos ativos). Incluir documento trava o dono (imóvel ou pessoa); nova versão,
+  editar, remover versão e excluir travam o documento.
   Incluir/alterar imóvel e contrato tocam a pessoa (flags) antes de gravar o vínculo, o que os
   serializa com a exclusão.
 
@@ -459,7 +541,7 @@ Integração contra Postgres real (ver [arquitetura › testes](../arquitetura.m
 `contas/__test__/conta.entity.test.ts` (unitário), `alugueis/__test__/alugueis.test.ts` (integração: gerar, baixa, edição, exclusão, reajuste, painel), `alugueis/__test__/aluguel.entity.test.ts` (unitário: cálculo da baixa, datas, percentual),
 `http/middleware/__test__/modulo.middleware.test.ts` (unitário, sem banco) e
 `http/imoveis/__test__/contas.controller.test.ts` (upload grande vira 400 e paginação) e
-`http/imoveis/__test__/alugueis.controller.test.ts` (os dois únicos testes HTTP). Cada arquivo de integração usa um `companyUuid` fixo e apaga por ele no `afterAll`.
+`http/imoveis/__test__/alugueis.controller.test.ts` e `http/imoveis/__test__/documentos.controller.test.ts` (os únicos testes HTTP); documentos: `documentos/__test__/documentos.test.ts` (integração por use case, storage falso: dono, versões, situação nas fronteiras, bloqueios), `documentos/__test__/documento.entity.test.ts` (unitário), `__test__/documentos.query.test.ts` (lista, filtros, meta, nomes) e a contagem em `__test__/painel.query.test.ts`. Cada arquivo de integração usa um `companyUuid` fixo e apaga por ele no `afterAll`.
 Os demais controllers não têm testes HTTP.
 
 ```bash
@@ -470,4 +552,4 @@ npx tsc --noEmit --incremental false
 
 ## Pendências conhecidas
 
-Ver seções "Imóveis (etapa 1)", "Imóveis — contas" e "Imóveis — aluguéis" em [pendências](../../pendencias.md).
+Ver seções "Imóveis (etapa 1)", "Imóveis — contas", "Imóveis — aluguéis" e "Imóveis — documentos" em [pendências](../../pendencias.md).

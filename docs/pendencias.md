@@ -123,6 +123,31 @@ Lacunas conhecidas dos [aluguéis do imóvel](backend/modulos/imoveis.md#alugué
   de **vencimento** e o painel esconde dos "reajustes do mês" os contratos reajustados nos últimos 12
   meses: são decisões já documentadas, não falhas.
 
+## Imóveis — documentos
+
+Lacunas conhecidas dos [documentos do imóvel](backend/modulos/imoveis.md#documentos-do-imóvel):
+
+- Arquivo órfão no bucket: remover uma versão ou excluir o documento só faz soft delete dos registros (o
+  `StorageInterface` não tem delete), e se a gravação falhar depois do upload o arquivo também fica no
+  bucket.
+- Sem aviso por e-mail/SMS de documento a vencer: o controle é só a tela e o card do painel.
+- Sem documentos de contrato: o contrato assinado vai como documento do imóvel ou da pessoa.
+- A verificação manual das telas no navegador (lista, diálogos, seções do imóvel e da pessoa, painel)
+  **não foi feita** nesta rodada.
+- Popup bloqueado: se o navegador bloquear a aba aberta por **Abrir**, não há feedback ao usuário.
+- A lista de Documentos não tem guarda contra resposta fora de ordem (filtros trocados rápido podem mostrar
+  o resultado antigo).
+- Mudar filtros na tela não atualiza a URL (só a URL inicial alimenta os filtros), então não dá para
+  compartilhar nem recarregar uma busca.
+- A seção "Documentos" da pessoa mostra só os documentos dela, não os dos imóveis dela (a lista com
+  `proprietarioUuid` inclui os dois).
+- `situacaoDocumento` (TypeScript) e `situacaoDocumentoSql` repetem a mesma regra; mudar uma exige mudar
+  a outra.
+- Os joins de leitura (`listarDocumentos`, `buscarDocumento`, painel) não filtram `deleted_at` nem
+  `company_uuid` nas tabelas unidas (imóvel, pessoa); só `imovel_documentos` e as versões são filtradas
+  (mesma situação das contas e dos aluguéis).
+- O "hoje" do frontend (dias para vencer) é o do navegador, e o do servidor tem o fuso do servidor.
+
 ## Admin (empresas)
 
 - Domínio: unicidade e "último domínio ativo" são validados na aplicação, sem índice único no banco
