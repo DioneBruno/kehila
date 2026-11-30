@@ -149,7 +149,7 @@
         >
           <q-card-section class="q-py-sm">
             <div class="text-caption text-grey-6">Total</div>
-            <div class="text-subtitle1 text-weight-bold">{{ paginacao.rowsNumber }}</div>
+            <div class="text-subtitle1 text-weight-bold">{{ totalGeral }}</div>
           </q-card-section>
         </q-card>
       </div>
@@ -323,6 +323,7 @@ export default defineComponent({
       itens: [] as Documento[],
       vencidos: 0,
       vencendo: 0,
+      totalGeral: 0,
       paginacao: { page: 1, rowsPerPage: 20, rowsNumber: 0 },
       incluirAberto: false,
       novaVersao: null as Documento | null,
@@ -384,20 +385,30 @@ export default defineComponent({
 
     async function carregar() {
       data.carregando = true;
-      const resultado = await $service.listarDocumentos({
+      const base = {
         busca: filtro.busca?.trim() || undefined,
         proprietarioUuid: filtro.proprietarioUuid || undefined,
         imovelUuid: filtro.imovelUuid || undefined,
         pessoaUuid: filtro.pessoaUuid || undefined,
-        situacao: filtro.situacao || undefined,
-        pagina: data.paginacao.page,
-        porPagina: data.paginacao.rowsPerPage,
-      });
+      };
+      // Os cards contam sem o filtro de situação (o meta da API segue a situação ativa).
+      const [resultado, contagem] = await Promise.all([
+        $service.listarDocumentos({
+          ...base,
+          situacao: filtro.situacao || undefined,
+          pagina: data.paginacao.page,
+          porPagina: data.paginacao.rowsPerPage,
+        }),
+        $service.listarDocumentos({ ...base, pagina: 1, porPagina: 1 }),
+      ]);
       if (resultado) {
         data.itens = resultado.itens;
-        data.vencidos = resultado.vencidos;
-        data.vencendo = resultado.vencendo;
         data.paginacao.rowsNumber = resultado.total;
+      }
+      if (contagem) {
+        data.vencidos = contagem.vencidos;
+        data.vencendo = contagem.vencendo;
+        data.totalGeral = contagem.total;
       }
       data.carregando = false;
     }
@@ -416,13 +427,26 @@ export default defineComponent({
       void carregar();
     }
 
+    // Seguir o link do painel/menu estando já na tela reaplica os filtros da URL.
+    watch(
+      () => $route.query,
+      (novo) => {
+        if ($route.name !== "imoveis.documentos") return;
+        filtro.busca = texto(novo.busca);
+        filtro.proprietarioUuid = texto(novo.proprietarioUuid);
+        filtro.imovelUuid = texto(novo.imovelUuid);
+        filtro.pessoaUuid = texto(novo.pessoaUuid);
+        filtro.situacao = texto(novo.situacao) as DocumentoSituacao | null;
+        carregarNomesAtuais();
+      },
+    );
+
     watch(filtro, () => {
       data.paginacao.page = 1;
       void carregar();
     });
 
-    onMounted(() => {
-      void carregar();
+    function carregarNomesAtuais() {
       if (filtro.proprietarioUuid) {
         void $service.buscarPessoa(filtro.proprietarioUuid).then((p) => {
           nomesAtuais.proprietario = p?.nome ?? "";
@@ -441,6 +465,11 @@ export default defineComponent({
           imoveis.garantirAtual();
         });
       }
+    }
+
+    onMounted(() => {
+      void carregar();
+      carregarNomesAtuais();
     });
 
     return {

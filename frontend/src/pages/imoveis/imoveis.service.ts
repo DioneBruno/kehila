@@ -965,8 +965,11 @@ export class ImoveisService {
 
   /** Abre a versão (URL assinada) em nova aba. */
   async abrirVersaoDocumento(uuid: string, versaoUuid: string) {
+    // Abre a aba antes do await para o navegador não bloquear o pop-up.
+    const aba = window.open("", "_blank");
     const r = await this.urlVersaoDocumento(uuid, versaoUuid);
-    if (r?.url) window.open(r.url, "_blank");
+    if (r?.url && aba) aba.location.href = r.url;
+    else aba?.close();
   }
 
   async removerVersaoDocumento(uuid: string, versaoUuid: string) {
