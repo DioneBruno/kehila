@@ -1,6 +1,20 @@
 import dataSource from "src/@infra/database/datasource";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
-import { MSG_COMPETENCIA_FORA_CONTRATO, MSG_VENCIMENTO_MUITO_A_FRENTE } from "../aluguel.entity";
+import {
+  MSG_ALUGUEL_JA_PAGO,
+  MSG_ALUGUEL_NAO_ENCONTRADO,
+  MSG_ALUGUEL_NAO_PAGO,
+  MSG_ALUGUEL_PAGO_SEM_ALTERAR,
+  MSG_COMPETENCIA_FORA_CONTRATO,
+  MSG_PAGO_EM_FUTURO,
+  MSG_VENCIMENTO_MUITO_A_FRENTE,
+} from "../aluguel.entity";
+import { AlterarAluguelRepository } from "../alterarAluguel/alterarAluguelRepository";
+import { AlterarAluguelUsecase } from "../alterarAluguel/alterarAluguel.usecase";
+import { DeletarAluguelRepository } from "../deletarAluguel/deletarAluguelRepository";
+import { DeletarAluguelUsecase } from "../deletarAluguel/deletarAluguel.usecase";
+import { PagamentoAluguelRepository } from "../pagamentoAluguel/pagamentoAluguelRepository";
+import { PagamentoAluguelUsecase } from "../pagamentoAluguel/pagamentoAluguel.usecase";
 import { GerarAlugueisRepository } from "../gerarAlugueis/gerarAlugueisRepository";
 import { GerarAlugueisUsecase } from "../gerarAlugueis/gerarAlugueis.usecase";
 
@@ -10,6 +24,9 @@ const userUuid = "b0b30000-0000-4000-8000-0000000000f1";
 const HOJE = "2026-11-30";
 
 let gerar: GerarAlugueisUsecase;
+let pagamento: PagamentoAluguelUsecase;
+let alterar: AlterarAluguelUsecase;
+let deletar: DeletarAluguelUsecase;
 let seq = 0;
 const uuid = (n: number) => `b0b30000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -96,7 +113,11 @@ describe("Gerar lançamentos de aluguel", () => {
       );
     }
     await dataSource.query(`INSERT INTO auth_users (uuid, name) VALUES ($1, 'Usuário Teste Aluguéis') ON CONFLICT DO NOTHING`, [userUuid]);
-    gerar = new GerarAlugueisUsecase(new GerarAlugueisRepository(new ConnectionHub({ database: dataSource })));
+    const hub = new ConnectionHub({ database: dataSource });
+    gerar = new GerarAlugueisUsecase(new GerarAlugueisRepository(hub));
+    pagamento = new PagamentoAluguelUsecase(new PagamentoAluguelRepository(hub));
+    alterar = new AlterarAluguelUsecase(new AlterarAluguelRepository(hub));
+    deletar = new DeletarAluguelUsecase(new DeletarAluguelRepository(hub));
   });
 
   afterEach(limpar);
@@ -247,5 +268,138 @@ describe("Gerar lançamentos de aluguel", () => {
     const vivos = (await alugueis()).filter((x: any) => !x.deleted_at);
     expect(vivos).toHaveLength(1);
     expect(vivos[0].uuid).not.toBe(a.uuid);
+  });
+
+  describe("baixa, edição e exclusão", () => {
+    const status = (e: any) => e.statusCode ?? e.status;
+
+    /** Lançamento 2026-11 (vence 2026-11-05, valor 1500) com multa 2% e juros 1% ao mês, sem desconto. */
+    async function lancamento(company = companyUuid): Promise<string> {
+      const c = await contrato(company, { valor: 1500, dia: 5 });
+      const { uuid: id } = await gerar.porContrato({ companyUuid: company, hoje: HOJE, contratoUuid: c, competencia: "2026-11" });
+      await dataSource.query(`UPDATE imovel_alugueis SET multa_atraso_pct = 2, juros_mes_pct = 1, desconto_pontualidade_pct = NULL WHERE uuid = $1`, [id]);
+      return id;
+    }
+    const linha = async (id: string) =>
+      (
+        await dataSource.query(
+          `SELECT pago_em::text AS pago_em, valor_pago::float8 AS valor_pago, multa_valor::float8 AS multa_valor, juros_valor::float8 AS juros_valor,
+             desconto_valor::float8 AS desconto_valor, valor::float8 AS valor, vencimento::text AS vencimento, observacoes, deleted_at FROM imovel_alugueis WHERE uuid = $1`,
+          [id],
+        )
+      )[0];
+
+    test("baixa sem componentes grava os sugeridos (25 dias: 30 + 12.5, valor_pago 1542.5)", async () => {
+      const id = await lancamento();
+      const r = await pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30", observacoes: "  pix  " });
+      expect(r).toEqual({ diasAtraso: 25, multaValor: 30, jurosValor: 12.5, descontoValor: 0, valorPago: 1542.5 });
+      expect(await linha(id)).toMatchObject({ pago_em: "2026-11-30", valor_pago: 1542.5, multa_valor: 30, juros_valor: 12.5, desconto_valor: 0, observacoes: "pix" });
+    });
+
+    test("baixa com multaValor 0 grava valor_pago 1512.5", async () => {
+      const id = await lancamento();
+      const r = await pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30", multaValor: 0 });
+      expect(r.valorPago).toBe(1512.5);
+      expect(await linha(id)).toMatchObject({ valor_pago: 1512.5, multa_valor: 0, juros_valor: 12.5 });
+    });
+
+    test("baixa sem observacoes mantém as existentes", async () => {
+      const id = await lancamento();
+      await dataSource.query(`UPDATE imovel_alugueis SET observacoes = 'antes' WHERE uuid = $1`, [id]);
+      await pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30" });
+      expect((await linha(id)).observacoes).toBe("antes");
+    });
+
+    test("baixa com pagoEm amanhã -> 400 MSG_PAGO_EM_FUTURO", async () => {
+      const id = await lancamento();
+      const e = await erro(pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-12-01" }));
+      expect(e.message).toBe(MSG_PAGO_EM_FUTURO);
+      expect(status(e)).toBe(400);
+      expect((await linha(id)).pago_em).toBeNull();
+    });
+
+    test("baixa em lançamento pago -> 409; desfazer em aberto -> 409", async () => {
+      const id = await lancamento();
+      const e0 = await erro(pagamento.desfazer({ companyUuid, uuid: id }));
+      expect(e0.message).toBe(MSG_ALUGUEL_NAO_PAGO);
+      expect(status(e0)).toBe(409);
+      await pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30" });
+      const e = await erro(pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30" }));
+      expect(e.message).toBe(MSG_ALUGUEL_JA_PAGO);
+      expect(status(e)).toBe(409);
+    });
+
+    test("desfazer limpa pago_em, valor_pago e componentes", async () => {
+      const id = await lancamento();
+      await pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30" });
+      await pagamento.desfazer({ companyUuid, uuid: id });
+      expect(await linha(id)).toMatchObject({ pago_em: null, valor_pago: null, multa_valor: null, juros_valor: null, desconto_valor: null });
+    });
+
+    test("calcular devolve o sugerido com o valor e não grava nada", async () => {
+      const id = await lancamento();
+      const r = await pagamento.calcular({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30" });
+      expect(r).toEqual({ diasAtraso: 25, multaValor: 30, jurosValor: 12.5, descontoValor: 0, valorPago: 1542.5, valor: 1500 });
+      expect(await linha(id)).toMatchObject({ pago_em: null, valor_pago: null, multa_valor: null });
+    });
+
+    test("alterar valor de lançamento pago -> 409 (mesmo com observacoes); observacoes de pago -> ok", async () => {
+      const id = await lancamento();
+      await pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30" });
+      const e = await erro(alterar.execute({ companyUuid, uuid: id, valor: 1600, observacoes: "x" }));
+      expect(e.message).toBe(MSG_ALUGUEL_PAGO_SEM_ALTERAR);
+      expect(status(e)).toBe(409);
+      const e2 = await erro(alterar.execute({ companyUuid, uuid: id, vencimento: "2026-12-01" }));
+      expect(status(e2)).toBe(409);
+      expect(await linha(id)).toMatchObject({ valor: 1500, vencimento: "2026-11-05", observacoes: null });
+      await alterar.execute({ companyUuid, uuid: id, observacoes: "recibo 12" });
+      expect((await linha(id)).observacoes).toBe("recibo 12");
+    });
+
+    test("alterar lançamento aberto muda valor, vencimento e observacoes; ignora o resto", async () => {
+      const id = await lancamento();
+      await alterar.execute({ companyUuid, uuid: id, valor: "1600.50", vencimento: "2026-11-20", observacoes: "ajuste", competencia: "2030-01-01", pagoEm: "2026-11-01" });
+      expect(await linha(id)).toMatchObject({ valor: 1600.5, vencimento: "2026-11-20", observacoes: "ajuste", pago_em: null });
+      const [{ competencia }] = await dataSource.query(`SELECT competencia::text AS competencia FROM imovel_alugueis WHERE uuid = $1`, [id]);
+      expect(competencia).toBe("2026-11-01");
+      await alterar.execute({ companyUuid, uuid: id, observacoes: null });
+      expect(await linha(id)).toMatchObject({ valor: 1600.5, observacoes: null });
+      const e = await erro(alterar.execute({ companyUuid, uuid: id, valor: 0 }));
+      expect(status(e)).toBe(400);
+      const e2 = await erro(alterar.execute({ companyUuid, uuid: id, vencimento: "2026-02-30" }));
+      expect(status(e2)).toBe(400);
+    });
+
+    test("excluir pago -> 409; excluir aberto some da lista e libera a competência", async () => {
+      const pago = await lancamento();
+      await pagamento.registrar({ companyUuid, uuid: pago, hoje: HOJE, pagoEm: "2026-11-30" });
+      const e = await erro(deletar.execute({ companyUuid, uuid: pago }));
+      expect(e.message).toBe(MSG_ALUGUEL_PAGO_SEM_ALTERAR);
+      expect(status(e)).toBe(409);
+      expect((await linha(pago)).deleted_at).toBeNull();
+
+      const aberto = await lancamento();
+      await deletar.execute({ companyUuid, uuid: aberto });
+      expect((await linha(aberto)).deleted_at).not.toBeNull();
+      expect((await alugueis()).filter((x: any) => !x.deleted_at).map((x: any) => x.uuid)).toEqual([pago]);
+    });
+
+    test("lançamento de outra empresa ou inexistente -> 404 em todas as operações", async () => {
+      const id = await lancamento();
+      const chamadas = [
+        pagamento.calcular({ companyUuid: companyUuidB, uuid: id, hoje: HOJE, pagoEm: "2026-11-30" }),
+        pagamento.registrar({ companyUuid: companyUuidB, uuid: id, hoje: HOJE, pagoEm: "2026-11-30" }),
+        pagamento.desfazer({ companyUuid: companyUuidB, uuid: id }),
+        alterar.execute({ companyUuid: companyUuidB, uuid: id, observacoes: "x" }),
+        deletar.execute({ companyUuid: companyUuidB, uuid: id }),
+        deletar.execute({ companyUuid, uuid: "lixo" }),
+      ];
+      for (const c of chamadas) {
+        const e = await erro(c);
+        expect(e.message).toBe(MSG_ALUGUEL_NAO_ENCONTRADO);
+        expect(status(e)).toBe(404);
+      }
+      expect(await linha(id)).toMatchObject({ pago_em: null, observacoes: null, deleted_at: null });
+    });
   });
 });
