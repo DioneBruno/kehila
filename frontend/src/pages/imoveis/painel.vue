@@ -150,7 +150,11 @@ import {
 
 type Chave = Exclude<
   keyof PainelImoveis,
-  "contasVencidas" | "alugueisAtrasados" | "lancamentosPendentes"
+  | "contasVencidas"
+  | "alugueisAtrasados"
+  | "lancamentosPendentes"
+  | "documentosVencidos"
+  | "documentosVencendo"
 >;
 
 const TITULOS: Record<Chave, string> = {

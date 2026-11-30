@@ -34,6 +34,13 @@ import type {
   ReajusteInput,
   VencimentoCompetencia,
 } from "src/@modules/imoveis/contrato.http";
+import type {
+  DocumentoEditavelInput,
+  DocumentoHttp,
+  DocumentoInput,
+  DocumentoSituacao,
+  ListarDocumentosFiltro,
+} from "src/@modules/imoveis/documento.http";
 import type { PainelHttp } from "src/@modules/imoveis/painel.http";
 import type {
   ImovelHttp,
@@ -196,6 +203,13 @@ export const CONTA_SITUACOES: Opcao<ContaSituacao>[] = [
   { value: "paga", label: "Paga", color: "positive" },
 ];
 
+export const DOCUMENTO_SITUACOES: Opcao<DocumentoSituacao>[] = [
+  { value: "vencido", label: "Vencido", color: "negative" },
+  { value: "vence_em_breve", label: "Vence em breve", color: "warning" },
+  { value: "em_dia", label: "Em dia", color: "positive" },
+  { value: "sem_validade", label: "Sem validade", color: "grey" },
+];
+
 function rotulo<T extends string>(opcoes: Opcao<T>[], valor: T | null | undefined) {
   return opcoes.find((o) => o.value === valor)?.label ?? valor ?? "";
 }
@@ -219,6 +233,9 @@ export const labelAluguelSituacao = (v: AluguelSituacao) => rotulo(ALUGUEL_SITUA
 export const corAluguelSituacao = (v: AluguelSituacao) => cor(ALUGUEL_SITUACOES, v);
 export const labelVencimentoCompetencia = (v: VencimentoCompetencia) =>
   rotulo(VENCIMENTOS_COMPETENCIA, v);
+
+export const labelSituacaoDocumento = (v: DocumentoSituacao) => rotulo(DOCUMENTO_SITUACOES, v);
+export const corSituacaoDocumento = (v: DocumentoSituacao) => cor(DOCUMENTO_SITUACOES, v);
 
 export const labelContaTipo = (v: ContaTipo) => rotulo(CONTA_TIPOS, v);
 export const labelEsfera = (v: ContaEsfera) => rotulo(CONTA_ESFERAS, v);
@@ -307,6 +324,7 @@ export class ImoveisService {
   private $contratoHttp = inject("contratoHttp") as ContratoHttp;
   private $contaHttp = inject("contaHttp") as ContaHttp;
   private $aluguelHttp = inject("aluguelHttp") as AluguelHttp;
+  private $documentoHttp = inject("documentoHttp") as DocumentoHttp;
   private $painelHttp = inject("painelHttp") as PainelHttp;
   private $q = useQuasar();
   private $router = useRouter();
@@ -817,6 +835,120 @@ export class ImoveisService {
       return (await this.$aluguelHttp.atrasados(filtro)).data;
     } catch {
       return null;
+    }
+  }
+
+  async listarDocumentos(filtro: ListarDocumentosFiltro) {
+    try {
+      const response = await this.$documentoHttp.listar(filtro);
+      return {
+        itens: response.data,
+        total: response.meta?.total ?? response.data.length,
+        vencidos: response.meta?.vencidos ?? 0,
+        vencendo: response.meta?.vencendo ?? 0,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async buscarDocumento(uuid: string) {
+    try {
+      this.$q.loading.show();
+      return (await this.$documentoHttp.buscar(uuid)).data;
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async nomesDocumentos() {
+    try {
+      return (await this.$documentoHttp.nomes()).data;
+    } catch {
+      return null;
+    }
+  }
+
+  async incluirDocumento(input: DocumentoInput, arquivo: File) {
+    try {
+      this.$q.loading.show();
+      const response = await this.$documentoHttp.incluir(input, arquivo);
+      this.$q.notify({ type: "positive", message: "Documento enviado" });
+      return response.data;
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async alterarDocumento(uuid: string, input: DocumentoEditavelInput) {
+    try {
+      this.$q.loading.show();
+      await this.$documentoHttp.alterar(uuid, input);
+      this.$q.notify({ type: "positive", message: "Alterações salvas" });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async deletarDocumento(uuid: string) {
+    if (
+      !(await this.$confirmacao.execute(
+        "Excluir este documento e todas as suas versões? Esta ação não pode ser desfeita.",
+      ))
+    )
+      return false;
+    try {
+      this.$q.loading.show();
+      await this.$documentoHttp.deletar(uuid);
+      this.$q.notify({ type: "positive", message: "Documento excluído" });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async enviarVersaoDocumento(uuid: string, arquivo: File, validade?: string | null) {
+    try {
+      this.$q.loading.show();
+      const response = await this.$documentoHttp.novaVersao(uuid, arquivo, validade);
+      this.$q.notify({ type: "positive", message: "Nova versão enviada" });
+      return response.data;
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async urlVersaoDocumento(uuid: string, versaoUuid: string) {
+    try {
+      return (await this.$documentoHttp.urlVersao(uuid, versaoUuid)).data;
+    } catch {
+      return null;
+    }
+  }
+
+  async removerVersaoDocumento(uuid: string, versaoUuid: string) {
+    if (!(await this.$confirmacao.execute("Remover esta versão? Esta ação não pode ser desfeita.")))
+      return false;
+    try {
+      this.$q.loading.show();
+      await this.$documentoHttp.removerVersao(uuid, versaoUuid);
+      this.$q.notify({ type: "positive", message: "Versão removida" });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.$q.loading.hide();
     }
   }
 

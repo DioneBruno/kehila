@@ -24,6 +24,8 @@ export type PainelImoveis = {
   contasVencidas: number;
   alugueisAtrasados: { quantidade: number; total: number };
   lancamentosPendentes: { mesVencimento: string; quantidade: number };
+  documentosVencidos: number;
+  documentosVencendo: number;
 };
 
 export class PainelHttp {
