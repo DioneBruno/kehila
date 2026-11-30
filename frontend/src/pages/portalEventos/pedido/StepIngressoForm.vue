@@ -391,7 +391,7 @@ const districos = [
 export default defineComponent({
   name: "PortalEventosPedidoStepIngressoForm",
   components: {},
-  emits: ["prev", "confirmar"],
+  emits: ["prev", "next", "confirmar"],
   setup() {
     const $q = useQuasar();
     const $service = new PedidoService();
@@ -435,7 +435,7 @@ export default defineComponent({
     const data = reactive({
       slide: ref<string | number>(0),
       pedido: computed(() => $pedidoStore.pedido),
-      ingressos: computed(() => $pedidoStore.pedido.ingressos ?? []),
+      ingressos: computed((): any[] => $pedidoStore.pedido.ingressos ?? []),
       todosIngressosValidos: computed(() =>
         ($pedidoStore.pedido.ingressos ?? []).every((i: any) => i.formDataValido === true),
       ),

@@ -90,7 +90,9 @@ export default defineComponent({
     async function salvarGateway(gateway: any) {
       try {
         await $service.salvarGateway(gateway);
-      } catch (error) {}
+      } catch {
+        // o interceptor do axios já notifica o erro
+      }
     }
 
     return {

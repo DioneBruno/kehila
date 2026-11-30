@@ -116,7 +116,7 @@
 
 <script lang="ts">
 import { usePedidoStore } from "src/stores/pedido";
-import { computed, defineComponent, reactive, toRefs } from "vue";
+import { computed, defineComponent, reactive, ref, toRefs } from "vue";
 
 export default defineComponent({
   name: "StepCobranca",
@@ -126,7 +126,7 @@ export default defineComponent({
     const data = reactive({
       pedido: computed(() => $pedidoStore.$state.pedido),
       cobrancas: computed(() => $pedidoStore.$state.pedido?.cobrancas ?? []),
-      pagamentosVisiveis: {},
+      pagamentosVisiveis: ref<Record<string, boolean>>({}),
     });
 
     function togglePagamentos(uuid: string) {

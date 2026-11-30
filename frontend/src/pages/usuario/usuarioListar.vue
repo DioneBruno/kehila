@@ -119,11 +119,11 @@
 
 <script lang="ts">
 import { useRouter } from "vue-router";
-import { useQuasar } from "quasar";
+import { useQuasar, type QTableColumn } from "quasar";
 import { computed, defineComponent, onMounted, reactive, toRefs } from "vue";
 import { UsuarioService } from "./usuario.service";
 
-const COLUNAS = [
+const COLUNAS: QTableColumn[] = [
   { name: "name", label: "Nome", field: "name", align: "left" as const, sortable: true },
   { name: "email", label: "E-mail", field: "email", align: "left" as const },
   { name: "cpf", label: "CPF", field: "cpf", align: "left" as const },
@@ -131,7 +131,7 @@ const COLUNAS = [
   { name: "roles", label: "Papéis", field: "roles", align: "left" as const },
   { name: "isAccepted", label: "Status", field: "isAccepted", align: "left" as const },
   { name: "acoes", label: "", field: "acoes", align: "right" as const },
-] as const;
+];
 
 export default defineComponent({
   name: "UsuarioListar",

@@ -113,18 +113,18 @@
 
 <script lang="ts">
 import { useRouter } from "vue-router";
-import { useQuasar } from "quasar";
+import { useQuasar, type QTableColumn } from "quasar";
 import { computed, defineComponent, onMounted, reactive, toRefs } from "vue";
 import { ContaBancariaService, STATUS_CORES, STATUS_LABELS } from "./contaBancaria.service";
 
-const COLUNAS = [
+const COLUNAS: QTableColumn[] = [
   { name: "nome", label: "Nome", field: "nome", align: "left" as const, sortable: true },
   { name: "bancoNumero", label: "Banco", field: "bancoNumero", align: "left" as const },
   { name: "agencia", label: "Agência", field: "agencia", align: "left" as const },
   { name: "conta", label: "Conta", field: "conta", align: "left" as const },
   { name: "status", label: "Status", field: "status", align: "left" as const },
   { name: "acoes", label: "", field: "acoes", align: "right" as const },
-] as const;
+];
 
 const OPCOES_STATUS = Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }));
 

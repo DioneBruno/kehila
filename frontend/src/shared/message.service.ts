@@ -4,7 +4,7 @@ export class MessageConfirmationService {
   private $q = useQuasar();
   constructor() {}
   execute(message?: string): Promise<boolean> {
-    return new Promise((resolve, rege) => {
+    return new Promise((resolve) => {
       this.$q
         .dialog({
           html: true,
@@ -22,7 +22,7 @@ export class MessageConfirmationService {
           },
           persistent: true,
         })
-        .onOk((text) => {
+        .onOk(() => {
           resolve(true);
         })
         .onCancel(() => {
@@ -40,7 +40,7 @@ export class MessageConfirmationDialogService {
   constructor() {}
   execute(confirmation?: string, title?: string, description?: string) {
     const message = confirmation ?? "remover";
-    return new Promise((resolve, rege) => {
+    return new Promise((resolve) => {
       this.$q
         .dialog({
           html: true,

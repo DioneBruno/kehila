@@ -50,7 +50,7 @@ export class ApiDate {
     return moment(time).toDate();
   }
 
-  static format(date: string, format = "YYYY-MM-DD HH:mm:ss", formatAtual = "YYYY-MM-DD HH:mm:ss") {
+  static format(date: string | null | undefined, format = "YYYY-MM-DD HH:mm:ss", formatAtual = "YYYY-MM-DD HH:mm:ss") {
     if (!date) return null;
     const response = moment(date, formatAtual).format(format);
     return response;

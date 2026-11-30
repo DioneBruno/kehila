@@ -249,7 +249,7 @@ export default defineComponent({
   components: {},
   props: {},
   emits: [],
-  setup(props, { emit }) {
+  setup() {
     const $service = new PedidoService();
     const $pedidoStore = usePedidoStore();
 

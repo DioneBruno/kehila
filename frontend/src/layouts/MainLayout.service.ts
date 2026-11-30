@@ -1,4 +1,4 @@
-import { PublicHttp } from "src/@modules/shared/public.http";
+import type { PublicHttp } from "src/@modules/shared/public.http";
 import { useLayoutStore } from "src/stores/layout";
 import { inject } from "vue";
 

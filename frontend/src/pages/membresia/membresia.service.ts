@@ -125,17 +125,19 @@ export class MembresiaService {
           ok: { label: "Sim", unelevated: true, color: "negative" },
           persistent: true,
         })
-        .onOk(async () => {
-          try {
-            this.$q.loading.show();
-            await this.$http.deletar(uuid);
-            void this.$router.push({ name: "membros" });
-            resolve(true);
-          } catch {
-            resolve(false);
-          } finally {
-            this.$q.loading.hide();
-          }
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await this.$http.deletar(uuid);
+              void this.$router.push({ name: "membros" });
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
         })
         .onCancel(() => resolve(false));
     });
@@ -186,17 +188,19 @@ export class MembresiaService {
           ok: { label: "Sim", unelevated: true, color: "negative" },
           persistent: true,
         })
-        .onOk(async () => {
-          try {
-            this.$q.loading.show();
-            await this.$http.removerVinculo(uuid, vinculoUuid);
-            this.$q.notify({ type: "positive", message: "Vínculo removido" });
-            resolve(true);
-          } catch {
-            resolve(false);
-          } finally {
-            this.$q.loading.hide();
-          }
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await this.$http.removerVinculo(uuid, vinculoUuid);
+              this.$q.notify({ type: "positive", message: "Vínculo removido" });
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
         })
         .onCancel(() => resolve(false));
     });

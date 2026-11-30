@@ -209,7 +209,6 @@
 import { defineComponent, onMounted, reactive, ref, toRefs } from "vue";
 // import { MessageConfirmationService } from "src/shared/messageConfirmation.service";
 import { useQuasar } from "quasar";
-import { computed } from "vue";
 // import { useAuthMeStore } from "src/stores/auth/me";
 import { BiService } from "./bi.service";
 
@@ -239,7 +238,7 @@ export default defineComponent({
 
     onMounted(() => {
       if (!metabaseBaseUrl) console.error("Metabase URL não configurado no env");
-      filter();
+      void filter();
       resetBi();
       // Define config global
       (window as any).metabaseConfig = {
@@ -256,7 +255,7 @@ export default defineComponent({
       script.defer = true;
 
       document.body.appendChild(script);
-      getRoles();
+      void getRoles();
     });
 
     function newBi() {
@@ -282,7 +281,7 @@ export default defineComponent({
     async function save() {
       await $service.save(data.bi);
       data.openModal = false;
-      filter();
+      await filter();
     }
 
     function editBi(item: any) {
@@ -294,7 +293,7 @@ export default defineComponent({
       // const confirm = await $confirmation.execute("Deseja realmente excluir?");
       // if (!confirm) return;
       await $service.delete(item.uuid);
-      filter();
+      await filter();
     }
 
     async function montar(item: any) {
@@ -306,7 +305,8 @@ export default defineComponent({
         if (window.innerWidth < 1024) {
           setTimeout(() => document.querySelector(".bi-viewer")?.scrollIntoView({ behavior: "smooth" }), 50);
         }
-      } catch (error) {
+      } catch {
+        // o interceptor do axios já notifica o erro
       } finally {
         $q.loading.hide();
       }

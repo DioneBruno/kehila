@@ -1,4 +1,4 @@
-import { NotificacaoHttp } from "src/@modules/notificacao/notificacao.http";
+import type { NotificacaoHttp } from "src/@modules/notificacao/notificacao.http";
 import { inject } from "vue";
 
 export class NotigicacaoService {

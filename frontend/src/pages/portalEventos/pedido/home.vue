@@ -59,7 +59,6 @@
 
                 <q-step :name="2" title="Seus Dados" icon="person" :done="pedido.etapa > 2">
                   <StepSeusDados
-                    @update:form="Object.assign(form, $event)"
                     @prev="pedido.etapa = 1"
                     @next="pedido.etapa = 3"
                   />
@@ -68,7 +67,6 @@
                 <q-step :name="3" title="Resumo" icon="receipt_long" :done="pedido.etapa > 3">
                   <StepResumo
                     :itens="itensSelecionados"
-                    :total-valor="totalValor"
                     @prev="pedido.etapa = 2"
                     @next="pedido.etapa = 4"
                   />
@@ -169,7 +167,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onMounted, reactive, toRefs } from "vue";
+import { computed, defineComponent, onMounted, reactive, ref, toRefs } from "vue";
 import { useQuasar } from "quasar";
 import { PedidoService } from "./pedido.service";
 import { useRoute } from "vue-router";
@@ -216,8 +214,8 @@ export default defineComponent({
       resumoAberto: false,
       evento: computed(() => $pedidoStore.$state.evento),
       pedido: computed(() => $pedidoStore.$state.pedido),
-      lotes: [],
-      quantidades: {},
+      lotes: ref<any[]>([]),
+      quantidades: ref<Record<string, number>>({}),
       user: computed(() => $authStore.$state.user),
       formaPagamento: "",
       cartao: {

@@ -240,7 +240,7 @@ export default defineComponent({
       naoEncontrado: false,
       editando: false,
       dialogo: false,
-      tipoEvento: "renovacao" as ContratoEventoTipo,
+      tipoEvento: ref<ContratoEventoTipo>("renovacao"),
     });
     const form = reactive(novoContratoForm());
     const formRef = ref();

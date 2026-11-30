@@ -54,17 +54,19 @@ export class DominioService {
           ok: { label: "Remover", unelevated: true, color: "negative" },
           persistent: true,
         })
-        .onOk(async () => {
-          try {
-            this.$q.loading.show();
-            await this.$http.deletar(uuid);
-            this.$q.notify({ type: "positive", message: "Domínio removido" });
-            resolve(true);
-          } catch {
-            resolve(false);
-          } finally {
-            this.$q.loading.hide();
-          }
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await this.$http.deletar(uuid);
+              this.$q.notify({ type: "positive", message: "Domínio removido" });
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
         })
         .onCancel(() => resolve(false));
     });

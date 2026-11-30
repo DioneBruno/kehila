@@ -54,17 +54,19 @@ export class LotesService {
           ok: { label: "Remover", unelevated: true, color: "negative" },
           persistent: true,
         })
-        .onOk(async () => {
-          try {
-            this.$q.loading.show();
-            await this.$http.remover(loteUuid);
-            this.$q.notify({ type: "positive", message: "Lote removido" });
-            resolve(true);
-          } catch {
-            resolve(false);
-          } finally {
-            this.$q.loading.hide();
-          }
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await this.$http.remover(loteUuid);
+              this.$q.notify({ type: "positive", message: "Lote removido" });
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
         })
         .onCancel(() => resolve(false));
     });
@@ -124,17 +126,19 @@ export class LotesService {
           ok: { label: "Remover", unelevated: true, color: "negative" },
           persistent: true,
         })
-        .onOk(async () => {
-          try {
-            this.$q.loading.show();
-            await this.$http.removerTipo(loteUuid, tipoUuid);
-            this.$q.notify({ type: "positive", message: "Tipo de ingresso removido" });
-            resolve(true);
-          } catch {
-            resolve(false);
-          } finally {
-            this.$q.loading.hide();
-          }
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await this.$http.removerTipo(loteUuid, tipoUuid);
+              this.$q.notify({ type: "positive", message: "Tipo de ingresso removido" });
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
         })
         .onCancel(() => resolve(false));
     });

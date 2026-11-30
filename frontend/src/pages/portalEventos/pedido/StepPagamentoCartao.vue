@@ -481,7 +481,7 @@ export default defineComponent({
         data.formDados.cidade = endereco.localidade ?? "";
         data.formDados.uf = endereco.uf ?? "";
         void fetchCidades(data.formDados.uf);
-        salvarMeusDados();
+        void salvarMeusDados();
       } catch {
         Notify.create({ color: "negative", message: "Erro ao buscar o CEP", position: "bottom" });
       } finally {

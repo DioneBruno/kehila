@@ -105,7 +105,7 @@
 
 <script lang="ts">
 import { useQuasar } from "quasar";
-import { computed, defineComponent, onMounted, reactive, toRefs, watch } from "vue";
+import { computed, defineComponent, onMounted, reactive, ref, toRefs, watch } from "vue";
 import { useRouter } from "vue-router";
 import type { Contrato, ContratoStatus } from "src/@modules/imoveis/contrato.http";
 import {
@@ -152,7 +152,7 @@ export default defineComponent({
       carregando: false,
       itens: [] as Contrato[],
       busca: "",
-      status: "vigente" as "" | ContratoStatus,
+      status: ref<"" | ContratoStatus>("vigente"),
       paginacao: { page: 1, rowsPerPage: 20, rowsNumber: 0 },
     });
 

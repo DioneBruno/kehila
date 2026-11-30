@@ -68,7 +68,6 @@ export default defineComponent({
   name: "StepResumo",
   props: {
     itens: { type: Array as PropType<ItemResumo[]>, required: true },
-    totalValor: { type: Number, required: true },
   },
   emits: ["prev", "next"],
   setup() {

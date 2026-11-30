@@ -47,7 +47,7 @@ import { usePedidoStore } from "src/stores/pedido";
 import { computed, defineComponent, reactive, toRefs, watchEffect } from "vue";
 
 export default defineComponent({
-  name: "Cabecalho",
+  name: "PedidoCabecalho",
   setup() {
     const $pedidoStore = usePedidoStore();
 

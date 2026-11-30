@@ -24,8 +24,8 @@ export class BiService {
     return await this.biGateway.montar(uuid);
   }
 
-  async getRoles() {
+  getRoles(): Promise<{ title: string; nameRoles: string }[]> {
     // return await this.$roleGateway.getRoles();
-    return [];
+    return Promise.resolve([]);
   }
 }

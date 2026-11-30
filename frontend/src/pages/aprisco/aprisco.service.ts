@@ -151,18 +151,20 @@ export class ApriscoService {
           ok: { label: "Sim", unelevated: true, color: "negative" },
           persistent: true,
         })
-        .onOk(async () => {
-          try {
-            this.$q.loading.show();
-            await this.$http.deletar(uuid);
-            this.$q.notify({ type: "positive", message: "Aprisco excluído" });
-            void this.$router.push({ name: "apriscos" });
-            resolve(true);
-          } catch {
-            resolve(false);
-          } finally {
-            this.$q.loading.hide();
-          }
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await this.$http.deletar(uuid);
+              this.$q.notify({ type: "positive", message: "Aprisco excluído" });
+              void this.$router.push({ name: "apriscos" });
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
         })
         .onCancel(() => resolve(false));
     });
@@ -200,17 +202,19 @@ export class ApriscoService {
           ok: { label: "Sim", unelevated: true, color: "negative" },
           persistent: true,
         })
-        .onOk(async () => {
-          try {
-            this.$q.loading.show();
-            await this.$http.disvincularIntegrante(uuid, integranteUuid);
-            this.$q.notify({ type: "positive", message: "Integrante removido" });
-            resolve(true);
-          } catch {
-            resolve(false);
-          } finally {
-            this.$q.loading.hide();
-          }
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await this.$http.disvincularIntegrante(uuid, integranteUuid);
+              this.$q.notify({ type: "positive", message: "Integrante removido" });
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
         })
         .onCancel(() => resolve(false));
     });

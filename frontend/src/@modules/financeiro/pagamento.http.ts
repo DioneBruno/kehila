@@ -16,7 +16,7 @@ export class PagamentoHttp {
     return this.http.post(`pagamentos/${input.uuid}/informarPagamentoManual`, input);
   }
 
-  async listar(params?: { busca?: string; status?: string; pagina?: number; porPagina?: number }) {
+  async listar(params?: { busca?: string | undefined; status?: string | undefined; pagina?: number; porPagina?: number }) {
     const query = new URLSearchParams();
     if (params?.busca) query.set("busca", params.busca);
     if (params?.status) query.set("status", params.status);

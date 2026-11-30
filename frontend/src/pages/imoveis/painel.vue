@@ -76,7 +76,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onMounted, reactive, toRefs } from "vue";
+import { computed, defineComponent, onMounted, reactive, ref, toRefs } from "vue";
 import { useRouter } from "vue-router";
 import type { ContratoResumo, PainelImoveis } from "src/@modules/imoveis/painel.http";
 import { ImoveisService, formatarData, formatarMoeda, labelIndice } from "./imoveis.service";
@@ -115,7 +115,7 @@ export default defineComponent({
     const $service = new ImoveisService();
     const data = reactive({
       painel: null as PainelImoveis | null,
-      selecionado: "vence0a30" as Chave,
+      selecionado: ref<Chave>("vence0a30"),
     });
 
     const cards = computed(() =>

@@ -177,13 +177,13 @@ export default defineComponent({
     const data = reactive({
       user: computed(() => $authStore.$state.user),
       pedido: computed(() => $pedidoStore.$state.pedido),
-      pedidos: ref([] as any),
+      pedidos: ref([] as any[]),
     });
 
     const cancelando = ref<string | null>(null);
 
     onMounted(() => {
-      listarPedidos();
+      void listarPedidos();
     });
 
     watch(
@@ -211,7 +211,7 @@ export default defineComponent({
         $service
           .cancelarPedido(pedidoUuid)
           .then(() => {
-            listarPedidos();
+            void listarPedidos();
           })
           .catch(() =>
             $q.notify({ type: "negative", message: "Não foi possível cancelar o pedido." }),

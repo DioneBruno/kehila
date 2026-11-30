@@ -160,7 +160,7 @@
 <script lang="ts">
 import { useQuasar } from "quasar";
 import { useRouter } from "vue-router";
-import { computed, defineComponent, onMounted, reactive, toRefs, watch } from "vue";
+import { computed, defineComponent, onMounted, reactive, ref, toRefs, watch } from "vue";
 import type {
   AgendaContas,
   Conta,
@@ -199,7 +199,7 @@ export default defineComponent({
 
     const data = reactive({
       agenda: null as AgendaContas | null,
-      selecionado: "proximos7" as Chave,
+      selecionado: ref<Chave>("proximos7"),
       dialogo: false,
       contaPagando: null as Conta | null,
     });

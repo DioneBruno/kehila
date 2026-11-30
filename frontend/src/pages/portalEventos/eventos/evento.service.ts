@@ -26,7 +26,7 @@ export class EventoService {
   private $q = useQuasar();
   private $router = useRouter();
 
-  async listar(params?: { status?: string; busca?: string; pagina?: number; porPagina?: number }) {
+  async listar(params?: { status?: string | undefined; busca?: string | undefined; pagina?: number; porPagina?: number }) {
     try {
       this.$q.loading.show();
       const response = await this.$http.listar(params);
@@ -111,16 +111,18 @@ export class EventoService {
           ok: { label: "Sim", unelevated: true, color: "primary" },
           persistent: true,
         })
-        .onOk(async () => {
-          try {
-            this.$q.loading.show();
-            await acao();
-            resolve(true);
-          } catch {
-            resolve(false);
-          } finally {
-            this.$q.loading.hide();
-          }
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await acao();
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
         })
         .onCancel(() => resolve(false));
     });

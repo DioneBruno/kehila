@@ -524,8 +524,10 @@ export default defineComponent({
 
     function copiarLink() {
       const url = montaLinkPublico();
-      navigator.clipboard.writeText(url);
-      $q.notify({ message: "Link copiado!", color: "positive" });
+      navigator.clipboard
+        .writeText(url)
+        .then(() => $q.notify({ message: "Link copiado!", color: "positive" }))
+        .catch(() => $q.notify({ message: "Não foi possível copiar o link", color: "negative" }));
     }
 
     function montaLinkPublico(): string {

@@ -1,4 +1,4 @@
-import HttpClient from "../http/httpClient.interface";
+import type HttpClient from "../http/httpClient.interface";
 
 export class PublicHttp {
   constructor(readonly http: HttpClient) {}

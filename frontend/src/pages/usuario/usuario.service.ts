@@ -8,7 +8,7 @@ export class UsuarioService {
   private $q = useQuasar();
   private $router = useRouter();
 
-  async listar(params?: { busca?: string; pagina?: number; porPagina?: number }) {
+  async listar(params?: { busca?: string | undefined; pagina?: number; porPagina?: number }) {
     try {
       this.$q.loading.show();
       const response = await this.$http.listar(params);
@@ -87,16 +87,18 @@ export class UsuarioService {
           ok: { label: "Sim", unelevated: true, color: "negative" },
           persistent: true,
         })
-        .onOk(async () => {
-          try {
-            this.$q.loading.show();
-            await acao();
-            resolve(true);
-          } catch {
-            resolve(false);
-          } finally {
-            this.$q.loading.hide();
-          }
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await acao();
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
         })
         .onCancel(() => resolve(false));
     });

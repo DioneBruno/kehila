@@ -108,7 +108,7 @@
 
 <script lang="ts">
 import { useQuasar } from "quasar";
-import { computed, defineComponent, onMounted, reactive, toRefs, watch } from "vue";
+import { computed, defineComponent, onMounted, reactive, ref, toRefs, watch } from "vue";
 import { useRouter } from "vue-router";
 import type { Imovel, ImovelSituacao } from "src/@modules/imoveis/imovel.http";
 import {
@@ -160,7 +160,7 @@ export default defineComponent({
       carregando: false,
       itens: [] as Imovel[],
       busca: "",
-      situacao: "" as "" | ImovelSituacao,
+      situacao: ref<"" | ImovelSituacao>(""),
       paginacao: { page: 1, rowsPerPage: 20, rowsNumber: 0 },
     });
 

@@ -328,8 +328,10 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
+@use "sass:color";
+
 .app-header {
-  background: linear-gradient(90deg, $primary 0%, lighten($primary, 8%) 100%);
+  background: linear-gradient(90deg, $primary 0%, color.adjust($primary, $lightness: 8%) 100%);
   box-shadow: 0 1px 8px rgba(0, 0, 0, 0.12);
 }
 

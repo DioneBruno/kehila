@@ -20,7 +20,7 @@ export type CriarEventoInput = {
 export class EventosHttp {
   constructor(readonly http: HttpClient) {}
 
-  async listar(params?: { status?: string; busca?: string; pagina?: number; porPagina?: number }) {
+  async listar(params?: { status?: string | undefined; busca?: string | undefined; pagina?: number; porPagina?: number }) {
     const query = new URLSearchParams();
     if (params?.status) query.set("status", params.status);
     if (params?.busca) query.set("busca", params.busca);

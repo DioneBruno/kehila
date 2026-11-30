@@ -139,7 +139,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onMounted, reactive, toRefs, watch } from "vue";
+import { computed, defineComponent, onMounted, reactive, ref, toRefs, watch } from "vue";
 import type { Integrante, PapelIntegrante } from "src/@modules/aprisco/aprisco.http";
 import type { Membro } from "src/@modules/membresia/membresia.http";
 import { MembresiaService } from "../membresia/membresia.service";
@@ -164,12 +164,12 @@ export default defineComponent({
       dialog: false,
       pessoas: [] as Membro[],
       opcoesPessoas: [] as Opcao[],
-      modo: "existente" as "existente" | "novo",
+      modo: ref<"existente" | "novo">("existente"),
     });
 
     const form = reactive({
       pessoaUuid: null as string | null,
-      papel: "MEMBRO" as PapelIntegrante,
+      papel: ref<PapelIntegrante>("MEMBRO"),
     });
     // Mesmo form da tela "Novo Membro"
     const formMembro = reactive(novoMembroForm());

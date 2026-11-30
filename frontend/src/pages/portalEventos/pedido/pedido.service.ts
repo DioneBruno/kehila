@@ -28,7 +28,7 @@ export class PedidoService {
       const response = await this.authHttp.me();
       if (response.user) this.$authStore.setUser(response.user);
       return response;
-    } catch (error) {
+    } catch {
       this.$authStore.setUser({});
     } finally {
       this.$q.loading.hide();
@@ -58,7 +58,8 @@ export class PedidoService {
     try {
       this.$q.loading.show();
       return await this.loginHttp.randomCodeGenerate({ username });
-    } catch (error) {
+    } catch {
+      // o interceptor do axios já notifica o erro
     } finally {
       this.$q.loading.hide();
     }
@@ -71,7 +72,8 @@ export class PedidoService {
       const response = await this.loginHttp.randomCodeValidate(input);
       authCookies.setToken(response.token);
       return response;
-    } catch (error) {
+    } catch {
+      // o interceptor do axios já notifica o erro
     } finally {
       this.$q.loading.hide();
     }
@@ -92,7 +94,7 @@ export class PedidoService {
     if (!token) return;
     const response = await this.pedidoHttp.listarPedidos(eventoUuid);
     const pedido = response.data.find((item: any) => item.status === "pendente");
-    if (pedido) this.buscarPedido(pedido.uuid);
+    if (pedido) void this.buscarPedido(pedido.uuid);
     return response;
   }
 
@@ -184,7 +186,8 @@ export class PedidoService {
           state.pedido = { uuid: "", etapa: 1, itens: [], ingressos: [], status: "" };
         });
       }
-    } catch (error) {
+    } catch {
+      // o interceptor do axios já notifica o erro
     } finally {
       this.$q.loading.hide();
     }

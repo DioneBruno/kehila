@@ -22,7 +22,7 @@ export class CobrancaService {
   private $pagamentoHttp = inject("pagamentoHttp") as PagamentoHttp;
   private $q = useQuasar();
 
-  async listar(params?: { busca?: string; status?: string; pagina?: number; porPagina?: number }) {
+  async listar(params?: { busca?: string | undefined; status?: string | undefined; pagina?: number; porPagina?: number }) {
     try {
       this.$q.loading.show();
       const response = await this.$cobrancaHttp.listar(params);

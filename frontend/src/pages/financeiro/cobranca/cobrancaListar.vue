@@ -311,7 +311,7 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, onMounted, reactive, toRefs } from "vue";
+import { computed, defineComponent, onMounted, reactive, ref, toRefs } from "vue";
 import { Notify } from "quasar";
 import { CobrancaService, STATUS_CORES, STATUS_LABELS } from "./cobranca.service";
 import { ApiDate } from "src/shared/apiDate.service";
@@ -329,7 +329,7 @@ export default defineComponent({
       opcoesStatus: OPCOES_STATUS,
       opcoesPorPagina: OPCOES_POR_PAGINA,
       cobrancas: [] as any[],
-      expandido: {},
+      expandido: ref<Record<string, boolean>>({}),
       filtros: {
         busca: "",
         status: null as string | null,

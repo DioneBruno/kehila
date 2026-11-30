@@ -330,7 +330,7 @@ export default defineComponent({
       editando: false,
       dialogoPagamento: false,
       arquivo: null as File | null,
-      tipoAnexo: "documento" as ContaAnexoTipo,
+      tipoAnexo: ref<ContaAnexoTipo>("documento"),
     });
     const form = reactive(novoContaForm());
     const formRef = ref();

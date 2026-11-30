@@ -134,18 +134,17 @@
 
 <script lang="ts">
 import { useRouter } from "vue-router";
-import { useQuasar } from "quasar";
+import { useQuasar, type QTableColumn } from "quasar";
 import { computed, defineComponent, onMounted, reactive, toRefs } from "vue";
 import { EventoService, STATUS_CORES, STATUS_LABELS } from "./evento.service";
 
-const COLUNAS = [
+const COLUNAS: QTableColumn[] = [
   {
     name: "titulo",
     label: "Título",
     field: "titulo",
     align: "left",
     sortable: true,
-    readonly: true,
   },
   {
     name: "dataInicio",
@@ -153,13 +152,12 @@ const COLUNAS = [
     field: "dataInicio",
     align: "left",
     sortable: true,
-    readonly: true,
   },
-  { name: "localNome", label: "Local", field: "localNome", align: "left", readonly: true },
-  { name: "online", label: "Tipo", field: "online", align: "center", readonly: true },
-  { name: "status", label: "Status", field: "status", align: "left", readonly: true },
-  { name: "acoes", label: "", field: "acoes", align: "right", readonly: true },
-] as const;
+  { name: "localNome", label: "Local", field: "localNome", align: "left" },
+  { name: "online", label: "Tipo", field: "online", align: "center" },
+  { name: "status", label: "Status", field: "status", align: "left" },
+  { name: "acoes", label: "", field: "acoes", align: "right" },
+];
 
 const OPCOES_STATUS = Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
