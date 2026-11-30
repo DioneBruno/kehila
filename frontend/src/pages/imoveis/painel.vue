@@ -270,7 +270,11 @@ export default defineComponent({
     }
 
     function abrirDocumentos() {
-      void $router.push({ name: "imoveis.documentos", query: { situacao: "vencido" } });
+      const soVencendo = data.painel?.documentosVencidos === 0 && (data.painel?.documentosVencendo ?? 0) > 0;
+      void $router.push({
+        name: "imoveis.documentos",
+        query: { situacao: soVencendo ? "vence_em_breve" : "vencido" },
+      });
     }
 
     function abrirAgenda() {

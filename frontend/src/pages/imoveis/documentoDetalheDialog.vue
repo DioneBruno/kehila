@@ -161,6 +161,8 @@ export default defineComponent({
     const documento = ref<DocumentoDetalhe | null>(null);
     const editando = ref(false);
     const form = reactive({ nome: "", validade: null as string | null, observacoes: "" });
+    // Validade carregada ao abrir a edição: só é enviada se o usuário a alterar.
+    let validadeInicial: string | null = null;
 
     async function carregar() {
       const d = await $service.buscarDocumento(props.uuid);
@@ -187,15 +189,17 @@ export default defineComponent({
       if (!documento.value) return;
       form.nome = documento.value.nome;
       form.validade = documento.value.validade;
+      validadeInicial = documento.value.validade;
       form.observacoes = documento.value.observacoes ?? "";
       editando.value = true;
     }
 
     async function salvar() {
       if (!documento.value) return;
+      const validade = form.validade || null;
       const ok = await $service.alterarDocumento(documento.value.uuid, {
         nome: form.nome.trim(),
-        validade: form.validade || null,
+        ...(validade !== (validadeInicial || null) ? { validade } : {}),
         observacoes: form.observacoes.trim() || null,
       });
       if (ok) {
