@@ -4,7 +4,7 @@
   `painel.http.ts`, `conta.http.ts` (contas, agenda, pagamento, anexos), `aluguel.http.ts` (lançamentos, baixa, atrasados; a geração por contrato e o reajuste ficam em `contrato.http.ts`)
 - Service: `pages/imoveis/imoveis.service.ts` — CRUD com loading/notify de sucesso e as listas de
   opções (`PESSOA_TIPOS`, `PAPEIS`, `IMOVEL_TIPOS`, `IMOVEL_FINALIDADES`, `IMOVEL_SITUACOES`,
-  `INDICES_REAJUSTE`, `GARANTIA_TIPOS`, `CONTA_TIPOS`…) e formatadores (`formatarMoeda`, `formatarData`, `labelIndice`, `labelConta`, `labelContaSituacao`…) `ALUGUEL_SITUACOES`, `VENCIMENTOS_COMPETENCIA` (+ `labelAluguelSituacao`, `corAluguelSituacao`, `labelVencimentoCompetencia`, `labelCompetencia`) e os métodos de contas (listar, agenda, pagar, anexos) e de aluguéis (listar, gerar, alterar, excluir, calcular/registrar/desfazer baixa, atrasados, gerar do contrato, reajustar)
+  `INDICES_REAJUSTE`, `GARANTIA_TIPOS`, `CONTA_TIPOS`…) e formatadores (`formatarMoeda`, `formatarData`, `labelIndice`, `labelConta`, `labelContaSituacao`…), `ALUGUEL_SITUACOES`, `VENCIMENTOS_COMPETENCIA` (+ `labelAluguelSituacao`, `corAluguelSituacao`, `labelVencimentoCompetencia`, `labelCompetencia`) e os métodos de contas (listar, agenda, pagar, anexos) e de aluguéis (listar, gerar, alterar, excluir, calcular/registrar/desfazer baixa, atrasados, gerar do contrato, reajustar)
 - Boot: `boot/imoveis.boot.ts` → `provide("pessoaHttp" | "imovelHttp" | "contratoHttp" | "painelHttp" | "contaHttp" | "aluguelHttp")`
   (registrado em `quasar.config.ts`)
 - Backend: [imóveis](../../backend/modulos/imoveis.md)

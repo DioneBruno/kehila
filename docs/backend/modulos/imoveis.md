@@ -2,8 +2,8 @@
 
 > Gestão de imóveis para escritórios/imobiliárias (etapa 1): cadastro de pessoas
 > (proprietários, inquilinos e fiadores), imóveis, contratos de locação com histórico de eventos
-> (renovação, aditivo, encerramento, rescisão) e um painel de vencimentos e reajustes. Não há
-> cobrança de aluguel nem repasse nesta etapa. Design completo em
+> (renovação, aditivo, encerramento, rescisão) e um painel de vencimentos e reajustes. Nesta
+> etapa 1 não há cobrança de aluguel nem repasse; os aluguéis vieram na etapa 2 (ver a seção [Aluguéis](#aluguéis)). Design completo em
 > `docs/superpowers/specs/2026-11-24-gestao-imoveis-etapa1-design.md`.
 >
 > **Contas do imóvel** (encargos, despesas e guias, com agenda de vencimentos e anexos): design em
@@ -169,9 +169,9 @@ Resposta: `{ success: true, data, meta? }`. Listas: `pagina` (1-based, padrão 1
 | `/imoveis/contas/...` | `ContasController` | 12 rotas, ver [Contas do imóvel](#contas-do-imóvel) |
 | `POST /imoveis/contratos/:uuid/alugueis` | `GerarAlugueisUsecase.porContrato` | gera o lançamento de uma competência; ver [Aluguéis](#aluguéis) |
 | `POST /imoveis/contratos/:uuid/reajuste` | `AplicarReajusteUsecase` | ver [Reajuste](#reajuste) |
-| `/imoveis/alugueis/...` | `AlugueisController` | 10 rotas, ver [Aluguéis](#aluguéis) |
+| `/imoveis/alugueis/...` | `AlugueisController` | 9 rotas, ver [Aluguéis](#aluguéis) |
 
-Controllers montam o input **campo a campo** (nunca `...body`); `company_uuid` vem do token. Exceção: o `ContasController` e o `AlugueisController` (só no `PATCH`/baixa) espalham o corpo primeiro (`...body`) e coloca `companyUuid`, `uuid` e `hoje` por último, para que o cliente nunca os sobrescreva.
+Controllers montam o input **campo a campo** (nunca `...body`); `company_uuid` vem do token. Exceção: o `ContasController` e o `AlugueisController` (só no `PATCH`/baixa) espalham o corpo primeiro (`...body`) e colocam `companyUuid`, `uuid` e `hoje` por último, para que o cliente nunca os sobrescreva.
 
 ## Painel (`GET /imoveis/painel`)
 
@@ -406,7 +406,11 @@ devolve `{ diasAtraso, multaValor, jurosValor, descontoValor, valorPago, valor }
 - Grava o evento (`valor_anterior`, `valor_novo`, `percentual`, `criado_por_uuid`), atualiza `valor_aluguel`
   **e `mes_reajuste` = mês da `data`** (reajuste atrasado vira o novo aniversário) e aplica o **mesmo
   percentual ao `valor` de cada lançamento não pago** com `competencia` ≥ mês da `data`
-  (`ROUND(valor × (1 + p/100), 2)`: preserva valor proporcional editado à mão). Pagos nunca mudam.
+  (`ROUND(valor × (1 + p/100), 2)` em `numeric`: preserva valor proporcional editado à mão). Pagos nunca mudam.
+- **Arredondamento exato:** o `valor_aluguel` novo do contrato (`aplicarPercentual`) usa aritmética inteira
+  (centavos × percentual com 4 casas) e arredonda meio centavo para longe do zero, igual ao `ROUND` do
+  Postgres nos lançamentos; assim contrato e lançamentos coincidem (ex.: 1007,00 a 3,5% → 1042,25). O
+  diálogo do frontend usa a mesma conta na prévia.
 - `descricao` padrão: `Reajuste anual <ÍNDICE> <p>%` (vírgula decimal) ou `Reajuste <p>%` com índice `nenhum`.
 - Gerar depois um mês **anterior** ao efeito que tinha ficado sem lançamento usa o valor já reajustado.
 
@@ -416,7 +420,7 @@ Mesmos middlewares das demais (`/imoveis/...`). `atrasados` e `gerar` são decla
 
 | Método e rota | Notas |
 |---|---|
-| `GET /imoveis/alugueis` | filtros `situacao` (`a_vencer/atrasado/pago`), `competencia` (`YYYY-MM`), `contratoUuid`, `inquilinoUuid`, `imovelUuid`, `proprietarioUuid`, `vencimentoDe`/`vencimentoAte`, `busca` (inquilino, imóvel, nº do contrato); ordem por vencimento; cada linha traz inquilino, imóvel, proprietário, `situacao`, `diasAtraso` e `valorAtualizado` (nas pagas, o `valor_pago`); `meta`: `total`, `totalValor`, `totalPago`, `totalAtualizadoEmAberto` do filtro inteiro |
+| `GET /imoveis/alugueis` | filtros `situacao` (`a_vencer/atrasado/pago`), `competencia` (`YYYY-MM`), `contratoUuid`, `inquilinoUuid`, `imovelUuid`, `proprietarioUuid`, `vencimentoDe`/`vencimentoAte`, `busca` (inquilino, imóvel, nº do contrato); ordem por vencimento (ou `ordem=recentes`: competência decrescente; outro valor → 400 "Ordem inválida"); cada linha traz inquilino, imóvel, proprietário, `situacao`, `diasAtraso` e `valorAtualizado` (nas pagas, o `valor_pago`); `meta`: `total`, `totalValor`, `totalPago`, `totalAtualizadoEmAberto` do filtro inteiro |
 | `GET /imoveis/alugueis/atrasados` | só atrasados, **agrupados por inquilino**: `inquilinoUuid/Nome`, `imoveis`, `quantidade`, `somaValor`, `somaAtualizado`, `vencimentoMaisAntigo`; filtros `proprietarioUuid`, `imovelUuid`; ordem pelo vencimento mais antigo |
 | `POST /imoveis/alugueis/gerar` | 201 `{ criados, existentes }` |
 | `GET /imoveis/alugueis/:uuid` | detalhe (mesma forma da linha da lista) |
