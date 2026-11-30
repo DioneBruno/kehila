@@ -171,6 +171,15 @@ describe("Reajuste do contrato", () => {
     expect(await valores(outro)).toEqual([["2026-12-01", 1000]]);
   });
 
+  test("arredondamento exato: contrato e lançamento aberto de 1007.00 a 3.5% terminam em 1042.25", async () => {
+    const c = await contrato(companyUuid, { valor: 1007 });
+    await lancamento(companyUuid, c, "2026-12-01", 1007);
+    const r = await aplicar(c, 3.5, "2026-11-10");
+    expect(r.valorNovo).toBe(1042.25);
+    expect((await linhaContrato(c)).valor).toBe(1042.25);
+    expect(await valores(c)).toEqual([["2026-12-01", 1042.25]]);
+  });
+
   test("percentual negativo -1.5 -> 1477.5", async () => {
     const c = await contrato(companyUuid);
     const r = await aplicar(c, -1.5, "2026-11-10");

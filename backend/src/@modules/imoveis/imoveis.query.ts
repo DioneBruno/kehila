@@ -305,6 +305,8 @@ export type ListarAlugueisFiltro = {
   vencimentoDe?: string;
   vencimentoAte?: string;
   busca?: string;
+  /** `recentes`: competência decrescente; padrão: vencimento crescente. */
+  ordem?: "recentes";
   pagina: number;
   porPagina: number;
 };
@@ -706,7 +708,7 @@ export class ImoveisQuery {
   private filtrarAlugueis(
     companyUuid: string,
     hoje: string,
-    filtro: Omit<ListarAlugueisFiltro, "pagina" | "porPagina">,
+    filtro: Omit<ListarAlugueisFiltro, "pagina" | "porPagina" | "ordem">,
   ): { where: string; valores: unknown[] } {
     const valores: unknown[] = [companyUuid, hoje];
     // `$2::date IS NOT NULL` mantém o parâmetro `hoje` sempre referenciado (o Postgres exige todos os parâmetros usados).
@@ -771,7 +773,7 @@ export class ImoveisQuery {
     const offset = (Math.max(1, filtro.pagina) - 1) * porPagina;
     const linhas: AluguelBruto[] = await this.connections.database.query(
       `SELECT ${COLUNAS_ALUGUEL} ${FROM_ALUGUEL} WHERE ${where}
-       ORDER BY a.vencimento ASC, i.identificacao ASC, a.uuid ASC LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
+       ORDER BY ${filtro.ordem === "recentes" ? "a.competencia DESC, a.uuid DESC" : "a.vencimento ASC, i.identificacao ASC, a.uuid ASC"} LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
       [...valores, porPagina, offset],
     );
     return {

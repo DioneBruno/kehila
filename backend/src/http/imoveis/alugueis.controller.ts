@@ -20,6 +20,7 @@ import { DeletarAluguelUsecase } from "src/@modules/imoveis/alugueis/deletarAlug
 import { exigirAdmin } from "../middleware/perfil.middleware";
 
 const MSG_SITUACAO_INVALIDA = "Situação inválida";
+const MSG_ORDEM_INVALIDA = "Ordem inválida";
 const MSG_VENCIMENTO_DE_INVALIDO = "Data inicial do vencimento inválida";
 const MSG_VENCIMENTO_ATE_INVALIDO = "Data final do vencimento inválida";
 
@@ -72,8 +73,11 @@ export class AlugueisController {
     @Query("busca") busca: string,
     @Query("pagina") pagina: string,
     @Query("porPagina") porPagina: string,
+    @Query("ordem") ordem: string,
     @Res() res: Response,
   ) {
+    const ordemTexto = textoOpcional(ordem, MSG_ORDEM_INVALIDA);
+    if (ordemTexto !== undefined && ordemTexto !== "recentes") throw new ApiError(MSG_ORDEM_INVALIDA);
     const situacaoTexto = textoOpcional(situacao, MSG_SITUACAO_INVALIDA);
     if (situacaoTexto !== undefined && !ALUGUEL_SITUACOES.includes(situacaoTexto as AluguelSituacao)) throw new ApiError(MSG_SITUACAO_INVALIDA);
     const competenciaTexto = textoOpcional(competencia, MSG_COMPETENCIA_INVALIDA);
@@ -89,6 +93,7 @@ export class AlugueisController {
         vencimentoDe: dataOpcional(vencimentoDe, MSG_VENCIMENTO_DE_INVALIDO),
         vencimentoAte: dataOpcional(vencimentoAte, MSG_VENCIMENTO_ATE_INVALIDO),
         busca: typeof busca === "string" ? busca : undefined,
+        ordem: ordemTexto as "recentes" | undefined,
         pagina: numeroPositivo(pagina, 1),
         porPagina: Math.min(numeroPositivo(porPagina, 20), 100),
       },

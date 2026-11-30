@@ -113,6 +113,18 @@ describe("Leituras de aluguéis", () => {
     expect(data[0].diasAtraso).toBe(0);
   });
 
+  test("ordem 'recentes' lista pela competência decrescente (padrão continua pelo vencimento crescente)", async () => {
+    const c = await cenario(companyUuid);
+    await lancamento(companyUuid, c.contrato, { competencia: "2026-09-01", vencimento: "2026-09-10" });
+    await lancamento(companyUuid, c.contrato, { competencia: "2026-11-01", vencimento: "2026-11-10" });
+    await lancamento(companyUuid, c.contrato, { competencia: "2026-10-01", vencimento: "2026-10-10" });
+    const comp = async (f: object) => (await query.listarAlugueis(companyUuid, { ...pag, ...f }, HOJE)).data.map((a) => a.competencia);
+    expect(await comp({ ordem: "recentes" })).toEqual(["2026-11-01", "2026-10-01", "2026-09-01"]);
+    expect(await comp({})).toEqual(["2026-09-01", "2026-10-01", "2026-11-01"]);
+    const p1 = await query.listarAlugueis(companyUuid, { pagina: 1, porPagina: 2, ordem: "recentes" }, HOJE);
+    expect(p1.data.map((a) => a.competencia)).toEqual(["2026-11-01", "2026-10-01"]);
+  });
+
   test("valorAtualizado de atrasado de 25 dias = 1542.5; de pago = valor_pago; de a_vencer com desconto = valor − desconto", async () => {
     const c = await cenario(companyUuid);
     const atrasado = await lancamento(companyUuid, c.contrato, { competencia: "2026-10-01", vencimento: "2026-11-05" });

@@ -41,10 +41,10 @@ export class GerarAlugueisRepository {
     return this.connections.database.transaction(fn);
   }
 
-  /** Contratos vigentes da empresa, em ordem fixa (evita deadlock entre lotes simultâneos). */
+  /** Contratos vigentes da empresa, em ordem fixa (evita deadlock entre lotes simultâneos), travados com FOR SHARE para um reajuste concorrente não passar entre a leitura e a inserção. */
   async contratosVigentes(manager: EntityManager, companyUuid: string): Promise<ContratoParaGerar[]> {
     const rows = await manager.query(
-      `SELECT ${COLUNAS_CONTRATO} FROM imovel_contratos WHERE company_uuid = $1 AND status = 'vigente' AND deleted_at IS NULL ORDER BY uuid`,
+      `SELECT ${COLUNAS_CONTRATO} FROM imovel_contratos WHERE company_uuid = $1 AND status = 'vigente' AND deleted_at IS NULL ORDER BY uuid FOR SHARE`,
       [companyUuid],
     );
     return rows.map(paraContrato);

@@ -117,6 +117,11 @@ describe("reajuste", () => {
   it("aplicarPercentual(1500, 4.32) -> 1564.8; (1500, -1.5) -> 1477.5", () => {
     expect(aplicarPercentual(1500, 4.32)).toBe(1564.8);
     expect(aplicarPercentual(1500, -1.5)).toBe(1477.5);
+    expect(aplicarPercentual(750, 4.32)).toBe(782.4);
+  });
+  it("aplicarPercentual é exato (meio centavo arredonda para cima, como ROUND do Postgres): (1007, 3.5) -> 1042.25", () => {
+    expect(aplicarPercentual(1007, 3.5)).toBe(1042.25);
+    expect(aplicarPercentual(1000, -0.005)).toBe(999.95);
   });
   it("mesMinimoReajuste(null, '2025-03-10') -> '2026-03-01'; ('2026-01-15', ...) -> '2027-01-01'", () => {
     expect(mesMinimoReajuste(null, "2025-03-10")).toBe("2026-03-01");

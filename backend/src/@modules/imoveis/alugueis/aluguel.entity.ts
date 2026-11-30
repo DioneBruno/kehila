@@ -118,8 +118,16 @@ export function validarPercentual(valor: unknown): number {
   return p;
 }
 
+/**
+ * Valor × (1 + percentual/100) em aritmética inteira (centavos × percentual com 4 casas), arredondando
+ * meio centavo para longe do zero: mesma semântica do `ROUND(numeric, 2)` do Postgres usado nos lançamentos.
+ */
 export function aplicarPercentual(valor: number, percentual: number): number {
-  return arredondar(valor * (1 + percentual / 100));
+  const centavos = Math.round(valor * 100);
+  const escala = 1_000_000 + Math.round(percentual * 10000);
+  const produto = Math.abs(centavos * escala);
+  const arredondado = Math.floor((produto + 500_000) / 1_000_000);
+  return (centavos < 0 ? -arredondado : arredondado) / 100;
 }
 
 /** Primeiro mês (`YYYY-MM-01`) em que um novo reajuste é permitido: mês da data base + 12. */

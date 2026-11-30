@@ -101,6 +101,7 @@ describe("AlugueisController: listagem", () => {
       f.busca,
       f.pagina,
       f.porPagina,
+      f.ordem,
       res,
     );
 
@@ -110,6 +111,8 @@ describe("AlugueisController: listagem", () => {
     [{ competencia: "2026-13" }, 400],
     [{ vencimentoDe: "2026-02-30" }, 400],
     [{ vencimentoAte: "ontem" }, 400],
+    [{ ordem: "aleatoria" }, 400],
+    [{ ordem: ["recentes", "recentes"] }, 400],
     [{ contratoUuid: "nao-uuid" }, 404],
     [{ inquilinoUuid: "nao-uuid" }, 404],
   ])("%j -> %i", async (filtro, status) => {
@@ -125,6 +128,14 @@ describe("AlugueisController: listagem", () => {
     expect(empresa).toBe(EMPRESA);
     expect(filtro).toMatchObject({ situacao: "atrasado", competencia: "2026-11-01", contratoUuid: ALUGUEL, pagina: 1, porPagina: 100 });
     expect(res.json).toHaveBeenCalledWith({ success: true, data: [], meta: expect.objectContaining({ total: 0, totalAtualizadoEmAberto: 0 }) });
+  });
+
+  test("ordem recentes passa ao filtro; ausente fica indefinida", async () => {
+    const { ctrl, q, res } = montar();
+    await listar(ctrl, res, { ordem: "recentes" });
+    await listar(ctrl, res, {});
+    expect(q.listarAlugueis.mock.calls[0][1].ordem).toBe("recentes");
+    expect(q.listarAlugueis.mock.calls[1][1].ordem).toBeUndefined();
   });
 
   test("atrasados com uuid inválido -> 404", async () => {
