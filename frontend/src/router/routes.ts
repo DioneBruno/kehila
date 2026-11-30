@@ -169,6 +169,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import("pages/imoveis/contratoDetalhe.vue"),
       },
       {
+        path: "imoveis/alugueis",
+        name: "imoveis.alugueis",
+        component: () => import("pages/imoveis/aluguelListar.vue"),
+      },
+      {
         path: "imoveis/agenda",
         name: "imoveis.agenda",
         component: () => import("pages/imoveis/agenda.vue"),

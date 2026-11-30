@@ -57,6 +57,9 @@ export type CalculoBaixa = {
   valorPago: number;
 };
 
+/** Resposta de GET :uuid/calculo: o cálculo mais o valor do aluguel. */
+export type CalculoBaixaComValor = CalculoBaixa & { valor: number };
+
 /** Componentes ausentes/null usam o valor sugerido; o backend recalcula `valorPago`. */
 export type BaixaInput = {
   pagoEm: string;
@@ -85,7 +88,7 @@ export type AtrasadoPorInquilino = {
 export type AlugueisLista = {
   success: boolean;
   data: Aluguel[];
-  meta: { total: number; [chave: string]: number };
+  meta: { total: number; totalValor: number; totalPago: number; totalAtualizadoEmAberto: number };
 };
 
 export class AluguelHttp {
@@ -111,7 +114,7 @@ export class AluguelHttp {
     return this.http.delete(`imoveis/alugueis/${uuid}`);
   }
 
-  async calcular(uuid: string, pagoEm: string): Promise<{ data: CalculoBaixa }> {
+  async calcular(uuid: string, pagoEm: string): Promise<{ data: CalculoBaixaComValor }> {
     return this.http.get(`imoveis/alugueis/${uuid}/calculo`, { params: { pagoEm } });
   }
 
