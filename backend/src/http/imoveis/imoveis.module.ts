@@ -9,6 +9,7 @@ import { ImoveisController } from "./imoveis.controller";
 import { ContratosController } from "./contratos.controller";
 import { PainelController } from "./painel.controller";
 import { ContasController } from "./contas.controller";
+import { AlugueisController } from "./alugueis.controller";
 
 import { ConnectionStorageAwsS3 } from "src/@infra/storage/connectionStorage.awsS3";
 
@@ -57,6 +58,17 @@ import {
   UrlAnexoContaUsecase,
 } from "src/@modules/imoveis/contas/anexos/anexosConta";
 
+import { GerarAlugueisUsecase } from "src/@modules/imoveis/alugueis/gerarAlugueis/gerarAlugueis.usecase";
+import { GerarAlugueisRepository } from "src/@modules/imoveis/alugueis/gerarAlugueis/gerarAlugueisRepository";
+import { PagamentoAluguelUsecase } from "src/@modules/imoveis/alugueis/pagamentoAluguel/pagamentoAluguel.usecase";
+import { PagamentoAluguelRepository } from "src/@modules/imoveis/alugueis/pagamentoAluguel/pagamentoAluguelRepository";
+import { AlterarAluguelUsecase } from "src/@modules/imoveis/alugueis/alterarAluguel/alterarAluguel.usecase";
+import { AlterarAluguelRepository } from "src/@modules/imoveis/alugueis/alterarAluguel/alterarAluguelRepository";
+import { DeletarAluguelUsecase } from "src/@modules/imoveis/alugueis/deletarAluguel/deletarAluguel.usecase";
+import { DeletarAluguelRepository } from "src/@modules/imoveis/alugueis/deletarAluguel/deletarAluguelRepository";
+import { AplicarReajusteUsecase } from "src/@modules/imoveis/contratos/aplicarReajuste/aplicarReajuste.usecase";
+import { AplicarReajusteRepository } from "src/@modules/imoveis/contratos/aplicarReajuste/aplicarReajusteRepository";
+
 function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: ConnectionHub) => T) {
   return {
     provide: token,
@@ -66,7 +78,7 @@ function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: Connec
 }
 
 @Module({
-  controllers: [PessoasController, ImoveisController, ContratosController, PainelController, ContasController],
+  controllers: [PessoasController, ImoveisController, ContratosController, PainelController, ContasController, AlugueisController],
   providers: [
     makeProvider(ImoveisQuery, (hub) => new ImoveisQuery(hub)),
     makeProvider(IncluirPessoaUsecase, (hub) => new IncluirPessoaUsecase(new IncluirPessoaRepository(hub))),
@@ -86,12 +98,17 @@ function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: Connec
     makeProvider(EnviarAnexoContaUsecase, (hub) => new EnviarAnexoContaUsecase(new AnexosContaRepository(hub), new ConnectionStorageAwsS3())),
     makeProvider(UrlAnexoContaUsecase, (hub) => new UrlAnexoContaUsecase(new AnexosContaRepository(hub), new ConnectionStorageAwsS3())),
     makeProvider(RemoverAnexoContaUsecase, (hub) => new RemoverAnexoContaUsecase(new AnexosContaRepository(hub))),
+    makeProvider(GerarAlugueisUsecase, (hub) => new GerarAlugueisUsecase(new GerarAlugueisRepository(hub))),
+    makeProvider(PagamentoAluguelUsecase, (hub) => new PagamentoAluguelUsecase(new PagamentoAluguelRepository(hub))),
+    makeProvider(AlterarAluguelUsecase, (hub) => new AlterarAluguelUsecase(new AlterarAluguelRepository(hub))),
+    makeProvider(DeletarAluguelUsecase, (hub) => new DeletarAluguelUsecase(new DeletarAluguelRepository(hub))),
+    makeProvider(AplicarReajusteUsecase, (hub) => new AplicarReajusteUsecase(new AplicarReajusteRepository(hub))),
   ],
 })
 export class ImoveisModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(JwtAuthMiddleware, InternoMiddleware, ModuloImoveisMiddleware)
-      .forRoutes(PessoasController, ImoveisController, ContratosController, PainelController, ContasController);
+      .forRoutes(PessoasController, ImoveisController, ContratosController, PainelController, ContasController, AlugueisController);
   }
 }

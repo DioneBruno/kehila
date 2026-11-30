@@ -6,6 +6,9 @@ import { CONTRATO_STATUS, ContratoStatus } from "src/@modules/imoveis/shared/imo
 import { garantirUuid } from "src/@modules/imoveis/shared/garantirUuid";
 import { IncluirContratoUsecase } from "src/@modules/imoveis/contratos/incluirContrato/incluirContrato.usecase";
 import { AlterarContratoUsecase } from "src/@modules/imoveis/contratos/alterarContrato/alterarContrato.usecase";
+import { ApiDate } from "src/@modules/shared/apiDate";
+import { GerarAlugueisUsecase } from "src/@modules/imoveis/alugueis/gerarAlugueis/gerarAlugueis.usecase";
+import { AplicarReajusteUsecase } from "src/@modules/imoveis/contratos/aplicarReajuste/aplicarReajuste.usecase";
 import { RegistrarEventoContratoUsecase } from "src/@modules/imoveis/contratos/registrarEventoContrato/registrarEventoContrato.usecase";
 
 const MSG_CONTRATO_NAO_ENCONTRADO = "Contrato não encontrado";
@@ -39,6 +42,8 @@ export class ContratosController {
     readonly incluirContratoUsecase: IncluirContratoUsecase,
     readonly alterarContratoUsecase: AlterarContratoUsecase,
     readonly registrarEventoContratoUsecase: RegistrarEventoContratoUsecase,
+    readonly gerarAlugueisUsecase: GerarAlugueisUsecase,
+    readonly aplicarReajusteUsecase: AplicarReajusteUsecase,
   ) {}
 
   @Get()
@@ -116,5 +121,31 @@ export class ContratosController {
       fimNovo: body.fimNovo,
     });
     return res.status(201).json({ success: true, data: resultado });
+  }
+
+  @Post(":uuid/alugueis")
+  async gerarAluguel(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
+    const data = await this.gerarAlugueisUsecase.porContrato({
+      companyUuid: req.companyUuid,
+      userUuid: req.userUuid,
+      hoje: ApiDate.now("YYYY-MM-DD"),
+      contratoUuid: uuid,
+      competencia: body?.competencia,
+    });
+    return res.status(data.criado ? 201 : 200).json({ success: true, data });
+  }
+
+  @Post(":uuid/reajuste")
+  async reajustar(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
+    const data = await this.aplicarReajusteUsecase.execute({
+      companyUuid: req.companyUuid,
+      userUuid: req.userUuid,
+      hoje: ApiDate.now("YYYY-MM-DD"),
+      contratoUuid: uuid,
+      percentual: body?.percentual,
+      data: body?.data,
+      descricao: body?.descricao,
+    });
+    return res.status(201).json({ success: true, data });
   }
 }
