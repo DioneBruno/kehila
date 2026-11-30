@@ -28,6 +28,15 @@ Kehila nasceu com o objetivo de centralizar e facilitar a gestão de comunidades
 - [ ] Relatórios e dashboards
 - [ ] Incrições para eventos
 
+## Módulo Imóveis _(status)_
+
+Gestão de imóveis para escritórios de contabilidade/imobiliárias. Checklist de funcionalidades
+(detalhes em [`docs/backend/modulos/imoveis.md`](docs/backend/modulos/imoveis.md)):
+
+- [x] 3. Reajuste anual do aluguel (percentual digitado, histórico no contrato)
+- [~] 4. Boletos — **parcial**: há o lançamento mensal do aluguel, mas sem emissão de boleto
+- [x] 5. Recebimentos, inadimplência, multas, juros e descontos (baixa manual e lista de atrasos)
+
 ## Tecnologias
 
 > _A definir conforme o projeto avança._

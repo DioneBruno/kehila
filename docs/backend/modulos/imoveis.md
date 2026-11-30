@@ -8,9 +8,13 @@
 >
 > **Contas do imóvel** (encargos, despesas e guias, com agenda de vencimentos e anexos): design em
 > `docs/superpowers/specs/2026-11-26-gestao-imoveis-contas-design.md`; ver a seção [Contas do imóvel](#contas-do-imóvel).
+>
+> **Aluguéis** (lançamento mensal por contrato, baixa manual com multa/juros/desconto, atraso e reajuste
+> anual): design em `docs/superpowers/specs/2026-11-30-gestao-imoveis-alugueis-design.md`; ver a seção
+> [Aluguéis](#aluguéis). É controle interno: não há boleto, cobrança ao inquilino nem repasse.
 
 - Código: `backend/src/@modules/imoveis/`
-- HTTP: `backend/src/http/imoveis/` (`PessoasController`, `ImoveisController`, `ContratosController`, `PainelController`, `ContasController`)
+- HTTP: `backend/src/http/imoveis/` (`PessoasController`, `ImoveisController`, `ContratosController`, `PainelController`, `ContasController`, `AlugueisController`)
 - Módulos por empresa: `backend/src/@modules/empresa/modulos/` e `backend/src/http/middleware/modulo.middleware.ts`
 - Migrations: `backend/src/@infra/database/migrations/imoveis/` e `.../auth/1792000000000-create-auth_company_modulos`
 - Frontend correspondente: [frontend › imóveis](../../frontend/modulos/imoveis.md)
@@ -60,6 +64,12 @@ Contas do imóvel: o release também traz as migrations `1792000000500-create-im
 precisam do storage S3 já usado pela imagem de login da empresa (mesmas variáveis de ambiente); sem
 ele o envio e a URL assinada falham, o resto das contas funciona.
 
+Aluguéis: o release traz as migrations `1792000000700-create-imovel_alugueis`,
+`1792000000800-imovel_contrato_eventos-reajuste` e `1792000000900-imovel_contratos-vencimento_competencia`.
+Sem a `...900`, os `SELECT` de contrato (que leem `vencimento_competencia`) falham com 500; sem a
+`...700`, as rotas `/imoveis/alugueis*` e o painel (`alugueisAtrasados`, `lancamentosPendentes`) falham;
+sem a `...800`, o reajuste é recusado pelo CHECK do tipo de evento. Rode `npm run migration:run` antes do deploy.
+
 ## Acesso
 
 `JwtAuthMiddleware` + `InternoMiddleware` + `ModuloImoveisMiddleware` em todos os controllers do
@@ -76,10 +86,11 @@ Todas com `uuid`, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), `cr
 | `auth_company_modulos` | `company_uuid`, `modulo` (`igreja`/`imoveis`); único por (empresa, módulo) ativo |
 | `imovel_pessoas` | `tipo` `PF`/`PJ`, `documento` (só dígitos, até 14; CPF ou CNPJ), `nome`, `nome_fantasia`, `rg_ie`, contato, endereço (`endereco_*`, `endereco_uf` 2 letras), flags `eh_proprietario`/`eh_inquilino`/`eh_fiador`. Único `(company_uuid, documento)` entre ativas |
 | `imovel_imoveis` | `proprietario_uuid` (FK pessoa), `identificacao`, `tipo`, `finalidade`, endereço, `inscricao_iptu`, `matricula`, `cartorio`, `area_m2 decimal(12,2)`, `situacao` (`livre`/`alugado`/`reforma`/`inativo`, padrão `livre`) |
-| `imovel_contratos` | `imovel_uuid`, `inquilino_uuid`, `fiador_uuid` opc., `numero`, `inicio`/`fim` `date` (CHECK `fim > inicio`), `valor_aluguel`, `dia_vencimento` 1–31, `indice_reajuste` (`IGPM/IPCA/INPC/IGPDI/nenhum`), `mes_reajuste` 1–12, `multa_atraso_pct` (2,00), `juros_mes_pct` (1,00), `desconto_pontualidade_pct`, `multa_rescisoria_meses`, `garantia_tipo` (`fiador/caucao/seguro_fianca/titulo_capitalizacao/nenhuma`), `garantia_valor`, `status` (`vigente/encerrado/rescindido`), `encerrado_em` |
+| `imovel_contratos` | `imovel_uuid`, `inquilino_uuid`, `fiador_uuid` opc., `numero`, `inicio`/`fim` `date` (CHECK `fim > inicio`), `valor_aluguel`, `dia_vencimento` 1–31, `indice_reajuste` (`IGPM/IPCA/INPC/IGPDI/nenhum`), `mes_reajuste` 1–12, `multa_atraso_pct` (2,00), `juros_mes_pct` (1,00), `desconto_pontualidade_pct`, `multa_rescisoria_meses`, `garantia_tipo` (`fiador/caucao/seguro_fianca/titulo_capitalizacao/nenhuma`), `garantia_valor`, `vencimento_competencia` (`mesmo_mes`/`mes_seguinte`, padrão `mesmo_mes`), `status` (`vigente/encerrado/rescindido`), `encerrado_em` |
 | `imovel_contas` | ver [Contas do imóvel](#contas-do-imóvel) |
 | `imovel_conta_anexos` | idem |
-| `imovel_contrato_eventos` | `contrato_uuid` (cascade), `tipo` (`renovacao/aditivo/encerramento/rescisao`), `data`, `descricao`, `valor_anterior/novo`, `fim_anterior/novo`, `criado_por_uuid` (FK `auth_users`, `SET NULL`) |
+| `imovel_alugueis` | ver [Aluguéis](#aluguéis) |
+| `imovel_contrato_eventos` | `contrato_uuid` (cascade), `tipo` (`renovacao/aditivo/encerramento/rescisao/reajuste`), `data`, `descricao`, `valor_anterior/novo`, `fim_anterior/novo`, `percentual decimal(7,4)` (só no reajuste), `criado_por_uuid` (FK `auth_users`, `SET NULL`) |
 
 Índice único parcial **`UQ_imovel_contratos_imovel_vigente`**: no máximo **um contrato vigente por
 imóvel**. É a rede de segurança do lock (a violação vira `409 "Imóvel não está livre para locação"`).
@@ -111,7 +122,11 @@ imóvel**. É a rede de segurança do lock (a violação vira `409 "Imóvel não
 - `PATCH` edita só: `numero`, `inicio`, `diaVencimento`, `indiceReajuste`, `mesReajuste`, percentuais,
   `garantia*`, `fiadorUuid`, `observacoes`. Enviar `fim`/`valorAluguel` → 400 ("Use renovação ou
   aditivo…"); `status`/`imovelUuid`/`inquilinoUuid` → 400. Só contrato `vigente` pode ser alterado.
-- **Valor e data de fim só mudam por evento** (histórico auditável).
+- `vencimentoCompetencia` (`mesmo_mes`: a competência de novembro vence em novembro; `mes_seguinte`:
+  vence em dezembro, aluguel vencido) entra no cadastro e no `PATCH`; contratos antigos ficaram com
+  `mesmo_mes`. Mudar a opção vale só para lançamentos gerados depois.
+- **Valor e data de fim só mudam por evento** (histórico auditável): renovação, aditivo ou
+  [reajuste](#reajuste).
 
 **Eventos** (`registrarEventoContrato`) — só em contrato `vigente`; `descricao` obrigatória:
 
@@ -121,6 +136,7 @@ imóvel**. É a rede de segurança do lock (a violação vira `409 "Imóvel não
 | `aditivo` | exige `valorNovo` e/ou `fimNovo` (`fimNovo` > início); atualiza o contrato |
 | `encerramento` | contrato → `encerrado`, `encerrado_em = data`, imóvel → `livre` |
 | `rescisao` | idem, contrato → `rescindido` |
+| `reajuste` | não passa por este endpoint: rota própria `POST .../reajuste`, ver [Reajuste](#reajuste) |
 
 O evento guarda `valor_anterior`/`fim_anterior` quando houve mudança, e `criado_por_uuid` (usuário do token).
 
@@ -151,8 +167,11 @@ Resposta: `{ success: true, data, meta? }`. Listas: `pagina` (1-based, padrão 1
 | `POST /imoveis/contratos/:uuid/eventos` | `RegistrarEventoContratoUsecase` | `{ tipo, data, descricao, valorNovo?, fimNovo? }` |
 | `GET /imoveis/painel` | `ImoveisQuery.painel` | ver abaixo |
 | `/imoveis/contas/...` | `ContasController` | 12 rotas, ver [Contas do imóvel](#contas-do-imóvel) |
+| `POST /imoveis/contratos/:uuid/alugueis` | `GerarAlugueisUsecase.porContrato` | gera o lançamento de uma competência; ver [Aluguéis](#aluguéis) |
+| `POST /imoveis/contratos/:uuid/reajuste` | `AplicarReajusteUsecase` | ver [Reajuste](#reajuste) |
+| `/imoveis/alugueis/...` | `AlugueisController` | 10 rotas, ver [Aluguéis](#aluguéis) |
 
-Controllers montam o input **campo a campo** (nunca `...body`); `company_uuid` vem do token. Exceção: o `ContasController` espalha o corpo primeiro (`...body`) e coloca `companyUuid`, `uuid` e `hoje` por último, para que o cliente nunca os sobrescreva.
+Controllers montam o input **campo a campo** (nunca `...body`); `company_uuid` vem do token. Exceção: o `ContasController` e o `AlugueisController` (só no `PATCH`/baixa) espalham o corpo primeiro (`...body`) e coloca `companyUuid`, `uuid` e `hoje` por último, para que o cliente nunca os sobrescreva.
 
 ## Painel (`GET /imoveis/painel`)
 
@@ -167,6 +186,17 @@ Só contratos `vigente`, em seis grupos:
 
 Além dos seis grupos, o painel devolve `contasVencidas`: **contagem** (número) das contas não pagas
 com `vencimento < hoje` da empresa toda, para o card que leva à agenda.
+
+Campos dos aluguéis:
+
+- `alugueisAtrasados: { quantidade, total }` — lançamentos não pagos com `vencimento < hoje` da empresa
+  toda; `total` é a soma de `valor` (sem multa e juros).
+- `lancamentosPendentes: { mesVencimento, quantidade }` — `mesVencimento` é o mês corrente (dia 1,
+  `YYYY-MM-01`); `quantidade` é o número de contratos vigentes que deveriam ter lançamento vencendo
+  nesse mês (competência = mês corrente em `mesmo_mes`, anterior em `mes_seguinte`, com `inicio` até
+  essa competência) e ainda não têm.
+- `reajustesMes` agora **esconde** contratos que já têm evento `reajuste` com `data` no mês corrente
+  ou nos 11 meses anteriores (o mesmo prazo mínimo de 12 meses do reajuste).
 
 Ordenação: `fim`, identificação do imóvel, uuid.
 
@@ -275,6 +305,132 @@ Mesmos middlewares das demais (`/imoveis/...`). `agenda` e `parcelas` são decla
 Filtros com valor inválido (`tipo`, `situacao`, datas, `categoria` fora do tipo) → 400 com mensagem
 própria; query repetida (`?tipo=a&tipo=b`) também é 400; UUID malformado → 404 da entidade.
 
+## Aluguéis
+
+Controle interno do aluguel: todo mês existe um **lançamento** por contrato, para mostrar quem tem
+aluguel em aberto; a equipe dá a **baixa manual** (multa, juros e desconto de pontualidade vêm das
+regras do contrato e podem ser ajustados) e, uma vez por ano, **aplica o reajuste** digitando o
+percentual do índice. O dinheiro é do proprietário: o sistema não recebe, não repassa, não emite
+boleto nem avisa o inquilino. Código em `@modules/imoveis/alugueis/` (`aluguel.entity.ts` com
+validações, mensagens e funções puras; um diretório por use case: `gerarAlugueis/`,
+`pagamentoAluguel/`, `alterarAluguel/`, `deletarAluguel/`) e `contratos/aplicarReajuste/`; leitura em
+`ImoveisQuery` (`listarAlugueis`, `buscarAluguel`, `alugueisAtrasados`, `painel`); HTTP em
+`http/imoveis/alugueis.controller.ts` e nas duas rotas novas de `contratos.controller.ts`. Listas fixas
+(`ALUGUEL_SITUACOES`, `VENCIMENTOS_COMPETENCIA`) em `shared/imoveis.tipos.ts`.
+
+### Tabelas e migrations
+
+| Migration (`migrations/imoveis/`) | O que faz |
+|---|---|
+| `1792000000700-create-imovel_alugueis` | cria `imovel_alugueis` |
+| `1792000000800-imovel_contrato_eventos-reajuste` | CHECK do `tipo` aceita `reajuste`; coluna `percentual decimal(7,4)`. O `down` recusa se houver evento de reajuste |
+| `1792000000900-imovel_contratos-vencimento_competencia` | coluna `vencimento_competencia` (`mesmo_mes`/`mes_seguinte`, NOT NULL, padrão `mesmo_mes`) |
+
+`imovel_alugueis` (também com `uuid`, `company_uuid`, `created_at`/`updated_at` e `deleted_at`):
+`contrato_uuid` (NOT NULL), `competencia` (dia 1 do mês de uso), `vencimento`, `valor` decimal(12,2) > 0,
+`multa_atraso_pct`, `juros_mes_pct`, `desconto_pontualidade_pct` (**cópia** das regras do contrato na
+geração: editar o contrato depois não muda lançamentos já gerados), `pago_em`, `valor_pago` (≥ 0),
+`multa_valor`, `juros_valor`, `desconto_valor` (≥ 0), `observacoes`, `criado_por_uuid`. CHECKs: `pago_em`
+e `valor_pago` nascem juntos; multa/juros/desconto só existem com `pago_em`. Índice único parcial
+**`UQ_imovel_alugueis_contrato_competencia`** `(contrato_uuid, competencia)` entre não excluídos (excluir
+libera a competência para gerar de novo) e índices por `(company_uuid, vencimento)` e
+`(company_uuid, competencia)`. Inquilino, imóvel e proprietário não são copiados: vêm do contrato e do
+imóvel (dono **atual**, como nas contas).
+
+**Situação** não é coluna: derivada com `hoje` (`ApiDate`) — `pago` se há `pago_em`; `atrasado` se
+`vencimento < hoje` e não pago; senão `a_vencer`. Vencimento em fim de semana ou feriado não muda nada.
+
+### Gerar lançamentos
+
+- **Em lote, pelo mês de vencimento** (`POST /imoveis/alugueis/gerar`, `{ mesVencimento: "YYYY-MM" }`):
+  "gerar os aluguéis que vencem em dezembro". Para cada contrato `vigente` da empresa a competência é
+  o próprio mês (`mesmo_mes`) ou o mês anterior (`mes_seguinte`); o contrato só entra se o mês do `inicio`
+  for ≤ essa competência. `fim` vencido não impede (prazo indeterminado). Roda numa transação e devolve
+  `{ criados, existentes }` (201); gerar de novo é seguro (`ON CONFLICT DO NOTHING` no índice único).
+- **Por contrato, pela competência** (`POST /imoveis/contratos/:uuid/alugueis`, `{ competencia }`, `YYYY-MM`
+  ou data): contrato de **qualquer status**, desde que a competência esteja entre o mês do `inicio` e o
+  mês do `encerrado_em` (se houver), senão `400 "Competência fora do período do contrato"`. Devolve
+  `{ uuid, criado }`: **201** se criou, **200** se já existia.
+- **Vencimento:** `dia_vencimento` no mês da competência (`mesmo_mes`) ou no seguinte (`mes_seguinte`); em
+  mês sem o dia, o último dia do mês.
+- **Valor:** `valor_aluguel` vigente do contrato na hora, cheio (sem proporcional no primeiro/último mês;
+  a equipe edita).
+- **Limite:** o vencimento no máximo no mês seguinte a `hoje` (no lote, `mesVencimento`; por contrato, o
+  vencimento calculado), senão `400 "Só é possível gerar aluguéis que vencem até o mês seguinte"`. Sem
+  limite para trás. Mês mal formado → `400 "Mês de vencimento inválido"` / `"Competência inválida"`.
+
+### Baixa (pagamento)
+
+`POST /imoveis/alugueis/:uuid/pagamento` com `pagoEm` (obrigatório, não futuro), `multaValor`,
+`jurosValor`, `descontoValor` (opcionais; ausente/`null` = o sugerido) e `observacoes`. Cálculo sugerido
+(função pura `calcularBaixa`, a mesma do "valor atualizado" das listas e do `GET .../calculo`):
+
+- `diasAtraso = pagoEm − vencimento` (dias corridos, mínimo 0);
+- com atraso: `multa = valor × multa_atraso_pct / 100`; `juros = valor × juros_mes_pct / 100 / 30 × diasAtraso`
+  (juros simples pro rata dia, mês de 30 dias); `desconto = 0`;
+- sem atraso: `multa = juros = 0`; `desconto = valor × desconto_pontualidade_pct / 100` (0 se nulo).
+
+`valor_pago = valor + multa + juros − desconto`, **sempre calculado no servidor** (não é enviado), com
+arredondamento de 2 casas; se ficar negativo → `400 "O desconto não pode ser maior que o valor a pagar"`.
+Componente inválido → `400 "Multa, juros e desconto devem ser valores maiores ou iguais a zero"`.
+Sem pagamento parcial: uma baixa quita o lançamento. Lançamento já pago → `409 "Lançamento já está pago"`.
+`observacoes` só muda se vier no corpo.
+
+`DELETE .../pagamento` limpa `pago_em`, `valor_pago` e os três valores; lançamento não pago → `409
+"Lançamento não está pago"`. Qualquer usuário interno dá e desfaz a baixa. O `GET .../calculo?pagoEm=`
+devolve `{ diasAtraso, multaValor, jurosValor, descontoValor, valorPago, valor }` sem gravar.
+
+### Edição e exclusão
+
+- `PATCH`: `valor` e `vencimento` só enquanto não pago (pago → `409 "Lançamento pago: desfaça a baixa
+  antes"`); `observacoes` sempre. Contrato e competência não mudam; outras chaves do corpo são ignoradas.
+- `DELETE`: soft delete, **só admin** (`exigirAdmin`), só de lançamento não pago (mesmo 409 acima).
+- Encerrar/rescindir o contrato **não** mexe nos lançamentos (os em aberto continuam devidos).
+
+### Reajuste
+
+`POST /imoveis/contratos/:uuid/reajuste` com `{ percentual, data, descricao? }` →
+`201 { eventoUuid, valorAnterior, valorNovo, lancamentosAtualizados }`. `AplicarReajusteUsecase` /
+`AplicarReajusteRepository`, numa transação com `FOR UPDATE` no contrato:
+
+- `percentual` de **−20 a 100**, até 4 casas (number ou texto com ponto), senão `400 "O percentual deve
+  estar entre -20 e 100"`. Contrato `nenhum` também pode ser reajustado (acordo entre as partes).
+- `data` (efeito) obrigatória e **não pode passar do mês corrente** (`400 "A data do reajuste não pode
+  passar do mês atual"`): o reajuste grava o valor do contrato na hora.
+- `valor_novo = round(valor_aluguel × (1 + p/100), 2)`, precisa ser > 0.
+- **Uma vez por ano:** `409` se o mês da `data` for anterior ao mês do último evento `reajuste` + 12 (ou,
+  sem reajuste, ao mês do `inicio` + 12); a mensagem diz "Reajuste só é permitido a partir de MM/AAAA".
+  Só eventos `reajuste` contam (aditivo com novo valor não zera a contagem).
+- **Contrato não vigente → `409`** (`"Contrato não está vigente"`).
+  *(O design previa 400; foi implementado 409, igual aos eventos de contrato.)*
+- Grava o evento (`valor_anterior`, `valor_novo`, `percentual`, `criado_por_uuid`), atualiza `valor_aluguel`
+  **e `mes_reajuste` = mês da `data`** (reajuste atrasado vira o novo aniversário) e aplica o **mesmo
+  percentual ao `valor` de cada lançamento não pago** com `competencia` ≥ mês da `data`
+  (`ROUND(valor × (1 + p/100), 2)`: preserva valor proporcional editado à mão). Pagos nunca mudam.
+- `descricao` padrão: `Reajuste anual <ÍNDICE> <p>%` (vírgula decimal) ou `Reajuste <p>%` com índice `nenhum`.
+- Gerar depois um mês **anterior** ao efeito que tinha ficado sem lançamento usa o valor já reajustado.
+
+### Rotas
+
+Mesmos middlewares das demais (`/imoveis/...`). `atrasados` e `gerar` são declaradas antes de `:uuid`.
+
+| Método e rota | Notas |
+|---|---|
+| `GET /imoveis/alugueis` | filtros `situacao` (`a_vencer/atrasado/pago`), `competencia` (`YYYY-MM`), `contratoUuid`, `inquilinoUuid`, `imovelUuid`, `proprietarioUuid`, `vencimentoDe`/`vencimentoAte`, `busca` (inquilino, imóvel, nº do contrato); ordem por vencimento; cada linha traz inquilino, imóvel, proprietário, `situacao`, `diasAtraso` e `valorAtualizado` (nas pagas, o `valor_pago`); `meta`: `total`, `totalValor`, `totalPago`, `totalAtualizadoEmAberto` do filtro inteiro |
+| `GET /imoveis/alugueis/atrasados` | só atrasados, **agrupados por inquilino**: `inquilinoUuid/Nome`, `imoveis`, `quantidade`, `somaValor`, `somaAtualizado`, `vencimentoMaisAntigo`; filtros `proprietarioUuid`, `imovelUuid`; ordem pelo vencimento mais antigo |
+| `POST /imoveis/alugueis/gerar` | 201 `{ criados, existentes }` |
+| `GET /imoveis/alugueis/:uuid` | detalhe (mesma forma da linha da lista) |
+| `PATCH /imoveis/alugueis/:uuid` | `valor`, `vencimento`, `observacoes` |
+| `DELETE /imoveis/alugueis/:uuid` | só admin, só não pago |
+| `GET /imoveis/alugueis/:uuid/calculo?pagoEm=` | valores sugeridos para a baixa |
+| `POST` / `DELETE /imoveis/alugueis/:uuid/pagamento` | registra (201, devolve o cálculo gravado) / desfaz |
+| `POST /imoveis/contratos/:uuid/alugueis` | gerar uma competência (ver acima) |
+| `POST /imoveis/contratos/:uuid/reajuste` | reajuste (ver acima) |
+
+Filtros inválidos → 400 com mensagem própria (`"Situação inválida"`, datas de vencimento, competência);
+query repetida (`?situacao=a&situacao=b`) também é 400; UUID malformado → 404 da entidade
+(`"Lançamento não encontrado"`, etc.).
+
 ## Concorrência e travas (mantenha a ordem)
 
 Criação de contrato, eventos, exclusão de imóvel/pessoa e mudança de situação do imóvel rodam em
@@ -296,10 +452,10 @@ Integração contra Postgres real (ver [arquitetura › testes](../arquitetura.m
 `imoveis/__test__/imoveis.test.ts`, `pessoas/__test__/pessoas.test.ts`,
 `contratos/__test__/contratos.test.ts`, `__test__/painel.query.test.ts`,
 `contas/__test__/contas.test.ts`, `contas/__test__/anexos.test.ts` (storage falso),
-`contas/__test__/conta.entity.test.ts` (unitário),
+`contas/__test__/conta.entity.test.ts` (unitário), `alugueis/__test__/alugueis.test.ts` (integração: gerar, baixa, edição, exclusão, reajuste, painel), `alugueis/__test__/aluguel.entity.test.ts` (unitário: cálculo da baixa, datas, percentual),
 `http/middleware/__test__/modulo.middleware.test.ts` (unitário, sem banco) e
-`http/imoveis/__test__/contas.controller.test.ts` (o único teste HTTP: upload grande vira 400 e
-paginação). Cada arquivo de integração usa um `companyUuid` fixo e apaga por ele no `afterAll`.
+`http/imoveis/__test__/contas.controller.test.ts` (upload grande vira 400 e paginação) e
+`http/imoveis/__test__/alugueis.controller.test.ts` (os dois únicos testes HTTP). Cada arquivo de integração usa um `companyUuid` fixo e apaga por ele no `afterAll`.
 Os demais controllers não têm testes HTTP.
 
 ```bash
@@ -310,4 +466,4 @@ npx tsc --noEmit --incremental false
 
 ## Pendências conhecidas
 
-Ver seções "Imóveis (etapa 1)" e "Imóveis — contas" em [pendências](../../pendencias.md).
+Ver seções "Imóveis (etapa 1)", "Imóveis — contas" e "Imóveis — aluguéis" em [pendências](../../pendencias.md).

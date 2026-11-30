@@ -101,6 +101,28 @@ Lacunas conhecidas das [contas do imóvel](backend/modulos/imoveis.md#contas-do-
   garantem o tenant).
 - Sem testes HTTP além de `contas.controller.test.ts` (os demais controllers de `http/imoveis` seguem sem).
 
+## Imóveis — aluguéis
+
+Lacunas conhecidas dos [aluguéis do imóvel](backend/modulos/imoveis.md#aluguéis):
+
+- Sem pagamento parcial: uma baixa quita o lançamento inteiro.
+- Sem valor proporcional no primeiro/último mês: o lançamento sai cheio e a equipe edita.
+- Fim de semana ou feriado não altera o vencimento nem o cálculo do atraso.
+- Gerar, depois de um reajuste, um mês anterior ao efeito que tinha ficado sem lançamento usa o valor
+  novo (já reajustado); a equipe corrige editando.
+- Sem importação de extrato (CSV/Excel), sem boleto e sem envio ao inquilino (e-mail/SMS); o índice
+  (IGP-M, IPCA…) é digitado, não buscado no Banco Central.
+- A verificação manual das telas novas no navegador (gerar, baixa com atraso, reajuste, painel) **não foi
+  feita** nesta rodada.
+- `observacoes` que não seja texto vira `null` (e, na edição, apaga a observação existente) em vez de dar 400.
+- Soma `valor + multa + juros` acima do limite de `decimal(12,2)` estoura erro do banco (500) em vez de 400.
+- Os joins das leituras (`listarAlugueis`, `buscarAluguel`, `alugueisAtrasados`) não filtram `deleted_at`
+  nem `company_uuid` nas tabelas unidas (contrato, imóvel, pessoas); só a tabela `imovel_alugueis` é
+  filtrada (mesma situação das contas).
+- O reajuste em contrato não vigente responde 409 (o design previa 400), a geração em lote anda pelo mês
+  de **vencimento** e o painel esconde dos "reajustes do mês" os contratos reajustados nos últimos 12
+  meses: são decisões já documentadas, não falhas.
+
 ## Admin (empresas)
 
 - Domínio: unicidade e "último domínio ativo" são validados na aplicação, sem índice único no banco
