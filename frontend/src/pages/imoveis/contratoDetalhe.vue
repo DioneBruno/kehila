@@ -142,6 +142,14 @@
                   </q-item-label>
                 </q-item-section>
               </q-item>
+              <q-item>
+                <q-item-section>
+                  <q-item-label caption>Vencimento da competência</q-item-label>
+                  <q-item-label>{{
+                    labelVencimentoCompetencia(contrato.vencimentoCompetencia)
+                  }}</q-item-label>
+                </q-item-section>
+              </q-item>
               <q-item v-if="contrato.encerradoEm">
                 <q-item-section>
                   <q-item-label caption>Encerrado em</q-item-label>
@@ -183,6 +191,9 @@
                   <q-item-label v-if="e.valorNovo !== null" caption>
                     Aluguel: {{ formatarMoeda(e.valorAnterior) }} → {{ formatarMoeda(e.valorNovo) }}
                   </q-item-label>
+                  <q-item-label v-if="e.percentual !== null" caption>
+                    Percentual: {{ e.percentual }}%
+                  </q-item-label>
                   <q-item-label caption>
                     {{ e.criadoPorNome || "Sistema" }} · {{ formatarDataHora(e.createdAt) }}
                   </q-item-label>
@@ -210,7 +221,7 @@ import { useRoute } from "vue-router";
 import type {
   Contrato,
   ContratoEvento,
-  ContratoEventoTipo,
+  ContratoEventoManualTipo,
 } from "src/@modules/imoveis/contrato.http";
 import ContasDoVinculo from "src/components/ContasDoVinculo.vue";
 import ContratoEventoDialog from "./contratoEventoDialog.vue";
@@ -223,6 +234,7 @@ import {
   formatarDataHora,
   formatarMoeda,
   labelEvento,
+  labelVencimentoCompetencia,
   labelStatus,
 } from "./imoveis.service";
 
@@ -240,7 +252,7 @@ export default defineComponent({
       naoEncontrado: false,
       editando: false,
       dialogo: false,
-      tipoEvento: ref<ContratoEventoTipo>("renovacao"),
+      tipoEvento: ref<ContratoEventoManualTipo>("renovacao"),
     });
     const form = reactive(novoContratoForm());
     const formRef = ref();
@@ -274,7 +286,7 @@ export default defineComponent({
       formRef.value?.resetValidation();
     }
 
-    function abrir(tipo: ContratoEventoTipo) {
+    function abrir(tipo: ContratoEventoManualTipo) {
       data.tipoEvento = tipo;
       data.dialogo = true;
     }
@@ -300,6 +312,7 @@ export default defineComponent({
       labelStatus,
       corEvento,
       labelEvento,
+      labelVencimentoCompetencia,
       formatarData,
       formatarDataHora,
       formatarMoeda,

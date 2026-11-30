@@ -1,0 +1,129 @@
+import type HttpClient from "../http/httpClient.interface";
+
+export type AluguelSituacao = "a_vencer" | "atrasado" | "pago";
+
+export type Aluguel = {
+  uuid: string;
+  contratoUuid: string;
+  contratoNumero: string | null;
+  inquilinoUuid: string;
+  inquilinoNome: string;
+  imovelUuid: string;
+  imovelIdentificacao: string;
+  proprietarioUuid: string;
+  proprietarioNome: string;
+  competencia: string;
+  vencimento: string;
+  valor: number;
+  multaAtrasoPct: number;
+  jurosMesPct: number;
+  descontoPontualidadePct: number | null;
+  pagoEm: string | null;
+  valorPago: number | null;
+  multaValor: number | null;
+  jurosValor: number | null;
+  descontoValor: number | null;
+  observacoes: string | null;
+  situacao: AluguelSituacao;
+  diasAtraso: number;
+  valorAtualizado: number;
+};
+
+export type ListarAlugueisFiltro = {
+  situacao?: AluguelSituacao | undefined;
+  competencia?: string | undefined;
+  contratoUuid?: string | undefined;
+  inquilinoUuid?: string | undefined;
+  imovelUuid?: string | undefined;
+  proprietarioUuid?: string | undefined;
+  vencimentoDe?: string | undefined;
+  vencimentoAte?: string | undefined;
+  busca?: string | undefined;
+  pagina?: number | undefined;
+  porPagina?: number | undefined;
+};
+
+export type AtrasadosFiltro = {
+  proprietarioUuid?: string | undefined;
+  imovelUuid?: string | undefined;
+};
+
+/** Multa, juros e desconto sugeridos (ou aplicados) para pagar numa data. */
+export type CalculoBaixa = {
+  diasAtraso: number;
+  multaValor: number;
+  jurosValor: number;
+  descontoValor: number;
+  valorPago: number;
+};
+
+/** Componentes ausentes/null usam o valor sugerido; o backend recalcula `valorPago`. */
+export type BaixaInput = {
+  pagoEm: string;
+  multaValor?: number | null;
+  jurosValor?: number | null;
+  descontoValor?: number | null;
+  observacoes?: string | null;
+};
+
+export type AluguelEditavelInput = {
+  valor?: number;
+  vencimento?: string;
+  observacoes?: string | null;
+};
+
+export type AtrasadoPorInquilino = {
+  inquilinoUuid: string;
+  inquilinoNome: string;
+  imoveis: string[];
+  quantidade: number;
+  somaValor: number;
+  somaAtualizado: number;
+  vencimentoMaisAntigo: string;
+};
+
+export type AlugueisLista = {
+  success: boolean;
+  data: Aluguel[];
+  meta: { total: number; [chave: string]: number };
+};
+
+export class AluguelHttp {
+  constructor(readonly http: HttpClient) {}
+
+  async listar(filtro: ListarAlugueisFiltro = {}): Promise<AlugueisLista> {
+    return this.http.get("imoveis/alugueis", { params: filtro });
+  }
+
+  async buscar(uuid: string): Promise<{ data: Aluguel }> {
+    return this.http.get(`imoveis/alugueis/${uuid}`);
+  }
+
+  async gerar(mesVencimento: string): Promise<{ data: { criados: number; existentes: number } }> {
+    return this.http.post("imoveis/alugueis/gerar", { mesVencimento });
+  }
+
+  async alterar(uuid: string, input: AluguelEditavelInput) {
+    return this.http.patch(`imoveis/alugueis/${uuid}`, input);
+  }
+
+  async deletar(uuid: string) {
+    return this.http.delete(`imoveis/alugueis/${uuid}`);
+  }
+
+  async calcular(uuid: string, pagoEm: string): Promise<{ data: CalculoBaixa }> {
+    return this.http.get(`imoveis/alugueis/${uuid}/calculo`, { params: { pagoEm } });
+  }
+
+  async registrarPagamento(uuid: string, input: BaixaInput): Promise<{ data: CalculoBaixa }> {
+    return this.http.post(`imoveis/alugueis/${uuid}/pagamento`, input);
+  }
+
+  async desfazerPagamento(uuid: string) {
+    return this.http.delete(`imoveis/alugueis/${uuid}/pagamento`);
+  }
+
+  async atrasados(filtro: AtrasadosFiltro = {}): Promise<{ data: AtrasadoPorInquilino[] }> {
+    return this.http.get("imoveis/alugueis/atrasados", { params: filtro });
+  }
+}

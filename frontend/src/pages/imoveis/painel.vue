@@ -81,7 +81,10 @@ import { useRouter } from "vue-router";
 import type { ContratoResumo, PainelImoveis } from "src/@modules/imoveis/painel.http";
 import { ImoveisService, formatarData, formatarMoeda, labelIndice } from "./imoveis.service";
 
-type Chave = Exclude<keyof PainelImoveis, "contasVencidas">;
+type Chave = Exclude<
+  keyof PainelImoveis,
+  "contasVencidas" | "alugueisAtrasados" | "lancamentosPendentes"
+>;
 
 const TITULOS: Record<Chave, string> = {
   vencidos: "Vencidos",

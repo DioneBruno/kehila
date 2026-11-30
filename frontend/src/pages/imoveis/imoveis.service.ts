@@ -14,6 +14,14 @@ import type {
   ListarContasFiltro,
 } from "src/@modules/imoveis/conta.http";
 import type {
+  AluguelEditavelInput,
+  AluguelHttp,
+  AluguelSituacao,
+  AtrasadosFiltro,
+  BaixaInput,
+  ListarAlugueisFiltro,
+} from "src/@modules/imoveis/aluguel.http";
+import type {
   ContratoEditavelInput,
   ContratoEventoInput,
   ContratoEventoTipo,
@@ -23,6 +31,8 @@ import type {
   GarantiaTipo,
   IndiceReajuste,
   ListarContratosFiltro,
+  ReajusteInput,
+  VencimentoCompetencia,
 } from "src/@modules/imoveis/contrato.http";
 import type { PainelHttp } from "src/@modules/imoveis/painel.http";
 import type {
@@ -106,6 +116,18 @@ export const EVENTO_TIPOS: Opcao<ContratoEventoTipo>[] = [
   { value: "aditivo", label: "Aditivo", color: "blue-6" },
   { value: "encerramento", label: "Encerramento", color: "grey-7" },
   { value: "rescisao", label: "Rescisão", color: "negative" },
+  { value: "reajuste", label: "Reajuste", color: "teal" },
+];
+
+export const ALUGUEL_SITUACOES: Opcao<AluguelSituacao>[] = [
+  { value: "a_vencer", label: "A vencer", color: "primary" },
+  { value: "atrasado", label: "Atrasado", color: "negative" },
+  { value: "pago", label: "Pago", color: "positive" },
+];
+
+export const VENCIMENTOS_COMPETENCIA: Opcao<VencimentoCompetencia>[] = [
+  { value: "mesmo_mes", label: "No mesmo mês de uso" },
+  { value: "mes_seguinte", label: "No mês seguinte ao uso (aluguel vencido)" },
 ];
 
 export const CONTA_TIPOS: Opcao<ContaTipo>[] = [
@@ -193,6 +215,11 @@ export const corStatus = (v: ContratoStatus) => cor(CONTRATO_STATUS, v);
 export const labelEvento = (v: ContratoEventoTipo) => rotulo(EVENTO_TIPOS, v);
 export const corEvento = (v: ContratoEventoTipo) => cor(EVENTO_TIPOS, v);
 
+export const labelAluguelSituacao = (v: AluguelSituacao) => rotulo(ALUGUEL_SITUACOES, v);
+export const corAluguelSituacao = (v: AluguelSituacao) => cor(ALUGUEL_SITUACOES, v);
+export const labelVencimentoCompetencia = (v: VencimentoCompetencia) =>
+  rotulo(VENCIMENTOS_COMPETENCIA, v);
+
 export const labelContaTipo = (v: ContaTipo) => rotulo(CONTA_TIPOS, v);
 export const labelEsfera = (v: ContaEsfera) => rotulo(CONTA_ESFERAS, v);
 export const labelResponsavel = (v: ContaResponsavel) => rotulo(CONTA_RESPONSAVEIS, v);
@@ -210,6 +237,13 @@ export function labelConta(
 ) {
   const base = c.categoria === "outros" && c.descricao ? c.descricao : labelCategoria(c.categoria);
   return c.parcelaNumero && c.parcelaTotal ? `${base} ${c.parcelaNumero}/${c.parcelaTotal}` : base;
+}
+
+/** "2026-11-01" -> "11/2026". */
+export function labelCompetencia(iso: string | null | undefined) {
+  if (!iso) return "-";
+  const [ano, mes] = iso.slice(0, 10).split("-");
+  return `${mes}/${ano}`;
 }
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -272,6 +306,7 @@ export class ImoveisService {
   private $imovelHttp = inject("imovelHttp") as ImovelHttp;
   private $contratoHttp = inject("contratoHttp") as ContratoHttp;
   private $contaHttp = inject("contaHttp") as ContaHttp;
+  private $aluguelHttp = inject("aluguelHttp") as AluguelHttp;
   private $painelHttp = inject("painelHttp") as PainelHttp;
   private $q = useQuasar();
   private $router = useRouter();
@@ -632,6 +667,150 @@ export class ImoveisService {
   async buscarAgendaContas(filtro: AgendaFiltro = {}) {
     try {
       return (await this.$contaHttp.agenda(filtro)).data;
+    } catch {
+      return null;
+    }
+  }
+
+  async reajustarContrato(uuid: string, input: ReajusteInput) {
+    try {
+      this.$q.loading.show();
+      const response = await this.$contratoHttp.reajustar(uuid, input);
+      this.$q.notify({ type: "positive", message: "Reajuste aplicado" });
+      return response.data;
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async gerarAluguelDoContrato(uuid: string, competencia: string) {
+    try {
+      this.$q.loading.show();
+      const response = await this.$contratoHttp.gerarAluguel(uuid, competencia);
+      this.$q.notify({
+        type: response.data.criado ? "positive" : "info",
+        message: response.data.criado ? "Lançamento gerado" : "Esse lançamento já existia",
+      });
+      return response.data;
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async listarAlugueis(filtro: ListarAlugueisFiltro) {
+    try {
+      const response = await this.$aluguelHttp.listar(filtro);
+      return {
+        itens: response.data,
+        total: response.meta?.total ?? response.data.length,
+        meta: response.meta,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async buscarAluguel(uuid: string) {
+    try {
+      this.$q.loading.show();
+      return (await this.$aluguelHttp.buscar(uuid)).data;
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async gerarAlugueis(mesVencimento: string) {
+    try {
+      this.$q.loading.show();
+      const response = await this.$aluguelHttp.gerar(mesVencimento);
+      const { criados, existentes } = response.data;
+      this.$q.notify({
+        type: "positive",
+        message: `${criados} lançamento(s) gerado(s), ${existentes} já existia(m)`,
+      });
+      return response.data;
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async alterarAluguel(uuid: string, input: AluguelEditavelInput) {
+    try {
+      this.$q.loading.show();
+      await this.$aluguelHttp.alterar(uuid, input);
+      this.$q.notify({ type: "positive", message: "Alterações salvas" });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async deletarAluguel(uuid: string) {
+    if (
+      !(await this.$confirmacao.execute(
+        "Excluir este lançamento? Esta ação não pode ser desfeita.",
+      ))
+    )
+      return false;
+    try {
+      this.$q.loading.show();
+      await this.$aluguelHttp.deletar(uuid);
+      this.$q.notify({ type: "positive", message: "Lançamento excluído" });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async calcularBaixaAluguel(uuid: string, pagoEm: string) {
+    try {
+      return (await this.$aluguelHttp.calcular(uuid, pagoEm)).data;
+    } catch {
+      return null;
+    }
+  }
+
+  async registrarPagamentoAluguel(uuid: string, input: BaixaInput) {
+    try {
+      this.$q.loading.show();
+      const response = await this.$aluguelHttp.registrarPagamento(uuid, input);
+      this.$q.notify({ type: "positive", message: "Pagamento registrado" });
+      return response.data;
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async desfazerPagamentoAluguel(uuid: string) {
+    try {
+      this.$q.loading.show();
+      await this.$aluguelHttp.desfazerPagamento(uuid);
+      this.$q.notify({ type: "positive", message: "Pagamento desfeito" });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async listarAlugueisAtrasados(filtro: AtrasadosFiltro = {}) {
+    try {
+      return (await this.$aluguelHttp.atrasados(filtro)).data;
     } catch {
       return null;
     }

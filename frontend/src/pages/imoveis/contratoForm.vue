@@ -138,6 +138,18 @@
       />
     </div>
 
+    <div class="col-12 col-md-6">
+      <q-select
+        v-model="form.vencimentoCompetencia"
+        label="Vencimento da competência *"
+        filled
+        emit-value
+        map-options
+        :options="vencimentos"
+        :readonly="readonly"
+      />
+    </div>
+
     <div class="col-12 q-mt-sm">
       <p class="text-caption text-grey-6 q-ma-none text-uppercase">Reajuste e encargos</p>
     </div>
@@ -296,8 +308,14 @@ import type {
   ContratoInput,
   GarantiaTipo,
   IndiceReajuste,
+  VencimentoCompetencia,
 } from "src/@modules/imoveis/contrato.http";
-import { GARANTIA_TIPOS, INDICES_REAJUSTE, ImoveisService } from "./imoveis.service";
+import {
+  GARANTIA_TIPOS,
+  INDICES_REAJUSTE,
+  ImoveisService,
+  VENCIMENTOS_COMPETENCIA,
+} from "./imoveis.service";
 
 export type ContratoFormModel = {
   imovelUuid: string;
@@ -312,6 +330,7 @@ export type ContratoFormModel = {
   fim: string;
   valorAluguel: string;
   diaVencimento: string;
+  vencimentoCompetencia: VencimentoCompetencia;
   indiceReajuste: IndiceReajuste;
   mesReajuste: number | null;
   multaAtrasoPct: string;
@@ -340,6 +359,7 @@ export function novoContratoForm(contrato?: Contrato | null): ContratoFormModel 
     fim: contrato?.fim ?? "",
     valorAluguel: texto(contrato?.valorAluguel),
     diaVencimento: texto(contrato?.diaVencimento),
+    vencimentoCompetencia: contrato?.vencimentoCompetencia ?? "mesmo_mes",
     indiceReajuste: contrato?.indiceReajuste ?? "IGPM",
     mesReajuste: contrato?.mesReajuste ?? null,
     multaAtrasoPct: contrato ? texto(contrato.multaAtrasoPct) : "2",
@@ -362,6 +382,7 @@ export function contratoFormParaEdicao(form: ContratoFormModel): ContratoEditave
     numero: textoOuNulo(form.numero),
     inicio: form.inicio,
     diaVencimento: Number(form.diaVencimento),
+    vencimentoCompetencia: form.vencimentoCompetencia,
     indiceReajuste: form.indiceReajuste,
     mesReajuste: form.indiceReajuste === "nenhum" ? null : form.mesReajuste,
     multaAtrasoPct: Number(form.multaAtrasoPct || 0),
@@ -476,6 +497,7 @@ export default defineComponent({
       inquilinos,
       fiadores,
       indices: INDICES_REAJUSTE,
+      vencimentos: VENCIMENTOS_COMPETENCIA,
       garantias: GARANTIA_TIPOS,
       meses: [
         "Janeiro",

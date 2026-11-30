@@ -9,7 +9,10 @@ export type GarantiaTipo =
   | "titulo_capitalizacao"
   | "nenhuma";
 export type ContratoStatus = "vigente" | "encerrado" | "rescindido";
-export type ContratoEventoTipo = "renovacao" | "aditivo" | "encerramento" | "rescisao";
+export type VencimentoCompetencia = "mesmo_mes" | "mes_seguinte";
+/** Eventos que o usuário registra pelo diálogo genérico; "reajuste" tem fluxo próprio. */
+export type ContratoEventoManualTipo = "renovacao" | "aditivo" | "encerramento" | "rescisao";
+export type ContratoEventoTipo = ContratoEventoManualTipo | "reajuste";
 
 export type Contrato = {
   uuid: string;
@@ -26,6 +29,7 @@ export type Contrato = {
   fim: string;
   valorAluguel: number;
   diaVencimento: number;
+  vencimentoCompetencia: VencimentoCompetencia;
   indiceReajuste: IndiceReajuste;
   mesReajuste: number | null;
   multaAtrasoPct: number;
@@ -49,6 +53,7 @@ export type ContratoEvento = {
   descricao: string;
   valorAnterior: number | null;
   valorNovo: number | null;
+  percentual: number | null;
   fimAnterior: string | null;
   fimNovo: string | null;
   criadoPorUuid: string | null;
@@ -61,6 +66,7 @@ export type ContratoEditavelInput = {
   numero?: string | null;
   inicio?: string;
   diaVencimento?: number;
+  vencimentoCompetencia?: VencimentoCompetencia;
   indiceReajuste?: IndiceReajuste;
   mesReajuste?: number | null;
   multaAtrasoPct?: number;
@@ -82,11 +88,19 @@ export type ContratoInput = ContratoEditavelInput & {
 };
 
 export type ContratoEventoInput = {
-  tipo: ContratoEventoTipo;
+  tipo: ContratoEventoManualTipo;
   data: string;
   descricao: string;
   valorNovo?: number | null;
   fimNovo?: string | null;
+};
+
+export type ReajusteInput = { percentual: number; data: string; descricao?: string | null };
+export type ReajusteAplicado = {
+  eventoUuid: string;
+  valorAnterior: number;
+  valorNovo: number;
+  lancamentosAtualizados: number;
 };
 
 export type ListarContratosFiltro = {
@@ -127,5 +141,17 @@ export class ContratoHttp {
     input: ContratoEventoInput,
   ): Promise<{ data: { uuid: string } }> {
     return this.http.post(`imoveis/contratos/${uuid}/eventos`, input);
+  }
+
+  /** 201 quando cria o lançamento, 200 quando a competência já existia. */
+  async gerarAluguel(
+    uuid: string,
+    competencia: string,
+  ): Promise<{ data: { uuid: string; criado: boolean } }> {
+    return this.http.post(`imoveis/contratos/${uuid}/alugueis`, { competencia });
+  }
+
+  async reajustar(uuid: string, input: ReajusteInput): Promise<{ data: ReajusteAplicado }> {
+    return this.http.post(`imoveis/contratos/${uuid}/reajuste`, input);
   }
 }

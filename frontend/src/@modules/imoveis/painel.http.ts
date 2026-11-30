@@ -22,6 +22,8 @@ export type PainelImoveis = {
   reajustesMes: ContratoResumo[];
   imoveisLivres: ImovelLivreResumo[];
   contasVencidas: number;
+  alugueisAtrasados: { quantidade: number; total: number };
+  lancamentosPendentes: { mesVencimento: string; quantidade: number };
 };
 
 export class PainelHttp {

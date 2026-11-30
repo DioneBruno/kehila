@@ -1,5 +1,6 @@
 import { boot } from "quasar/wrappers";
 import AxiosAdapter from "src/@modules/http/axiosAdapter";
+import { AluguelHttp } from "src/@modules/imoveis/aluguel.http";
 import { ContaHttp } from "src/@modules/imoveis/conta.http";
 import { ContratoHttp } from "src/@modules/imoveis/contrato.http";
 import { ImovelHttp } from "src/@modules/imoveis/imovel.http";
@@ -13,5 +14,6 @@ export default boot(({ app }) => {
   app.provide("imovelHttp", new ImovelHttp(axiosAdapter));
   app.provide("contratoHttp", new ContratoHttp(axiosAdapter));
   app.provide("contaHttp", new ContaHttp(axiosAdapter));
+  app.provide("aluguelHttp", new AluguelHttp(axiosAdapter));
   app.provide("painelHttp", new PainelHttp(axiosAdapter));
 });

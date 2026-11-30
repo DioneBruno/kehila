@@ -75,7 +75,7 @@
 
 <script lang="ts">
 import { computed, defineComponent, reactive, watch, type PropType } from "vue";
-import type { Contrato, ContratoEventoTipo } from "src/@modules/imoveis/contrato.http";
+import type { Contrato, ContratoEventoManualTipo } from "src/@modules/imoveis/contrato.http";
 import { ImoveisService, formatarData, formatarMoeda, labelEvento } from "./imoveis.service";
 
 const novoForm = () => ({ data: hoje(), descricao: "", fimNovo: "", valorNovo: "" });
@@ -87,7 +87,7 @@ function hoje() {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-const MENSAGEM_CONFIRMACAO: Partial<Record<ContratoEventoTipo, string>> = {
+const MENSAGEM_CONFIRMACAO: Partial<Record<ContratoEventoManualTipo, string>> = {
   encerramento: "Encerrar este contrato? O imóvel ficará livre.",
   rescisao: "Rescindir este contrato? O imóvel ficará livre.",
 };
@@ -96,7 +96,7 @@ export default defineComponent({
   name: "ContratoEventoDialog",
   props: {
     modelValue: { type: Boolean, required: true },
-    tipo: { type: String as PropType<ContratoEventoTipo>, required: true },
+    tipo: { type: String as PropType<ContratoEventoManualTipo>, required: true },
     contrato: { type: Object as PropType<Contrato>, required: true },
   },
   emits: ["update:modelValue", "salvo"],
