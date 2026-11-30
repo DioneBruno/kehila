@@ -6,6 +6,7 @@ import { GerarAlugueisUsecase } from "../gerarAlugueis/gerarAlugueis.usecase";
 
 const companyUuid = "b0b30000-0000-4000-8000-000000000a01";
 const companyUuidB = "b0b30000-0000-4000-8000-000000000b01";
+const userUuid = "b0b30000-0000-4000-8000-0000000000f1";
 const HOJE = "2026-11-30";
 
 let gerar: GerarAlugueisUsecase;
@@ -94,6 +95,7 @@ describe("Gerar lançamentos de aluguel", () => {
         [id, tenant],
       );
     }
+    await dataSource.query(`INSERT INTO auth_users (uuid, name) VALUES ($1, 'Usuário Teste Aluguéis') ON CONFLICT DO NOTHING`, [userUuid]);
     gerar = new GerarAlugueisUsecase(new GerarAlugueisRepository(new ConnectionHub({ database: dataSource })));
   });
 
@@ -102,6 +104,7 @@ describe("Gerar lançamentos de aluguel", () => {
   afterAll(async () => {
     await limpar();
     await dataSource.query(`DELETE FROM auth_companies WHERE uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
+    await dataSource.query(`DELETE FROM auth_users WHERE uuid = $1`, [userUuid]);
     await dataSource.destroy();
   });
 
@@ -127,12 +130,9 @@ describe("Gerar lançamentos de aluguel", () => {
 
   test("lote grava o usuário que gerou", async () => {
     await contrato(companyUuid);
-    const user = await dataSource.query(`SELECT uuid FROM auth_users LIMIT 1`);
-    if (user[0]) {
-      await gerar.emLote({ companyUuid, userUuid: user[0].uuid, hoje: HOJE, mesVencimento: "2026-11" });
-      const [row] = await alugueis();
-      expect(row.criado_por_uuid).toBe(user[0].uuid);
-    }
+    await gerar.emLote({ companyUuid, userUuid, hoje: HOJE, mesVencimento: "2026-11" });
+    const [row] = await alugueis();
+    expect(row.criado_por_uuid).toBe(userUuid);
   });
 
   test("lote ignora contrato encerrado e de outra empresa; inclui vigente com fim vencido", async () => {
