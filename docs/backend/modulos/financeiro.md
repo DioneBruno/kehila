@@ -54,6 +54,7 @@ HTTP via `connectionHub.http` (instância axios). Erros do Asaas são logados em
 | `GerarCobrancaUsecase` | chamado por `portalEventos/pedidos/gerarCobranca` | Cria cobrança + pagamentos no Asaas e no banco |
 | `ListarCobrancaUsecase` | `GET /cobrancas` | Paginado; agrega as parcelas de cada cobrança |
 | `EditarPagadorUsecase` | `PUT /cobrancas/:uuid/pagador` | Altera nome, documento, e-mail e telefone do pagador no banco; não muda boletos emitidos nem o cliente no Asaas |
+| `EditarPagamentoUsecase` | `PUT /pagamentos/:uuid` | Altera `valor` e `vencimento` (≥ hoje) de parcela em aberto e ajusta o total da cobrança. Boleto emitido é alterado antes no gateway (`EditarPagamentoGateway`; hoje só Asaas, escolhido em `EditarPagamentoRepository.buscarGateway`) |
 | `ListaPagamentoUsecase` | `GET /pagamentos` | Paginado; busca pelo nome do pagador |
 | `GerarBoletoPagamentoUsecase` | `POST /pagamentos/:uuid/gerarBoleto` | (Re)gera boleto de uma parcela com novo `vencimento` (≥ hoje) |
 | `InformarPagamentoManualUsecase` | `POST /pagamentos/:uuid/informarPagamentoManual` | Baixa manual: exige descrição; `valorPago ≥ valor`; grava `forma_pagamento = 'manual'` e `pago_manual_*` |

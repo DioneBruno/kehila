@@ -44,6 +44,18 @@ export class PagamentoService {
     }
   }
 
+  async editar(uuid: string, input: { valor: number; vencimento: string }) {
+    try {
+      this.$q.loading.show();
+      await this.$http.editar(uuid, input);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
   async pagamentoManual(input: {
     uuid: string;
     valorPago: number;

@@ -7,6 +7,10 @@ export class PagamentoHttp {
     return this.http.post(`pagamentos/${uuid}/gerarBoleto`, { vencimento });
   }
 
+  async editar(uuid: string, input: { valor: number; vencimento: string }) {
+    return this.http.put(`pagamentos/${uuid}`, input);
+  }
+
   async pagamentoManual(input: {
     uuid: string;
     valorPago: number;

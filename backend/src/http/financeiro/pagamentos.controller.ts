@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Post, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
+import { EditarPagamentoUsecase } from "src/@modules/financeiro/editarPagamento/editarPagamento.usecase";
 import { FinanceiroQuery } from "src/@modules/financeiro/financeiro.query";
 import { GerarBoletoPagamentoUsecase } from "src/@modules/financeiro/gerarBoletoPagamento/gerarBoletoPagamento.usecase";
 import { InformarPagamentoManualUsecase } from "src/@modules/financeiro/informarPagamentoManual/informarPagamentoManual.usecase";
@@ -12,6 +13,7 @@ export class PagamentosController {
   constructor(
     readonly financeiroQuery: FinanceiroQuery,
     readonly listaPagamentoUsecase: ListaPagamentoUsecase,
+    readonly editarPagamentoUsecase: EditarPagamentoUsecase,
     readonly verificarPagamentoUsecase: VerificarPagamentoUsecase,
     readonly gerarBoletoPagamentoUsecase: GerarBoletoPagamentoUsecase,
     readonly informarPagamentoManualUsecase: InformarPagamentoManualUsecase,
@@ -32,6 +34,17 @@ export class PagamentosController {
       data: resultado.dados,
       meta: { total: resultado.total },
     });
+  }
+
+  @Put(":uuid")
+  async editar(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
+    await this.editarPagamentoUsecase.execute({
+      companyUuid: req.companyUuid,
+      pagamentoUuid: uuid,
+      valor: body.valor,
+      vencimento: body.vencimento,
+    });
+    return res.status(200).json({ message: "Pagamento alterado com sucesso" });
   }
 
   @Post(":uuid/verificarPagamento")

@@ -173,6 +173,9 @@
                       <q-item-section>Ver boleto</q-item-section>
                     </q-item>
                     <template v-if="!pagamentoPago(pagamento.status)">
+                      <q-item clickable @click="abrirPagamento(pagamento)">
+                        <q-item-section>Editar valor e vencimento</q-item-section>
+                      </q-item>
                       <q-item v-if="pagamento.linkBoleto" clickable @click="abrirBoleto(pagamento)">
                         <q-item-section>Gerar novo boleto</q-item-section>
                       </q-item>
@@ -229,6 +232,46 @@
             <div class="text-caption text-grey-7">
               Boletos já emitidos não mudam. Se o CPF/CNPJ já estiver cadastrado no Asaas, os novos
               boletos usam o nome e o contato de lá.
+            </div>
+            <div class="row justify-end q-gutter-sm form-actions">
+              <q-btn flat label="Cancelar" color="grey-7" v-close-popup />
+              <q-btn unelevated type="submit" label="Salvar" color="primary" />
+            </div>
+          </q-form>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
+
+    <!-- Editar pagamento -->
+    <q-dialog v-model="pagamentoForm.aberto" persistent>
+      <q-card style="max-width: 480px; width: 100%">
+        <q-card-section class="text-h6">Editar pagamento</q-card-section>
+        <q-separator />
+        <q-card-section>
+          <q-form greedy class="q-gutter-y-md" @submit.prevent="salvarPagamento">
+            <campo-moeda
+              v-model.number="pagamentoForm.valor"
+              outlined
+              dense
+              stack-label
+              label="Valor"
+              :rules="obrigatorio"
+              hide-bottom-space
+            />
+            <q-input
+              v-model="pagamentoForm.vencimento"
+              outlined
+              dense
+              stack-label
+              type="date"
+              label="Vencimento"
+              :rules="obrigatorio"
+              lazy-rules
+              hide-bottom-space
+            />
+            <div v-if="pagamentoForm.boletoEmitido" class="text-caption text-orange-9">
+              O boleto também será alterado no gateway de pagamento. Envie o boleto atualizado ao
+              pagador.
             </div>
             <div class="row justify-end q-gutter-sm form-actions">
               <q-btn flat label="Cancelar" color="grey-7" v-close-popup />
@@ -361,6 +404,13 @@ export default defineComponent({
         email: "",
         telefone: "",
       },
+      pagamentoForm: {
+        aberto: false,
+        uuid: "",
+        valor: null as number | null,
+        vencimento: "",
+        boletoEmitido: false,
+      },
       boleto: { aberto: false, pagamentoUuid: "", vencimento: "" },
       manual: {
         aberto: false,
@@ -404,6 +454,23 @@ export default defineComponent({
       if (!(await $service.editarPagador(cobrancaUuid, { nome, documento, email, telefone })))
         return;
       data.pagador.aberto = false;
+      await carregar();
+    }
+
+    function abrirPagamento(pagamento: any) {
+      data.pagamentoForm = {
+        aberto: true,
+        uuid: pagamento.uuid,
+        valor: pagamento.valor,
+        vencimento: pagamento.vencimento ?? "",
+        boletoEmitido: pagamento.formaPagamento === "boleto" && !!pagamento.bancoRef,
+      };
+    }
+
+    async function salvarPagamento() {
+      const { uuid, valor, vencimento } = data.pagamentoForm;
+      if (!(await $pagamentoService.editar(uuid, { valor: Number(valor), vencimento }))) return;
+      data.pagamentoForm.aberto = false;
       await carregar();
     }
 
@@ -472,6 +539,8 @@ export default defineComponent({
       aoSalvarIngresso,
       abrirPagador,
       salvarPagador,
+      abrirPagamento,
+      salvarPagamento,
       abrirBoleto,
       gerarBoleto,
       abrirManual,
