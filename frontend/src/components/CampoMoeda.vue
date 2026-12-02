@@ -35,6 +35,9 @@ export default defineComponent({
   inheritAttrs: false,
   props: {
     modelValue: { type: [String, Number, null] as PropType<string | number | null>, default: "" },
+    // Declarado para não ir em $attrs: o q-input aplicaria o `.number` ao texto digitado e
+    // "1.080,50" viraria 1.08 antes de lerMoeda. O Vue ainda converte o valor emitido aqui.
+    modelModifiers: { type: Object as PropType<Record<string, boolean>>, default: () => ({}) },
     rules: { type: Array as PropType<Regra[]>, default: () => [] },
   },
   emits: ["update:modelValue"],
