@@ -78,7 +78,8 @@ novo** — só sucesso.
   (avaliado uma vez no `setup`). Não-admin vê apenas "Sair" e a home (apriscos que lidera).
 - O menu é filtrado também por **módulo da empresa** (`company.modulos` do JWT) em
   `layouts/menu.ts` (`filtrarMenu`): itens `imoveis` aparecem para qualquer usuário interno de empresa
-  com o módulo; itens `igreja` só para admin de empresa com o módulo. Ver [imóveis](modulos/imoveis.md).
+  com o módulo; itens `igreja` só para admin de empresa com o módulo; BI para admin
+  de empresa com `igreja` ou `imoveis`. Ver [imóveis](modulos/imoveis.md).
 - Esconder no menu não protege nada: a regra real está nos middlewares do backend.
 
 ## Multiempresa / layout

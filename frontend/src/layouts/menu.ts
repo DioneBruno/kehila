@@ -7,12 +7,14 @@ export type MenuItem = {
   type?: "section";
   curto?: string;
   modulo?: Modulo;
+  /** Só para admin de empresa com pelo menos um destes módulos (item compartilhado). */
+  algumModulo?: Modulo[];
 };
 
 export const MENU_ITEMS: MenuItem[] = [
   { label: "Início", icon: "home", route: "home" },
   { label: "Eventos", icon: "event", route: "eventos", modulo: "igreja" },
-  { label: "BI", icon: "dashboard", route: "bi", modulo: "igreja" },
+  { label: "BI", icon: "dashboard", route: "bi", algumModulo: ["igreja", "imoveis"] },
   { label: "FINANCEIRO", type: "section", modulo: "igreja" },
   {
     label: "Contas Bancárias",
@@ -48,6 +50,7 @@ function itemVisivel(
   isAdmin: boolean,
   isInterno: boolean,
 ): boolean {
+  if (item.algumModulo) return isAdmin && item.algumModulo.some((m) => modulos.includes(m));
   if (item.modulo === "imoveis") return modulos.includes("imoveis") && isInterno;
   if (item.modulo === "admin") return modulos.includes("admin") && isAdmin;
   if (item.modulo === "igreja") return modulos.includes("igreja") && isAdmin;

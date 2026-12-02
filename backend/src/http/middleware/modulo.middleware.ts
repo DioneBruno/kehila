@@ -29,11 +29,12 @@ async function gravarCache(cache: ConnectionCacheInterface | undefined, chave: s
   }
 }
 
+/** Libera se a empresa tiver pelo menos um dos módulos informados. */
 export async function exigirModulo(
   repo: Pick<ModuloEmpresaRepository, "listarModulos">,
   cache: ConnectionCacheInterface | undefined,
   companyUuid: string,
-  modulo: ModuloChave,
+  ...aceitos: ModuloChave[]
 ): Promise<void> {
   const bloqueio = () => new ApiError("Módulo não habilitado para esta empresa", 403);
   if (!companyUuid) throw bloqueio();
@@ -43,22 +44,22 @@ export async function exigirModulo(
     modulos = await repo.listarModulos(companyUuid);
     await gravarCache(cache, chave, modulos);
   }
-  if (!modulos.includes(modulo)) throw bloqueio();
+  if (!aceitos.some((modulo) => modulos.includes(modulo))) throw bloqueio();
 }
 
 abstract class ModuloMiddleware implements NestMiddleware {
-  protected abstract readonly modulo: ModuloChave;
+  protected abstract readonly modulos: readonly ModuloChave[];
   constructor(private readonly hub: ConnectionHub) {}
 
   async use(req: any, res: any, next: (error?: any) => void): Promise<void> {
-    await exigirModulo(new ModuloEmpresaRepository(this.hub), this.hub.cache, req.companyUuid, this.modulo);
+    await exigirModulo(new ModuloEmpresaRepository(this.hub), this.hub.cache, req.companyUuid, ...this.modulos);
     next();
   }
 }
 
 @Injectable()
 export class ModuloIgrejaMiddleware extends ModuloMiddleware {
-  protected readonly modulo = "igreja" as const;
+  protected readonly modulos = ["igreja"] as const;
   constructor(hub: ConnectionHub) {
     super(hub);
   }
@@ -66,7 +67,15 @@ export class ModuloIgrejaMiddleware extends ModuloMiddleware {
 
 @Injectable()
 export class ModuloImoveisMiddleware extends ModuloMiddleware {
-  protected readonly modulo = "imoveis" as const;
+  protected readonly modulos = ["imoveis"] as const;
+  constructor(hub: ConnectionHub) {
+    super(hub);
+  }
+}
+
+@Injectable()
+export class ModuloIgrejaOuImoveisMiddleware extends ModuloMiddleware {
+  protected readonly modulos = ["igreja", "imoveis"] as const;
   constructor(hub: ConnectionHub) {
     super(hub);
   }
@@ -74,7 +83,7 @@ export class ModuloImoveisMiddleware extends ModuloMiddleware {
 
 @Injectable()
 export class ModuloAdminMiddleware extends ModuloMiddleware {
-  protected readonly modulo = "admin" as const;
+  protected readonly modulos = ["admin"] as const;
   constructor(hub: ConnectionHub) {
     super(hub);
   }

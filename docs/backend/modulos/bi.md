@@ -12,7 +12,8 @@
 
 ## Acesso
 
-`JwtAuthMiddleware` + `InternoMiddleware`. Salvar e remover exigem admin (`exigirAdmin`).
+`JwtAuthMiddleware` + `InternoMiddleware` + `ModuloIgrejaOuImoveisMiddleware` (empresa com módulo
+`igreja` ou `imoveis`). Salvar e remover exigem admin (`exigirAdmin`).
 
 ## Endpoints
 

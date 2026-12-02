@@ -2,7 +2,13 @@
 jest.mock("@vonage/server-sdk", () => ({ Vonage: class {} }));
 jest.mock("@vonage/messages", () => ({}));
 
-import { exigirModulo, ModuloAdminMiddleware, ModuloIgrejaMiddleware, ModuloImoveisMiddleware } from "src/http/middleware/modulo.middleware";
+import {
+  exigirModulo,
+  ModuloAdminMiddleware,
+  ModuloIgrejaMiddleware,
+  ModuloIgrejaOuImoveisMiddleware,
+  ModuloImoveisMiddleware,
+} from "src/http/middleware/modulo.middleware";
 import { ApriscoModule } from "src/http/aprisco/aprisco.module";
 import { MembresiaModule } from "src/http/membresia/membresia.module";
 import { BiModule } from "src/http/bi/bi.module";
@@ -108,6 +114,20 @@ describe("middlewares de módulo", () => {
     await new ModuloImoveisMiddleware(hubCom(["imoveis"])).use({ companyUuid: "c1" }, {}, next);
     expect(next).toHaveBeenCalledTimes(1);
   });
+
+  test.each([[["igreja"]], [["imoveis"]], [["igreja", "imoveis"]]])("igreja ou imóveis: libera empresa com %j", async (modulos) => {
+    const next = jest.fn();
+    await new ModuloIgrejaOuImoveisMiddleware(hubCom(modulos)).use({ companyUuid: "c1" }, {}, next);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([[["admin"]], [[]]])("igreja ou imóveis: bloqueia empresa com %j", async (modulos: string[]) => {
+    const next = jest.fn();
+    await expect(new ModuloIgrejaOuImoveisMiddleware(hubCom(modulos)).use({ companyUuid: "c1" }, {}, next)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    expect(next).not.toHaveBeenCalled();
+  });
 });
 
 describe("matriz de rotas", () => {
@@ -134,7 +154,6 @@ describe("matriz de rotas", () => {
   test.each([
     ["ApriscoController", ApriscoModule, ApriscoController],
     ["MembresiaController", MembresiaModule, MembresiaController],
-    ["BiController", BiModule, BiController],
   ])("%s exige módulo igreja, depois de JwtAuth", (_n, modulo, controller) => {
     expect(protegido(modulo, controller)).toBe(true);
   });
@@ -154,7 +173,7 @@ describe("matriz de rotas", () => {
   });
 
   test("módulo igreja vem depois de Dominio/JwtAuth", () => {
-    for (const modulo of [FinanceiroModule, PortalEventosModule, ApriscoModule, MembresiaModule, BiModule]) {
+    for (const modulo of [FinanceiroModule, PortalEventosModule, ApriscoModule, MembresiaModule]) {
       for (const a of configurar(modulo)) {
         const i = a.middlewares.indexOf(ModuloIgrejaMiddleware);
         expect(i).toBeGreaterThan(0);
@@ -171,6 +190,13 @@ describe("matriz de rotas", () => {
     ["PublicModule", PublicModule],
   ])("%s não exige módulo", (_n, modulo) => {
     for (const a of configurar(modulo)) expect(a.middlewares).not.toContain(ModuloIgrejaMiddleware);
+  });
+
+  test("BiModule aplica JwtAuth, Interno e ModuloIgrejaOuImoveis, nessa ordem, no BiController", () => {
+    const aplicados = configurar(BiModule);
+    expect(aplicados).toHaveLength(1);
+    expect(aplicados[0].middlewares).toEqual([JwtAuthMiddleware, InternoMiddleware, ModuloIgrejaOuImoveisMiddleware]);
+    expect(aplicados[0].rotas).toEqual([BiController]);
   });
 
   test("ImoveisModule aplica JwtAuth, Interno e ModuloImoveis, nessa ordem, nos sete controllers", () => {

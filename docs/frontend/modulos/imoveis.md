@@ -145,6 +145,8 @@ O menu IMÓVEIS fica: Painel · **Agenda** · Proprietários · Imóveis · Cont
 - `modulo: "imoveis"` → visível se a empresa tem `imoveis` **e** o usuário é interno (qualquer perfil
   interno, não só admin);
 - `modulo: "igreja"` → visível se a empresa tem `igreja` **e** o usuário é admin;
+- `algumModulo: ["igreja", "imoveis"]` (BI) → visível se a empresa tem algum deles **e** o usuário é
+  admin;
 - itens sem módulo (Minha Empresa, Usuários, Notificações) → admin; `home` → todos;
 - seções sem itens visíveis somem.
 
