@@ -95,7 +95,9 @@
                 <q-icon :name="item.icon" />
               </q-item-section>
               <q-item-section>
-                <q-item-label>{{ item.label }}</q-item-label>
+                <q-item-label>
+                  {{ item.label }}
+                </q-item-label>
               </q-item-section>
               <q-tooltip v-if="modoMini" anchor="center right" self="center left" :offset="[8, 0]">
                 {{ item.label }}
