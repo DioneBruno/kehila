@@ -14,7 +14,7 @@ export type MenuItem = {
 export const MENU_ITEMS: MenuItem[] = [
   { label: "Início", icon: "home", route: "home" },
   { label: "Eventos", icon: "event", route: "eventos", modulo: "igreja" },
-  { label: "BI", icon: "dashboard", route: "bi", algumModulo: ["igreja", "imoveis"] },
+  { label: "BI", icon: "dashboard", route: "bi", algumModulo: ["igreja", "imoveis", "admin"] },
   { label: "FINANCEIRO", type: "section", modulo: "igreja" },
   {
     label: "Contas Bancárias",

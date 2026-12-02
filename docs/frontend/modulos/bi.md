@@ -3,7 +3,7 @@
 - Cliente: `src/@modules/BI/bi.gateway.ts` (`POST bi`, `POST bi/salvar`, `DELETE bi/:uuid`,
   `GET bi/:uuid/montar`)
 - Tela: `pages/BI/home.vue` + `pages/BI/bi.service.ts` (rota `bi`)
-- Menu: admin de empresa com módulo `igreja` ou `imoveis` (`algumModulo` em `layouts/menu.ts`)
+- Menu: admin de empresa com módulo `igreja`, `imoveis` ou `admin` (`algumModulo` em `layouts/menu.ts`)
 - Backend: [bi](../../backend/modulos/bi.md)
 
 ## Como funciona

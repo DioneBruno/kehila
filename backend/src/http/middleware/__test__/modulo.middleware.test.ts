@@ -5,8 +5,8 @@ jest.mock("@vonage/messages", () => ({}));
 import {
   exigirModulo,
   ModuloAdminMiddleware,
+  ModuloBiMiddleware,
   ModuloIgrejaMiddleware,
-  ModuloIgrejaOuImoveisMiddleware,
   ModuloImoveisMiddleware,
 } from "src/http/middleware/modulo.middleware";
 import { ApriscoModule } from "src/http/aprisco/aprisco.module";
@@ -115,17 +115,15 @@ describe("middlewares de módulo", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
-  test.each([[["igreja"]], [["imoveis"]], [["igreja", "imoveis"]]])("igreja ou imóveis: libera empresa com %j", async (modulos) => {
+  test.each([[["igreja"]], [["imoveis"]], [["admin"]], [["igreja", "imoveis"]]])("BI: libera empresa com %j", async (modulos) => {
     const next = jest.fn();
-    await new ModuloIgrejaOuImoveisMiddleware(hubCom(modulos)).use({ companyUuid: "c1" }, {}, next);
+    await new ModuloBiMiddleware(hubCom(modulos)).use({ companyUuid: "c1" }, {}, next);
     expect(next).toHaveBeenCalledTimes(1);
   });
 
-  test.each([[["admin"]], [[]]])("igreja ou imóveis: bloqueia empresa com %j", async (modulos: string[]) => {
+  test("BI: bloqueia empresa sem nenhum módulo", async () => {
     const next = jest.fn();
-    await expect(new ModuloIgrejaOuImoveisMiddleware(hubCom(modulos)).use({ companyUuid: "c1" }, {}, next)).rejects.toMatchObject({
-      statusCode: 403,
-    });
+    await expect(new ModuloBiMiddleware(hubCom([])).use({ companyUuid: "c1" }, {}, next)).rejects.toMatchObject({ statusCode: 403 });
     expect(next).not.toHaveBeenCalled();
   });
 });
@@ -192,10 +190,10 @@ describe("matriz de rotas", () => {
     for (const a of configurar(modulo)) expect(a.middlewares).not.toContain(ModuloIgrejaMiddleware);
   });
 
-  test("BiModule aplica JwtAuth, Interno e ModuloIgrejaOuImoveis, nessa ordem, no BiController", () => {
+  test("BiModule aplica JwtAuth, Interno e ModuloBi, nessa ordem, no BiController", () => {
     const aplicados = configurar(BiModule);
     expect(aplicados).toHaveLength(1);
-    expect(aplicados[0].middlewares).toEqual([JwtAuthMiddleware, InternoMiddleware, ModuloIgrejaOuImoveisMiddleware]);
+    expect(aplicados[0].middlewares).toEqual([JwtAuthMiddleware, InternoMiddleware, ModuloBiMiddleware]);
     expect(aplicados[0].rotas).toEqual([BiController]);
   });
 

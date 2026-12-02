@@ -92,14 +92,14 @@ Mapa de proteção atual:
 | `/pedidos`, `/cartao-credito` | JWT + ModuloIgreja |
 | `/imoveis/*` | JWT + Interno + ModuloImoveis |
 | `/membros`, `/apriscos` | JWT + Interno + ModuloIgreja |
-| `/bi` | JWT + Interno + ModuloIgrejaOuImoveis |
+| `/bi` | JWT + Interno + ModuloBi |
 | `/usuarios`, `/empresa`, `/notificacoes` | JWT + Admin |
 | `/admin/empresas` | JWT + Admin + ModuloAdmin |
 | `/eventos`, `/lotes`, `/contas-bancarias`, `/cobrancas`, `/pagamentos` | JWT + Admin + ModuloIgreja |
 
 Todas as rotas de **igreja** (incluindo o portal público de eventos, `/pedidos`, `/cartao-credito` e
 o financeiro) exigem também `ModuloIgrejaMiddleware`; as de imóveis, `ModuloImoveisMiddleware`.
-`/bi` é compartilhado: `ModuloIgrejaOuImoveisMiddleware` aceita empresa com qualquer um dos dois.
+`/bi` é compartilhado: `ModuloBiMiddleware` aceita empresa com `igreja`, `imoveis` ou `admin`.
 Rotas de auth, usuários, empresa e notificações não dependem de módulo; `/admin/empresas` exige `ModuloAdminMiddleware`. `ModuloChave` = `igreja | imoveis | admin` ([módulo admin](modulos/admin.md)).
 
 ### Módulos por empresa

@@ -73,9 +73,10 @@ export class ModuloImoveisMiddleware extends ModuloMiddleware {
   }
 }
 
+/** BI é compartilhado: basta a empresa ter um destes módulos. */
 @Injectable()
-export class ModuloIgrejaOuImoveisMiddleware extends ModuloMiddleware {
-  protected readonly modulos = ["igreja", "imoveis"] as const;
+export class ModuloBiMiddleware extends ModuloMiddleware {
+  protected readonly modulos = ["igreja", "imoveis", "admin"] as const;
   constructor(hub: ConnectionHub) {
     super(hub);
   }

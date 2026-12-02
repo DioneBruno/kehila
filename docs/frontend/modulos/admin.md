@@ -17,6 +17,7 @@
 ## Menu, home e acesso
 
 - O item de menu e as rotas aparecem para o módulo `admin` (lido de `company.modulos` no JWT).
+- O BI também aparece para admin de empresa com o módulo `admin` (ver [BI](bi.md)).
 - Em `home.vue`, uma empresa sem módulo `igreja` nem `imoveis`, mas com `admin`, é redirecionada
   para `admin.empresas`.
 - Mudanças de módulo só aparecem no menu dos usuários da empresa afetada após novo login.

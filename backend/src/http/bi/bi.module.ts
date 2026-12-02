@@ -9,7 +9,7 @@ import { BiMontarUsecase } from "src/@modules/bi/biMontar.usecase";
 import { InternoMiddleware } from "../middleware/perfil.middleware";
 import { JwtAuthMiddleware } from "../middleware/jwtAuth.middleware";
 import { BiGatewayMetabase } from "src/@modules/bi/biGateway.metabase";
-import { ModuloIgrejaOuImoveisMiddleware } from "src/http/middleware/modulo.middleware";
+import { ModuloBiMiddleware } from "src/http/middleware/modulo.middleware";
 
 @Module({
   controllers: [BiController],
@@ -47,6 +47,6 @@ import { ModuloIgrejaOuImoveisMiddleware } from "src/http/middleware/modulo.midd
 })
 export class BiModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloIgrejaOuImoveisMiddleware).forRoutes(BiController);
+    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloBiMiddleware).forRoutes(BiController);
   }
 }
