@@ -248,6 +248,63 @@ export class PortalEventosQuery {
     };
   }
 
+  /** Painel do organizador: detalhe do pedido com o usuário e os dados completos do pagador (sem máscara). */
+  async buscarPedidoDoEvento(input: { companyUuid: string; eventoUuid: string; pedidoUuid: string }) {
+    const [cabecalho] = await this.connectionHub.database!.query(
+      `SELECT
+        eventos.titulo "eventoTitulo",
+        usuarios.name "usuarioNome",
+        usuarios.cpf "usuarioCpf",
+        usuarios.email "usuarioEmail",
+        usuarios.phone "usuarioTelefone"
+      FROM evento_pedidos pedidos
+        INNER JOIN eventos
+          ON eventos.uuid = pedidos.evento_uuid
+        LEFT JOIN auth_users usuarios
+          ON usuarios.uuid = pedidos.user_uuid
+      WHERE pedidos.deleted_at IS NULL
+        AND pedidos.uuid = $1
+        AND pedidos.evento_uuid = $2
+        AND pedidos.company_uuid = $3`,
+      [input.pedidoUuid, input.eventoUuid, input.companyUuid],
+    );
+    if (!cabecalho) throw new ApiError("Pedido não encontrado", 404);
+
+    const pedido = await this.buscarPedido(input.pedidoUuid, { companyUuid: input.companyUuid, userUuid: null as any, admin: true });
+    const cobrancasUuid = pedido.cobrancas.map((cobranca) => cobranca.uuid);
+    const pagadores = await this.connectionHub.database!.query(
+      `SELECT
+        uuid,
+        pagador_documento "pagadorDocumento",
+        pagador_email "pagadorEmail",
+        pagador_telefone "pagadorTelefone"
+      FROM financeiro_cobrancas
+      WHERE company_uuid = $1
+        AND uuid = ANY($2)`,
+      [input.companyUuid, cobrancasUuid],
+    );
+    const descricoes = await this.connectionHub.database!.query(
+      `SELECT uuid, pago_manual_descricao "pagoManualDescricao"
+      FROM financeiro_pagamentos
+      WHERE company_uuid = $1
+        AND cobanca_uuid = ANY($2)`,
+      [input.companyUuid, cobrancasUuid],
+    );
+
+    return {
+      ...pedido,
+      ...cabecalho,
+      cobrancas: pedido.cobrancas.map((cobranca) => ({
+        ...cobranca,
+        ...pagadores.find((pagador) => pagador.uuid === cobranca.uuid),
+        pagamentos: cobranca.pagamentos.map((pagamento) => ({
+          ...pagamento,
+          ...descricoes.find((descricao) => descricao.uuid === pagamento.uuid),
+        })),
+      })),
+    };
+  }
+
   /** Retorna o pedido somente se for da empresa e do usuário (ou se o usuário for administrador). */
   async buscarPedido(pedidoUuid: string, acesso: { companyUuid: string; userUuid: string; admin: boolean }) {
     const [pedidoModel] = await this.connectionHub.database!.query(

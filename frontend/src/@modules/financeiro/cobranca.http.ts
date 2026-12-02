@@ -1,7 +1,13 @@
 import type HttpClient from "../http/httpClient.interface";
 
+export type EditarPagadorInput = { nome: string; documento: string; email: string; telefone: string };
+
 export class CobrancaHttp {
   constructor(readonly http: HttpClient) {}
+
+  async editarPagador(uuid: string, input: EditarPagadorInput) {
+    return this.http.put(`cobrancas/${uuid}/pagador`, input);
+  }
 
   async listar(params?: { busca?: string | undefined; status?: string | undefined; pagina?: number; porPagina?: number }) {
     const query = new URLSearchParams();

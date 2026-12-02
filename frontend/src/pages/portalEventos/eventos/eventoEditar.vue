@@ -421,7 +421,7 @@ export default defineComponent({
     ];
 
     const data = reactive({
-      aba: "dados",
+      aba: $route.query.aba === "pedidos" ? "pedidos" : "dados",
       evento: null as any,
       lotes: [] as any[],
       form: {

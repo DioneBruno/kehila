@@ -27,6 +27,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import("pages/portalEventos/eventos/eventoEditar.vue"),
       },
       {
+        path: "eventos/:uuid/pedidos/:pedidoUuid",
+        name: "eventos.pedido",
+        component: () => import("pages/portalEventos/eventos/pedidoDetalhe.vue"),
+      },
+      {
         path: "eventos/:uuid/lotes",
         name: "eventos.lotes",
         component: () => import("pages/portalEventos/eventos/loteListar.vue"),

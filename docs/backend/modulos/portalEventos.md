@@ -85,6 +85,7 @@ no pedido — o pagamento é acompanhado em `financeiro_pagamentos`.
 | `GET /eventos` | `ListarEventosUsecase` | filtro por status/busca, paginado |
 | `GET /eventos/:uuid` | `DetalharEventoUsecase` | |
 | `POST /eventos/:uuid/pedidos/listar` | `PortalEventosQuery.listarPedidosDoEvento` | todos os pedidos do evento (inclusive cancelados) com inscrições e `valorPago` (soma do Financeiro); filtros `status`, `usuarioNome`, `usuarioCpf`, `pessoaNome`, `pessoaEmail`, `pessoaDocumento`; paginado |
+| `GET /eventos/:uuid/pedidos/:pedidoUuid` | `PortalEventosQuery.buscarPedidoDoEvento` | detalhe do pedido com usuário, ingressos, cobranças e dados do pagador sem máscara |
 | `PUT /eventos/:uuid` | `EditarEventoUsecase` | só `rascunho`/`publicado` |
 | `PATCH /eventos/:uuid/publicar\|cancelar\|encerrar` | `AtualizarStatusEventoUsecase` | tabela `TRANSICOES` |
 | `POST/GET/PUT/DELETE /lotes` | `CriarLote`, `ListarLotes`, `EditarLote`, `RemoverLote` | não reduz quantidade abaixo do vendido; não remove lote com vendas |
@@ -108,7 +109,6 @@ telefone saem **mascarados** (`ApiString.ocultar*`).
 - **Cobrança duplicada:** `gerarCobranca` não verifica se o pedido já está `pagamento_gerado`.
 - **Cadastro público** devolve token sem confirmar posse do CPF/e-mail.
 - Busca pública por documento (`ILIKE`) permite descobrir se um CPF está inscrito.
-- `editarFormIngresso` usa `throw new Error` em dois pontos → vira 500 em vez de 400.
 - Mensagens de erro trocadas em `criarLote` (preço negativo diz "data de início…"; "Quantidade
   permitida").
 - `evento_cupons`, check-in, transferência e QR Code estão só no documento de projeto.

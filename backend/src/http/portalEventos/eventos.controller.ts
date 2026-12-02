@@ -82,6 +82,12 @@ export class EventosController {
     return res.status(200).json({ success: true, data: resultado.dados, meta: { total: resultado.total } });
   }
 
+  @Get(":uuid/pedidos/:pedidoUuid")
+  async buscarPedido(@Req() req: Request | any, @Param("uuid") uuid: string, @Param("pedidoUuid") pedidoUuid: string, @Res() res: Response) {
+    const resultado = await this.portalEventosQuery.buscarPedidoDoEvento({ companyUuid: req.companyUuid, eventoUuid: uuid, pedidoUuid });
+    return res.status(200).json({ success: true, data: resultado });
+  }
+
   @Put(":uuid")
   async editar(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
     await this.editarEventoUsecase.execute({

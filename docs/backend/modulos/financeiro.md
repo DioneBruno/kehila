@@ -53,6 +53,7 @@ HTTP via `connectionHub.http` (instância axios). Erros do Asaas são logados em
 | `contaBancaria/*` (criar, listar, detalhar, editar, deletar) | `/contas-bancarias` | CRUD com paginação/busca por nome. `chave_api` **não** é devolvida no detalhe/lista |
 | `GerarCobrancaUsecase` | chamado por `portalEventos/pedidos/gerarCobranca` | Cria cobrança + pagamentos no Asaas e no banco |
 | `ListarCobrancaUsecase` | `GET /cobrancas` | Paginado; agrega as parcelas de cada cobrança |
+| `EditarPagadorUsecase` | `PUT /cobrancas/:uuid/pagador` | Altera nome, documento, e-mail e telefone do pagador no banco; não muda boletos emitidos nem o cliente no Asaas |
 | `ListaPagamentoUsecase` | `GET /pagamentos` | Paginado; busca pelo nome do pagador |
 | `GerarBoletoPagamentoUsecase` | `POST /pagamentos/:uuid/gerarBoleto` | (Re)gera boleto de uma parcela com novo `vencimento` (≥ hoje) |
 | `InformarPagamentoManualUsecase` | `POST /pagamentos/:uuid/informarPagamentoManual` | Baixa manual: exige descrição; `valorPago ≥ valor`; grava `forma_pagamento = 'manual'` e `pago_manual_*` |

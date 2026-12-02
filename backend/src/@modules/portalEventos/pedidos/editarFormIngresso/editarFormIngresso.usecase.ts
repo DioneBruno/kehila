@@ -25,7 +25,7 @@ export class EditarFormIngressoUsecase {
   async execute(input: EditarFormIngressoInput) {
     if (!ApiValidate.validateCpfCnpj(input.pessoaDocumento as string)) throw new ApiError("CPF/CNPJ inválido", 400);
     const ingresso = await this.repo.buscarIngresso(input.ingressoUuid);
-    if (!ingresso) throw new Error("Ingresso não encontrado");
+    if (!ingresso) throw new ApiError("Ingresso não encontrado", 404);
     if (input.userUuid !== undefined || input.companyUuid !== undefined) {
       const permitido = await this.repo.usuarioPodeEditarIngresso(input.ingressoUuid, {
         companyUuid: input.companyUuid as string,
@@ -39,7 +39,7 @@ export class EditarFormIngressoUsecase {
 
     if (input.pessoaDocumento) {
       const cpfDuplicado = await this.repo.existeOutroIngressoComDocumento(input.pedidoUuid, input.pessoaDocumento, input.ingressoUuid);
-      if (cpfDuplicado) throw new Error("CPF já informado para este pedido");
+      if (cpfDuplicado) throw new ApiError("CPF já informado para este pedido", 400);
     }
 
     ingresso.setData(input);

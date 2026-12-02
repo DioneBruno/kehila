@@ -49,6 +49,10 @@ export class EventosHttp {
     return this.http.post(`eventos/${uuid}/pedidos/listar`, input);
   }
 
+  async buscarPedido(uuid: string, pedidoUuid: string) {
+    return this.http.get(`eventos/${uuid}/pedidos/${pedidoUuid}`);
+  }
+
   async criar(input: CriarEventoInput) {
     return this.http.post("eventos", input);
   }
