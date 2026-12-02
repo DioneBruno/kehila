@@ -194,7 +194,11 @@
                     <template v-slot:append>
                       <q-icon name="event" class="cursor-pointer">
                         <q-popup-proxy cover>
-                          <q-date v-model="form.dataLimitePagamento" mask="YYYY-MM-DD" color="primary">
+                          <q-date
+                            v-model="form.dataLimitePagamento"
+                            mask="YYYY-MM-DD"
+                            color="primary"
+                          >
                             <div class="row items-center justify-end">
                               <q-btn v-close-popup label="OK" color="primary" flat />
                             </div>
@@ -578,7 +582,7 @@ export default defineComponent({
       toDisplayDate,
       quillToolbar,
       onDescricaoUpdate,
-      quantidadeParcelas
+      quantidadeParcelas,
     };
   },
 });
