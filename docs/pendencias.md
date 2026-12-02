@@ -7,8 +7,6 @@ facilitar a correção. Prioridade: 🔴 segurança/dinheiro · 🟠 bug/consist
 
 | # | Onde | Problema |
 |---|---|---|
-| S1 | `backend/src/@modules/bi/biRepostiory.ts` → `biListar` | Não filtra `company_uuid`: lista BIs de **todas** as empresas. |
-| S2 | `backend/src/@modules/notificacao/notificacaoGateway.ts` → `salvarGateway` | `ON CONFLICT (uuid) DO UPDATE` sem checar empresa: com o uuid de outra empresa, sobrescreve o gateway (e a senha SMTP) dela. |
 | S3 | `backend/src/@modules/portalEventos/pedidos/criarPedido/criarPedidoRepository.ts` e `portalEventos.query.ts` → `buscarEvento` | Evento buscado só por uuid, sem `company_uuid`. |
 | S4 | `backend/src/@modules/aprisco/*` | Sem checagem de liderança: qualquer usuário interno altera qualquer aprisco e registra presença. |
 | S5 | `backend/src/@modules/usuario/detalharUsuario/detalharUsuarioRepository.ts` | Devolve ao admin os códigos de login ativos do usuário (`randomCode`) — permite entrar como ele. Confirmar se é intencional (suporte) e, se for, registrar auditoria. A rota do Admin (`/admin/empresas/:uuid/usuarios/:usuarioUuid`) não expõe `randomCode`. |

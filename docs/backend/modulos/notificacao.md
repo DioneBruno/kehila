@@ -17,7 +17,7 @@
 
 | Método | Rota | O que faz |
 |---|---|---|
-| POST | `/notificacoes/salvar-gateway` | Upsert do gateway (`ON CONFLICT (uuid)`) |
+| POST | `/notificacoes/salvar-gateway` | Upsert do gateway (`ON CONFLICT (uuid)`) restrito à mesma empresa; uuid de outra empresa → 404 |
 | GET | `/notificacoes/listar-gateways` | Lista sem a `senha` |
 | POST | `/notificacoes/enviar-sms` | `{ gateway, destinatario, mensagem }` |
 | POST | `/notificacoes/enviar-email` | `{ gateway, destinatario, titulo, mensagem (HTML) }` |
@@ -48,8 +48,7 @@ O número recebe prefixo `55` se não tiver. Hoje o envio por SMS está desligad
 
 ## Atenção
 
-- `salvarGateway` faz `ON CONFLICT (uuid) DO UPDATE` sem checar `company_uuid`: com o uuid de
-  outra empresa, sobrescreve o gateway dela. Também não atualiza `type`/`name` no update.
+- `salvarGateway` não atualiza `type`/`name` no update.
 - `senha` é gravada em texto puro.
 - SMTP com `tls.rejectUnauthorized: false`.
 - `EnviarSmsUsecase` não faz `await` em `gateway.enviar` (erros se perdem).

@@ -20,9 +20,10 @@ export class BiRepository {
         roles
       FROM bi_sumario
       WHERE deleted_at IS NULL
+        AND company_uuid = $1
     `;
 
-    const params: any[] = [];
+    const params: any[] = [companyUuid];
 
     if (filtros?.pesquisa) {
       const palavras = filtros.pesquisa

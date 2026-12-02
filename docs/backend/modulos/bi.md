@@ -38,8 +38,7 @@ isso que isola os dados entre empresas. O frontend monta a URL do iframe com o t
 
 ## Atenção
 
-- `biListar` **não filtra `company_uuid`**: lista BIs de todas as empresas. O filtro por
-  `roles` está comentado. (`montar`/`findBi` filtram corretamente.)
+- `biListar` filtra por `company_uuid`, mas o filtro por `roles` está comentado.
 - `BiIncluirUsecase` ignora `roles` no create (só a edição grava).
 - `parametros` é salvo mas não é usado ao montar o token.
 - Variável necessária: `METABASE_SECRET_KEY` (não está no `.env.example`).
