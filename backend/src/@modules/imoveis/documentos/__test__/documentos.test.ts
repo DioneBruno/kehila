@@ -1,7 +1,7 @@
 import dataSource from "src/@infra/database/datasource";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MSG_FORMATO_ANEXO } from "../../contas/conta.entity";
-import { MSG_IMOVEL_NAO_ENCONTRADO } from "../../contratos/contrato.entity";
+import { MSG_CONTRATO_NAO_ENCONTRADO, MSG_IMOVEL_NAO_ENCONTRADO } from "../../contratos/contrato.entity";
 import { DeletarImovelRepository } from "../../imoveis/deletarImovel/deletarImovelRepository";
 import { DeletarImovelUsecase } from "../../imoveis/deletarImovel/deletarImovel.usecase";
 import {
@@ -68,6 +68,16 @@ async function imovel(company: string, donoUuid: string, identificacao: string):
   return id;
 }
 
+async function contrato(company: string, imovelUuid: string, inquilino: string, numero: string | null = null): Promise<string> {
+  const id = uuid(++seq);
+  await dataSource.query(
+    `INSERT INTO imovel_contratos (uuid, company_uuid, numero, imovel_uuid, inquilino_uuid, inicio, fim, valor_aluguel, dia_vencimento, indice_reajuste, garantia_tipo, status)
+     VALUES ($1, $2, $3, $4, $5, '2020-01-01', '2030-01-01', 1500, 10, 'IGPM', 'nenhuma', 'encerrado')`,
+    [id, company, numero, imovelUuid, inquilino],
+  );
+  return id;
+}
+
 const documentos = () =>
   dataSource.query(`SELECT * FROM imovel_documentos WHERE company_uuid IN ($1, $2) ORDER BY created_at`, [companyUuid, companyUuidB]);
 const versoes = (doc: string, soAtivas = false) =>
@@ -88,6 +98,7 @@ async function erro(p: Promise<unknown>) {
 const limpar = async () => {
   await dataSource.query(`DELETE FROM imovel_documento_versoes WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
   await dataSource.query(`DELETE FROM imovel_documentos WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
+  await dataSource.query(`DELETE FROM imovel_contratos WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
   await dataSource.query(`DELETE FROM imovel_imoveis WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
   await dataSource.query(`DELETE FROM imovel_pessoas WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
 };
@@ -163,6 +174,37 @@ describe("Documentos do imóvel e da pessoa (escrita)", () => {
     const [d] = await documentos();
     expect(d).toMatchObject({ imovel_uuid: null, pessoa_uuid: dono });
     expect((await versoes(doc))[0].validade_txt).toBe("2026-12-31");
+  });
+
+  test("inclui documento de contrato, mesmo encerrado", async () => {
+    const contratoA = await contrato(companyUuid, imovelA, dono);
+    await incluir.execute({ companyUuid, contratoUuid: contratoA, nome: "Contrato assinado", buffer: PDF });
+    const [d] = await documentos();
+    expect(d).toMatchObject({ imovel_uuid: null, pessoa_uuid: null, contrato_uuid: contratoA, nome: "Contrato assinado" });
+  });
+
+  test("contrato de outra empresa -> 404 e nada enviado ao storage", async () => {
+    const donoB = await pessoa(companyUuidB, "Estranho");
+    const contratoB = await contrato(companyUuidB, await imovel(companyUuidB, donoB, "Casa B"), donoB);
+    expect(await erro(incluir.execute({ companyUuid, contratoUuid: contratoB, nome: "x", buffer: PDF }))).toMatchObject({
+      message: MSG_CONTRATO_NAO_ENCONTRADO,
+      statusCode: 404,
+    });
+    expect(storage.upload).not.toHaveBeenCalled();
+    expect(await documentos()).toHaveLength(0);
+  });
+
+  test("o banco recusa documento com dois donos", async () => {
+    const contratoA = await contrato(companyUuid, imovelA, dono);
+    const e = await erro(
+      dataSource.query(`INSERT INTO imovel_documentos (uuid, company_uuid, imovel_uuid, contrato_uuid, nome) VALUES ($1, $2, $3, $4, 'x')`, [
+        uuid(++seq),
+        companyUuid,
+        imovelA,
+        contratoA,
+      ]),
+    );
+    expect(e?.message).toContain("CK_imovel_documentos_dono");
   });
 
   test("dono de outra empresa -> 404 e nada enviado ao storage", async () => {

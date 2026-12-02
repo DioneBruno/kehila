@@ -3,7 +3,9 @@
     <div class="row items-center page-header q-mb-md">
       <div class="col">
         <p class="text-h5 text-weight-bold q-ma-none text-primary">Documentos</p>
-        <p class="text-caption text-grey-6 q-ma-none">Documentos dos imóveis e das pessoas</p>
+        <p class="text-caption text-grey-6 q-ma-none">
+          Documentos dos imóveis, das pessoas e dos contratos
+        </p>
       </div>
       <div class="col-auto">
         <q-btn
@@ -73,6 +75,21 @@
             map-options
             :options="pessoas.opcoes.value"
             @filter="pessoas.filtrar"
+          />
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <q-select
+            v-model="filtro.contratoUuid"
+            label="Contrato"
+            dense
+            outlined
+            clearable
+            use-input
+            input-debounce="300"
+            emit-value
+            map-options
+            :options="contratos.opcoes.value"
+            @filter="contratos.filtrar"
           />
         </div>
         <div class="col-12 col-sm-6 col-md-3">
@@ -207,7 +224,7 @@
           <q-card flat bordered class="table-card">
             <q-card-section>
               <div class="table-card__title">{{ props.row.nome }}</div>
-              <div class="text-caption text-muted q-mt-xs">{{ dono(props.row) }}</div>
+              <div class="text-caption text-muted q-mt-xs">{{ donoDocumento(props.row) }}</div>
               <div class="text-caption text-muted q-mt-xs">
                 Validade: {{ props.row.validade ? formatarData(props.row.validade) : "-" }}
               </div>
@@ -274,19 +291,21 @@ import {
   DOCUMENTO_SITUACOES,
   ImoveisService,
   corSituacaoDocumento,
+  donoDocumento,
   formatarData,
   labelSituacaoDocumento,
+  rotuloContrato,
   textoSituacaoDocumento,
 } from "./imoveis.service";
 
-const dono = (d: Documento) =>
-  d.donoTipo === "imovel"
-    ? `${d.imovelIdentificacao ?? ""} (imóvel)`
-    : `${d.pessoaNome ?? ""} (pessoa)`;
-
 const COLUNAS = [
   { name: "nome", label: "Documento", field: "nome", align: "left" as const },
-  { name: "dono", label: "De", field: (row: Documento) => dono(row), align: "left" as const },
+  {
+    name: "dono",
+    label: "De",
+    field: (row: Documento) => donoDocumento(row),
+    align: "left" as const,
+  },
   {
     name: "validade",
     label: "Validade",
@@ -315,6 +334,7 @@ export default defineComponent({
       proprietarioUuid: texto(q.proprietarioUuid),
       imovelUuid: texto(q.imovelUuid),
       pessoaUuid: texto(q.pessoaUuid),
+      contratoUuid: texto(q.contratoUuid),
       situacao: texto(q.situacao) as DocumentoSituacao | null,
     });
 
@@ -331,7 +351,7 @@ export default defineComponent({
     });
 
     // Rótulo do que veio pela URL (só existe o uuid) até o usuário buscar de novo.
-    const nomesAtuais = reactive({ proprietario: "", imovel: "", pessoa: "" });
+    const nomesAtuais = reactive({ proprietario: "", imovel: "", pessoa: "", contrato: "" });
     const proprietarios = criarBusca(
       async (busca) => {
         const r = await $service.listarPessoas({
@@ -361,7 +381,22 @@ export default defineComponent({
       () => (filtro.pessoaUuid ? { value: filtro.pessoaUuid, label: nomesAtuais.pessoa } : null),
     );
 
-    type ChaveChip = "proprietarioUuid" | "imovelUuid" | "pessoaUuid" | "situacao" | "busca";
+    const contratos = criarBusca(
+      async (busca) => {
+        const r = await $service.listarContratos({ busca: busca || undefined, porPagina: 30 });
+        return (r?.itens ?? []).map((c) => ({ value: c.uuid, label: rotuloContrato(c) }));
+      },
+      () =>
+        filtro.contratoUuid ? { value: filtro.contratoUuid, label: nomesAtuais.contrato } : null,
+    );
+
+    type ChaveChip =
+      | "proprietarioUuid"
+      | "imovelUuid"
+      | "pessoaUuid"
+      | "contratoUuid"
+      | "situacao"
+      | "busca";
     const chips = computed(() => {
       const lista: { chave: ChaveChip; rotulo: string }[] = [];
       if (filtro.proprietarioUuid)
@@ -373,6 +408,11 @@ export default defineComponent({
         lista.push({ chave: "imovelUuid", rotulo: `Imóvel: ${imoveis.rotulo(filtro.imovelUuid)}` });
       if (filtro.pessoaUuid)
         lista.push({ chave: "pessoaUuid", rotulo: `Pessoa: ${pessoas.rotulo(filtro.pessoaUuid)}` });
+      if (filtro.contratoUuid)
+        lista.push({
+          chave: "contratoUuid",
+          rotulo: `Contrato: ${contratos.rotulo(filtro.contratoUuid)}`,
+        });
       if (filtro.situacao)
         lista.push({
           chave: "situacao",
@@ -390,6 +430,7 @@ export default defineComponent({
         proprietarioUuid: filtro.proprietarioUuid || undefined,
         imovelUuid: filtro.imovelUuid || undefined,
         pessoaUuid: filtro.pessoaUuid || undefined,
+        contratoUuid: filtro.contratoUuid || undefined,
       };
       // Os cards contam sem o filtro de situação (o meta da API segue a situação ativa).
       const [resultado, contagem] = await Promise.all([
@@ -436,6 +477,7 @@ export default defineComponent({
         filtro.proprietarioUuid = texto(novo.proprietarioUuid);
         filtro.imovelUuid = texto(novo.imovelUuid);
         filtro.pessoaUuid = texto(novo.pessoaUuid);
+        filtro.contratoUuid = texto(novo.contratoUuid);
         filtro.situacao = texto(novo.situacao) as DocumentoSituacao | null;
         carregarNomesAtuais();
       },
@@ -457,6 +499,12 @@ export default defineComponent({
         void $service.buscarPessoa(filtro.pessoaUuid).then((p) => {
           nomesAtuais.pessoa = p?.nome ?? "";
           pessoas.garantirAtual();
+        });
+      }
+      if (filtro.contratoUuid) {
+        void $service.buscarContrato(filtro.contratoUuid).then((c) => {
+          nomesAtuais.contrato = c ? rotuloContrato(c) : "";
+          contratos.garantirAtual();
         });
       }
       if (filtro.imovelUuid) {
@@ -481,11 +529,12 @@ export default defineComponent({
       proprietarios,
       imoveis,
       pessoas,
+      contratos,
       modoCartoes,
       aoPaginar,
       abrir,
       recarregar,
-      dono,
+      donoDocumento,
       corSituacaoDocumento,
       textoSituacaoDocumento,
       formatarData,

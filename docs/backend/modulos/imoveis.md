@@ -442,7 +442,8 @@ query repetida (`?situacao=a&situacao=b`) também é 400; UUID malformado → 40
 
 ## Documentos do imóvel
 
-Arquivo dos documentos de um **imóvel** ou de uma **pessoa** (proprietário, inquilino, fiador), com nome
+Arquivo dos documentos de um **imóvel**, de uma **pessoa** (proprietário, inquilino, fiador) ou de um
+**contrato** (contrato assinado, aditivo, vistoria), com nome
 livre, arquivo e validade opcional, para que a certidão que vence não passe despercebida. "Atualizar" é
 enviar uma **nova versão**: a anterior fica no histórico e a validade que vale é a da versão mais
 recente. O sistema só guarda e mostra: não avisa por e-mail/SMS, não emite certidão e não calcula
@@ -458,14 +459,16 @@ HTTP em `http/imoveis/documentos.controller.ts`. Lista fixa `DOCUMENTO_SITUACOES
 |---|---|
 | `1792000001000-create-imovel_documentos` | cria `imovel_documentos`: `imovel_uuid` ou `pessoa_uuid` (FKs), `nome` varchar(120), `observacoes`. CHECK `CK_imovel_documentos_dono`: exatamente um dos dois donos. Índices parciais (`deleted_at IS NULL`) por imóvel, pessoa e `(company_uuid, nome)` |
 | `1792000001100-create-imovel_documento_versoes` | cria `imovel_documento_versoes`: `documento_uuid`, `validade` (date, nula = não vence), `nome_arquivo` (só exibição), `caminho` (chave no bucket), `content_type`, `tamanho`, `enviado_por_uuid` (`auth_users`, nulo permitido). Índice parcial `(documento_uuid, created_at DESC)` |
+| `1792000001200-imovel_documentos-contrato` | acrescenta `contrato_uuid` (FK, índice parcial) e troca a CHECK `CK_imovel_documentos_dono`: exatamente um dos **três** donos. O `down` falha se houver documentos de contrato |
 
 Não há coluna "versão atual": é a versão não excluída mais recente (`created_at DESC, uuid DESC`).
 
 ### Regras
 
-- **Dono:** exatamente um de `imovelUuid` / `pessoaUuid` (nenhum: 400 "Informe o imóvel ou a pessoa do
-  documento"; os dois: 400 "O documento é de um imóvel ou de uma pessoa, não dos dois"). Imóvel ou pessoa
-  inexistente na empresa: 404. Ao incluir, o dono é travado com `FOR UPDATE` (mesma ordem das contas),
+- **Dono:** exatamente um de `imovelUuid` / `pessoaUuid` / `contratoUuid` (nenhum: 400 "Informe o imóvel,
+  a pessoa ou o contrato do documento"; mais de um: 400 "O documento é de um só: imóvel, pessoa ou
+  contrato"). Dono inexistente na empresa: 404. O contrato pode estar em qualquer status (inclusive
+  encerrado). Ao incluir, o dono é travado com `FOR UPDATE` (mesma ordem das contas),
   o que serializa com a exclusão dele. O dono não muda depois.
 - **Nome:** obrigatório, até 120 caracteres, espaços nas pontas removidos. **Validade:** data válida
   ou vazia; pode ser passada (o documento já nasce "vencido").
@@ -484,6 +487,7 @@ Não há coluna "versão atual": é a versão não excluída mais recente (`crea
 - **Bloqueios:** excluir pessoa ou imóvel com documentos (não excluídos) → 409 ("Não é possível excluir:
   há documentos desta pessoa" / "Não é possível excluir imóvel com documentos"). A checagem fica em
   `DeletarPessoaRepository` e `DeletarImovelRepository`, depois do lock que a exclusão já faz.
+  Documento de contrato não bloqueia a exclusão do imóvel: o contrato não é excluído e continua com eles.
 - **Download:** URL assinada de 5 minutos, gerada na hora; devolve `{ url, nomeArquivo }`.
 
 ### Situação
@@ -500,9 +504,9 @@ existe em duas cópias que precisam andar juntas: `situacaoDocumento` (TypeScrip
 
 | Método e rota | Notas |
 |---|---|
-| `GET /imoveis/documentos` | filtros `imovelUuid`, `pessoaUuid`, `proprietarioUuid`, `situacao`, `busca` (nome do documento, identificação do imóvel, nome da pessoa), `pagina`/`porPagina` (máx. 100). `proprietarioUuid` traz os documentos da própria pessoa **e** os dos imóveis dela. Ordem: vencidos primeiro, depois validade (nulas por último), nome e uuid. Cada item traz dono (`donoTipo`, imóvel/pessoa), proprietário, validade, situação, versão atual (`versaoAtualUuid`, `nomeArquivo`, `enviadoEm`) e `versoes`. `meta`: `total`, `vencidos`, `vencendo` — **respeitam todos os filtros**, inclusive `situacao` |
+| `GET /imoveis/documentos` | filtros `imovelUuid`, `pessoaUuid`, `contratoUuid`, `proprietarioUuid`, `situacao`, `busca` (nome do documento, identificação do imóvel, nome da pessoa, número do contrato, nome do inquilino), `pagina`/`porPagina` (máx. 100). `proprietarioUuid` traz os documentos da própria pessoa, os dos imóveis dela **e** os dos contratos desses imóveis; `imovelUuid` traz só os do imóvel, sem os dos contratos. Ordem: vencidos primeiro, depois validade (nulas por último), nome e uuid. Cada item traz dono (`donoTipo`, imóvel/pessoa/contrato; no de contrato vêm `contratoNumero`, `inquilinoNome` e o `imovelIdentificacao` do contrato, com `imovelUuid` nulo), proprietário, validade, situação, versão atual (`versaoAtualUuid`, `nomeArquivo`, `enviadoEm`) e `versoes`. `meta`: `total`, `vencidos`, `vencendo` — **respeitam todos os filtros**, inclusive `situacao` |
 | `GET /imoveis/documentos/nomes` | nomes já usados na empresa (distintos, mais usados primeiro, até 50) |
-| `POST /imoveis/documentos` | 201 `{ uuid }`; multipart: `arquivo`, `nome`, `imovelUuid` **ou** `pessoaUuid`, `validade?`, `observacoes?` |
+| `POST /imoveis/documentos` | 201 `{ uuid }`; multipart: `arquivo`, `nome`, `imovelUuid` **ou** `pessoaUuid` **ou** `contratoUuid`, `validade?`, `observacoes?` |
 | `GET /imoveis/documentos/:uuid` | detalhe com o histórico de versões (mais recente primeiro, com quem enviou) |
 | `PATCH /imoveis/documentos/:uuid` | `nome`, `observacoes`, `validade` (da versão atual) |
 | `DELETE /imoveis/documentos/:uuid` | só admin |
@@ -527,7 +531,7 @@ nessas tabelas, respeite essa ordem.
 - `RegistrarEventoContrato`: trava o contrato → decide sobre o estado travado → grava evento →
   (se encerra) contrato e imóvel.
 - `DeletarImovel`/`AlterarImovel` travam o imóvel; `DeletarPessoa` trava a pessoa e checa vínculos
-  (inclusive contas e documentos ativos). Incluir documento trava o dono (imóvel ou pessoa); nova versão,
+  (inclusive contas e documentos ativos). Incluir documento trava o dono (imóvel, pessoa ou contrato); nova versão,
   editar, remover versão e excluir travam o documento.
   Incluir/alterar imóvel e contrato tocam a pessoa (flags) antes de gravar o vínculo, o que os
   serializa com a exclusão.

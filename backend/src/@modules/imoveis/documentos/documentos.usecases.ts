@@ -48,6 +48,7 @@ export class IncluirDocumentoUsecase {
         companyUuid: input.companyUuid,
         imovelUuid: dados.imovelUuid,
         pessoaUuid: dados.pessoaUuid,
+        contratoUuid: dados.contratoUuid,
         nome: dados.nome,
         observacoes: dados.observacoes,
       },

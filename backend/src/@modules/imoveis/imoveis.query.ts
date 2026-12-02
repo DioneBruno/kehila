@@ -467,11 +467,15 @@ export type DocumentoItem = {
   uuid: string;
   nome: string;
   observacoes: string | null;
-  donoTipo: "imovel" | "pessoa";
+  donoTipo: "imovel" | "pessoa" | "contrato";
   imovelUuid: string | null;
+  /** Em documento de contrato, é o imóvel do contrato (e `imovelUuid` fica nulo). */
   imovelIdentificacao: string | null;
   pessoaUuid: string | null;
   pessoaNome: string | null;
+  contratoUuid: string | null;
+  contratoNumero: string | null;
+  inquilinoNome: string | null;
   proprietarioUuid: string;
   proprietarioNome: string;
   validade: string | null;
@@ -496,6 +500,7 @@ export type DocumentoVersaoItem = {
 export type ListarDocumentosFiltro = {
   imovelUuid?: string;
   pessoaUuid?: string;
+  contratoUuid?: string;
   proprietarioUuid?: string;
   situacao?: DocumentoSituacao;
   busca?: string;
@@ -508,7 +513,8 @@ const situacaoDocumentoSql = (hoje: string) =>
   `(CASE WHEN v.validade IS NULL THEN 'sem_validade' WHEN v.validade < ${hoje}::date THEN 'vencido' WHEN v.validade <= ${hoje}::date + 29 THEN 'vence_em_breve' ELSE 'em_dia' END)`;
 
 // Joins sem filtro de deleted_at nas pessoas/imóveis (o nome continua aparecendo). A versão atual é a mais recente não excluída;
-// documento sem versão ativa não aparece. Para documento de pessoa, o "proprietário" é a própria pessoa.
+// documento sem versão ativa não aparece. Para documento de pessoa, o "proprietário" é a própria pessoa;
+// para documento de contrato, é o dono do imóvel do contrato.
 const FROM_DOCUMENTO = `
   FROM imovel_documentos d
   JOIN LATERAL (
@@ -518,7 +524,9 @@ const FROM_DOCUMENTO = `
     ORDER BY vv.created_at DESC, vv.uuid DESC
     LIMIT 1
   ) v ON true
-  LEFT JOIN imovel_imoveis i ON i.uuid = d.imovel_uuid
+  LEFT JOIN imovel_contratos c ON c.uuid = d.contrato_uuid
+  LEFT JOIN imovel_pessoas inq ON inq.uuid = c.inquilino_uuid
+  LEFT JOIN imovel_imoveis i ON i.uuid = COALESCE(d.imovel_uuid, c.imovel_uuid)
   LEFT JOIN imovel_pessoas pes ON pes.uuid = d.pessoa_uuid
   JOIN imovel_pessoas prop ON prop.uuid = COALESCE(d.pessoa_uuid, i.proprietario_uuid)
 `;
@@ -527,11 +535,14 @@ const colunasDocumento = (hoje: string) => `
         d.uuid,
         d.nome,
         d.observacoes,
-        (CASE WHEN d.pessoa_uuid IS NOT NULL THEN 'pessoa' ELSE 'imovel' END) AS "donoTipo",
+        (CASE WHEN d.pessoa_uuid IS NOT NULL THEN 'pessoa' WHEN d.contrato_uuid IS NOT NULL THEN 'contrato' ELSE 'imovel' END) AS "donoTipo",
         d.imovel_uuid AS "imovelUuid",
         i.identificacao AS "imovelIdentificacao",
         d.pessoa_uuid AS "pessoaUuid",
         pes.nome AS "pessoaNome",
+        d.contrato_uuid AS "contratoUuid",
+        c.numero AS "contratoNumero",
+        inq.nome AS "inquilinoNome",
         prop.uuid AS "proprietarioUuid",
         prop.nome AS "proprietarioNome",
         TO_CHAR(v.validade, 'YYYY-MM-DD') AS validade,
@@ -1026,6 +1037,10 @@ export class ImoveisQuery {
       valores.push(filtro.pessoaUuid);
       where += ` AND d.pessoa_uuid = $${valores.length}`;
     }
+    if (filtro.contratoUuid) {
+      valores.push(filtro.contratoUuid);
+      where += ` AND d.contrato_uuid = $${valores.length}`;
+    }
     if (filtro.proprietarioUuid) {
       valores.push(filtro.proprietarioUuid);
       where += ` AND (d.pessoa_uuid = $${valores.length} OR i.proprietario_uuid = $${valores.length})`;
@@ -1038,7 +1053,7 @@ export class ImoveisQuery {
     if (busca) {
       valores.push(`%${busca.replace(/[\\%_]/g, "\\$&")}%`);
       const n = `$${valores.length}`;
-      where += ` AND (d.nome ILIKE ${n} OR i.identificacao ILIKE ${n} OR pes.nome ILIKE ${n})`;
+      where += ` AND (d.nome ILIKE ${n} OR i.identificacao ILIKE ${n} OR pes.nome ILIKE ${n} OR c.numero ILIKE ${n} OR inq.nome ILIKE ${n})`;
     }
 
     const [meta] = await this.connections.database.query(

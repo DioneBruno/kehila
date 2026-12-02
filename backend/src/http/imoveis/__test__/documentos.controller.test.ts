@@ -77,7 +77,7 @@ describe("DocumentosController: tenant e usuário vêm de req, nunca do corpo", 
 
 describe("DocumentosController: filtros", () => {
   const listar = (ctrl: DocumentosController, res: any, f: Record<string, any>) =>
-    ctrl.listar(req, f.imovelUuid, f.pessoaUuid, f.proprietarioUuid, f.situacao, f.busca, f.pagina, f.porPagina, res);
+    ctrl.listar(req, f.imovelUuid, f.pessoaUuid, f.proprietarioUuid, f.situacao, f.busca, f.pagina, f.porPagina, res, f.contratoUuid);
 
   test.each([[{ situacao: "xyz" }], [{ situacao: ["vencido", "em_dia"] }]])("%j -> 400 Situação inválida", async (filtro) => {
     const { ctrl, q, res } = montar();
@@ -87,6 +87,7 @@ describe("DocumentosController: filtros", () => {
 
   test.each([
     [{ imovelUuid: "abc" }, "Imóvel não encontrado"],
+    [{ contratoUuid: "abc" }, "Contrato não encontrado"],
     [{ pessoaUuid: "abc" }, "Pessoa não encontrada"],
     [{ proprietarioUuid: "abc" }, "Pessoa não encontrada"],
     [{ proprietarioUuid: ["a", "b"] }, "Pessoa não encontrada"],

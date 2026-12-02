@@ -35,6 +35,7 @@ import type {
   VencimentoCompetencia,
 } from "src/@modules/imoveis/contrato.http";
 import type {
+  Documento,
   DocumentoEditavelInput,
   DocumentoHttp,
   DocumentoInput,
@@ -236,6 +237,23 @@ export const labelVencimentoCompetencia = (v: VencimentoCompetencia) =>
 
 export const labelSituacaoDocumento = (v: DocumentoSituacao) => rotulo(DOCUMENTO_SITUACOES, v);
 export const corSituacaoDocumento = (v: DocumentoSituacao) => cor(DOCUMENTO_SITUACOES, v);
+
+/** "CT-77 - Casa A - Inquilino" (sem o número quando o contrato não tem). */
+export const rotuloContrato = (c: {
+  numero: string | null;
+  imovelIdentificacao: string | null;
+  inquilinoNome: string | null;
+}) => [c.numero, c.imovelIdentificacao, c.inquilinoNome].filter(Boolean).join(" - ");
+
+/** De quem é o documento, para exibir: "Casa A (imóvel)". */
+export function donoDocumento(d: Documento) {
+  if (d.donoTipo === "contrato") {
+    return `${rotuloContrato({ ...d, numero: d.contratoNumero })} (contrato)`;
+  }
+  return d.donoTipo === "imovel"
+    ? `${d.imovelIdentificacao ?? ""} (imóvel)`
+    : `${d.pessoaNome ?? ""} (pessoa)`;
+}
 
 /** Dias entre hoje (do navegador) e a validade (AAAA-MM-DD). */
 export function diasParaVencer(validade: string) {

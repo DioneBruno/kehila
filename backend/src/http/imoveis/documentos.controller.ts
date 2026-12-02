@@ -6,7 +6,7 @@ import { ApiDate } from "src/@modules/shared/apiDate";
 import { ImoveisQuery } from "src/@modules/imoveis/imoveis.query";
 import { DOCUMENTO_SITUACOES, DocumentoSituacao } from "src/@modules/imoveis/shared/imoveis.tipos";
 import { garantirUuid } from "src/@modules/imoveis/shared/garantirUuid";
-import { MSG_IMOVEL_NAO_ENCONTRADO } from "src/@modules/imoveis/contratos/contrato.entity";
+import { MSG_CONTRATO_NAO_ENCONTRADO, MSG_IMOVEL_NAO_ENCONTRADO } from "src/@modules/imoveis/contratos/contrato.entity";
 import {
   MSG_DOCUMENTO_NAO_ENCONTRADO,
   MSG_PESSOA_NAO_ENCONTRADA,
@@ -69,12 +69,14 @@ export class DocumentosController {
     @Query("pagina") pagina: string,
     @Query("porPagina") porPagina: string,
     @Res() res: Response,
+    @Query("contratoUuid") contratoUuid?: string,
   ) {
     const { data, total, vencidos, vencendo } = await this.imoveisQuery.listarDocumentos(
       req.companyUuid,
       {
         imovelUuid: uuidOpcional(imovelUuid, MSG_IMOVEL_NAO_ENCONTRADO),
         pessoaUuid: uuidOpcional(pessoaUuid, MSG_PESSOA_NAO_ENCONTRADA),
+        contratoUuid: uuidOpcional(contratoUuid, MSG_CONTRATO_NAO_ENCONTRADO),
         proprietarioUuid: uuidOpcional(proprietarioUuid, MSG_PESSOA_NAO_ENCONTRADA),
         situacao: situacaoOpcional(situacao),
         busca: typeof busca === "string" ? busca : undefined,

@@ -1,5 +1,5 @@
 import { ApiError } from "src/@modules/shared/apiError";
-import { MSG_IMOVEL_NAO_ENCONTRADO, validarData } from "../contratos/contrato.entity";
+import { MSG_CONTRATO_NAO_ENCONTRADO, MSG_IMOVEL_NAO_ENCONTRADO, validarData } from "../contratos/contrato.entity";
 import { textoOpcional } from "../pessoas/pessoa.entity";
 import { garantirUuid } from "../shared/garantirUuid";
 import { DocumentoSituacao } from "../shared/imoveis.tipos";
@@ -7,8 +7,8 @@ import { DocumentoSituacao } from "../shared/imoveis.tipos";
 export const MSG_DOCUMENTO_NAO_ENCONTRADO = "Documento não encontrado";
 export const MSG_VERSAO_NAO_ENCONTRADA = "Versão não encontrada";
 export const MSG_PESSOA_NAO_ENCONTRADA = "Pessoa não encontrada";
-export const MSG_INFORME_DONO = "Informe o imóvel ou a pessoa do documento";
-export const MSG_DONO_UNICO = "O documento é de um imóvel ou de uma pessoa, não dos dois";
+export const MSG_INFORME_DONO = "Informe o imóvel, a pessoa ou o contrato do documento";
+export const MSG_DONO_UNICO = "O documento é de um só: imóvel, pessoa ou contrato";
 export const MSG_INFORME_NOME_DOCUMENTO = "Informe o nome do documento";
 export const MSG_NOME_DOCUMENTO_LONGO = "O nome do documento deve ter até 120 caracteres";
 export const MSG_VALIDADE_INVALIDA = "Validade inválida";
@@ -20,6 +20,7 @@ export const MSG_IMOVEL_COM_DOCUMENTOS = "Não é possível excluir imóvel com 
 export type DadosDocumento = {
   imovelUuid: string | null;
   pessoaUuid: string | null;
+  contratoUuid: string | null;
   nome: string;
   validade: string | null;
   observacoes: string | null;
@@ -42,11 +43,14 @@ export function validarValidade(valor: unknown): string | null {
 export function validarDadosDocumento(input: Record<string, unknown>): DadosDocumento {
   const temImovel = !vazio(input.imovelUuid);
   const temPessoa = !vazio(input.pessoaUuid);
-  if (!temImovel && !temPessoa) throw new ApiError(MSG_INFORME_DONO);
-  if (temImovel && temPessoa) throw new ApiError(MSG_DONO_UNICO);
+  const temContrato = !vazio(input.contratoUuid);
+  const donos = [temImovel, temPessoa, temContrato].filter(Boolean).length;
+  if (!donos) throw new ApiError(MSG_INFORME_DONO);
+  if (donos > 1) throw new ApiError(MSG_DONO_UNICO);
   return {
     imovelUuid: temImovel ? garantirUuid(input.imovelUuid, MSG_IMOVEL_NAO_ENCONTRADO) : null,
     pessoaUuid: temPessoa ? garantirUuid(input.pessoaUuid, MSG_PESSOA_NAO_ENCONTRADA) : null,
+    contratoUuid: temContrato ? garantirUuid(input.contratoUuid, MSG_CONTRATO_NAO_ENCONTRADO) : null,
     nome: validarNome(input.nome),
     validade: validarValidade(input.validade),
     observacoes: textoOpcional(input.observacoes as string | null | undefined),

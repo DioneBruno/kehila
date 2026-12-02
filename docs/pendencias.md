@@ -129,8 +129,7 @@ Lacunas conhecidas dos [documentos do imóvel](backend/modulos/imoveis.md#docume
   `StorageInterface` não tem delete), e se a gravação falhar depois do upload o arquivo também fica no
   bucket.
 - Sem aviso por e-mail/SMS de documento a vencer: o controle é só a tela e o card do painel.
-- Sem documentos de contrato: o contrato assinado vai como documento do imóvel ou da pessoa.
-- A verificação manual das telas no navegador (lista, diálogos, seções do imóvel e da pessoa, painel)
+- A verificação manual das telas no navegador (lista, diálogos, seções do imóvel, da pessoa e do contrato, painel)
   **não foi feita** nesta rodada.
 - Popup bloqueado: se o navegador bloquear a aba aberta por **Abrir**, não há feedback ao usuário.
 - A lista de Documentos não tem guarda contra resposta fora de ordem (filtros trocados rápido podem mostrar

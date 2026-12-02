@@ -1,7 +1,7 @@
 import type HttpClient from "../http/httpClient.interface";
 
 export type DocumentoSituacao = "vencido" | "vence_em_breve" | "em_dia" | "sem_validade";
-export type DocumentoDonoTipo = "imovel" | "pessoa";
+export type DocumentoDonoTipo = "imovel" | "pessoa" | "contrato";
 
 export type Documento = {
   uuid: string;
@@ -9,9 +9,13 @@ export type Documento = {
   observacoes: string | null;
   donoTipo: DocumentoDonoTipo;
   imovelUuid: string | null;
+  /** Em documento de contrato, é o imóvel do contrato (e `imovelUuid` vem nulo). */
   imovelIdentificacao: string | null;
   pessoaUuid: string | null;
   pessoaNome: string | null;
+  contratoUuid: string | null;
+  contratoNumero: string | null;
+  inquilinoNome: string | null;
   proprietarioUuid: string;
   proprietarioNome: string;
   validade: string | null;
@@ -38,6 +42,7 @@ export type DocumentoDetalhe = Documento & { historico: DocumentoVersao[] };
 export type ListarDocumentosFiltro = {
   imovelUuid?: string | undefined;
   pessoaUuid?: string | undefined;
+  contratoUuid?: string | undefined;
   proprietarioUuid?: string | undefined;
   situacao?: DocumentoSituacao | undefined;
   busca?: string | undefined;
@@ -45,11 +50,12 @@ export type ListarDocumentosFiltro = {
   porPagina?: number | undefined;
 };
 
-/** Inclusão: o documento é de um imóvel OU de uma pessoa. */
+/** Inclusão: o documento é de um só: imóvel, pessoa ou contrato. */
 export type DocumentoInput = {
   nome: string;
   imovelUuid?: string | null;
   pessoaUuid?: string | null;
+  contratoUuid?: string | null;
   validade?: string | null;
   observacoes?: string | null;
 };
@@ -87,6 +93,7 @@ export class DocumentoHttp {
     form.append("nome", input.nome);
     if (input.imovelUuid) form.append("imovelUuid", input.imovelUuid);
     if (input.pessoaUuid) form.append("pessoaUuid", input.pessoaUuid);
+    if (input.contratoUuid) form.append("contratoUuid", input.contratoUuid);
     if (input.validade) form.append("validade", input.validade);
     if (input.observacoes) form.append("observacoes", input.observacoes);
     form.append("arquivo", arquivo);

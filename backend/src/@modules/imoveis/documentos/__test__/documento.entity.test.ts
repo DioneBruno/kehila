@@ -9,10 +9,11 @@ import {
   somarDias,
   validarDadosDocumento,
 } from "../documento.entity";
-import { MSG_IMOVEL_NAO_ENCONTRADO } from "../../contratos/contrato.entity";
+import { MSG_CONTRATO_NAO_ENCONTRADO, MSG_IMOVEL_NAO_ENCONTRADO } from "../../contratos/contrato.entity";
 
 const IMOVEL = "11111111-1111-4111-8111-111111111111";
 const PESSOA = "22222222-2222-4222-8222-222222222222";
+const CONTRATO = "33333333-3333-4333-8333-333333333333";
 
 function erro(fn: () => unknown): ApiError {
   try {
@@ -26,7 +27,24 @@ function erro(fn: () => unknown): ApiError {
 describe("validarDadosDocumento", () => {
   it("aceita imóvel com nome e sem validade", () => {
     const d = validarDadosDocumento({ imovelUuid: IMOVEL, nome: "  Matrícula  " });
-    expect(d).toEqual({ imovelUuid: IMOVEL, pessoaUuid: null, nome: "Matrícula", validade: null, observacoes: null });
+    expect(d).toEqual({ imovelUuid: IMOVEL, pessoaUuid: null, contratoUuid: null, nome: "Matrícula", validade: null, observacoes: null });
+  });
+  it("aceita contrato", () => {
+    expect(validarDadosDocumento({ contratoUuid: CONTRATO, nome: "Contrato assinado" })).toMatchObject({
+      imovelUuid: null,
+      pessoaUuid: null,
+      contratoUuid: CONTRATO,
+    });
+  });
+  it("contrato junto com imóvel ou pessoa -> MSG_DONO_UNICO", () => {
+    expect(erro(() => validarDadosDocumento({ contratoUuid: CONTRATO, imovelUuid: IMOVEL, nome: "X" })).message).toBe(MSG_DONO_UNICO);
+    expect(erro(() => validarDadosDocumento({ contratoUuid: CONTRATO, pessoaUuid: PESSOA, nome: "X" })).message).toBe(MSG_DONO_UNICO);
+  });
+  it("uuid de contrato malformado -> 404", () => {
+    expect(erro(() => validarDadosDocumento({ contratoUuid: "abc", nome: "X" }))).toMatchObject({
+      message: MSG_CONTRATO_NAO_ENCONTRADO,
+      statusCode: 404,
+    });
   });
   it("sem dono -> MSG_INFORME_DONO", () => {
     expect(erro(() => validarDadosDocumento({ nome: "X" })).message).toBe(MSG_INFORME_DONO);

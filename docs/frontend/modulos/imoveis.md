@@ -21,7 +21,7 @@
 | `imoveis.imoveis.criar` / `.detalhe` | `imovelIncluir.vue` / `imovelEditar.vue` + `imovelForm.vue` | dados do imóvel, contrato vigente (ver/novo contrato), excluir |
 | `imoveis.contratos` | `contratoListar.vue` | lista com filtro de status e busca |
 | `imoveis.contratos.criar` | `contratoIncluir.vue` + `contratoForm.vue` | novo contrato (aceita imóvel pré-selecionado) |
-| `imoveis.contratos.detalhe` | `contratoDetalhe.vue` + `contratoEventoDialog.vue` | dados vigentes, edição dos campos permitidos, histórico e ações **Renovar / Aditivo / Reajustar / Encerrar / Rescindir**; seção **Aluguéis** |
+| `imoveis.contratos.detalhe` | `contratoDetalhe.vue` + `contratoEventoDialog.vue` | dados vigentes, edição dos campos permitidos, histórico e ações **Renovar / Aditivo / Reajustar / Encerrar / Rescindir**; seções **Contas**, **Documentos** e **Aluguéis** |
 | `imoveis.alugueis` (`/imoveis/alugueis`) | `aluguelListar.vue` | lançamentos e inadimplência, ver [Aluguéis](#aluguéis) |
 | `imoveis.agenda` (`/imoveis/agenda`) | `agenda.vue` | três cards (**Vencidas**, **Próximos 7 dias**, **8–30 dias**) com contagem e soma; filtros de proprietário, imóvel e tipo; lista do grupo selecionado com ação rápida **Pagar** (`contaPagamentoDialog.vue`, data e valor pago, padrão hoje e valor da conta). Grupo com mais de 50 contas avisa "mostrando 50 de N" e leva a Contas já filtrada por período e situação |
 | `imoveis.contas` (`/imoveis/contas`) | `contaListar.vue` | lista com os filtros da API (tipo, categoria, proprietário, imóvel, situação, responsável, período, busca), totais do filtro (`totalValor`/`totalPago`) e paginação; lê os filtros da query da rota |
@@ -98,22 +98,22 @@ Backend: [documentos do imóvel](../../backend/modulos/imoveis.md#documentos-do-
 **Tela Documentos** (`documentoListar.vue`, rota `imoveis.documentos` em `/imoveis/documentos`, menu
 IMÓVEIS depois de Contas):
 
-- Filtros: busca (nome do documento, imóvel ou pessoa), proprietário, imóvel, pessoa e situação (os três
-  seletores buscam na API enquanto se digita); chips removíveis para os filtros ativos. Os filtros
-  iniciais vêm da query da rota (`busca`, `proprietarioUuid`, `imovelUuid`, `pessoaUuid`, `situacao`:
+- Filtros: busca (nome do documento, imóvel, pessoa, nº do contrato ou inquilino), proprietário, imóvel,
+  pessoa, contrato e situação (os quatro primeiros seletores buscam na API enquanto se digita); chips removíveis para os filtros ativos. Os filtros
+  iniciais vêm da query da rota (`busca`, `proprietarioUuid`, `imovelUuid`, `pessoaUuid`, `contratoUuid`, `situacao`:
   o painel, o menu e "Ver todos" linkam assim) e seguir um link estando já na tela reaplica a query.
   Mudar um filtro **na tela não atualiza a URL**.
 - Cards **Vencidos**, **Vencem em 30 dias** e **Total**: clicar filtra a lista por situação. Eles contam
   **sem** o filtro de situação (segunda requisição com `porPagina: 1`), então não zeram ao filtrar; o
   `meta` da API, em contrapartida, respeita todos os filtros.
-- Tabela paginada (cartões no mobile) com documento, dono (imóvel ou pessoa), validade e situação
+- Tabela paginada (cartões no mobile) com documento, dono (`donoDocumento`: imóvel, pessoa ou contrato), validade e situação
   ("Vence em 15d" / "Vence hoje" quando vence em breve; vencidos em vermelho). Ações por linha:
   **Abrir** (versão atual), **Nova versão** e **Detalhe**.
 
 **Diálogos:**
 
-- `documentoIncluirDialog.vue` (**Novo documento**): dono (imóvel ou pessoa, com busca; pré-preenchido e
-  travado quando aberto a partir de um imóvel/pessoa), nome (campo com sugestões de `/nomes`, aceita
+- `documentoIncluirDialog.vue` (**Novo documento**): dono (imóvel, pessoa ou contrato, com busca;
+  pré-preenchido e travado quando aberto a partir de um deles), nome (campo com sugestões de `/nomes`, aceita
   texto novo), validade, observações e arquivo (PDF, PNG ou JPG, até 10 MB; o erro de tamanho/formato
   vem da API).
 - `documentoVersaoDialog.vue` (**Nova versão**): arquivo e validade (vazia = não vence).
@@ -126,10 +126,11 @@ IMÓVEIS depois de Contas):
 bloquear o pop-up) e redireciona para a URL assinada de 5 min; se a URL falha, fecha a aba.
 
 **Componente `components/DocumentosDoVinculo.vue`:** seção "Documentos" em `imovelEditar.vue`
-(`imovelUuid`) e `pessoaEditar.vue` (`pessoaUuid`). Lista até 20 documentos com validade e situação,
+(`imovelUuid`), `pessoaEditar.vue` (`pessoaUuid`) e `contratoDetalhe.vue` (`contratoUuid`). Lista até 20 documentos com validade e situação,
 **Abrir**, **Nova versão**, **Detalhe**, **Novo documento** (já com o dono) e **Ver todos (N)** (abre
-Documentos filtrada por `imovelUuid` ou `pessoaUuid`). A seção da pessoa mostra **só os documentos da
-própria pessoa**, não os dos imóveis dela; o filtro `proprietarioUuid` da tela Documentos inclui os dois.
+Documentos filtrada por `imovelUuid`, `pessoaUuid` ou `contratoUuid`). A seção da pessoa mostra **só os documentos da
+própria pessoa**, não os dos imóveis dela; o filtro `proprietarioUuid` da tela Documentos inclui
+os dois e os dos contratos.
 
 **Painel (`painel.vue`):** card "Documentos vencidos (N) · vencem em 30 dias (M)" que abre Documentos
 com `situacao=vencido`.

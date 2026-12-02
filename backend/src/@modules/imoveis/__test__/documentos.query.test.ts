@@ -32,17 +32,27 @@ async function imovel(company: string, dono: string, identificacao: string): Pro
   return id;
 }
 
+async function contrato(company: string, imovelUuid: string, inquilino: string, numero: string | null = null): Promise<string> {
+  const id = uuid(++seq);
+  await dataSource.query(
+    `INSERT INTO imovel_contratos (uuid, company_uuid, numero, imovel_uuid, inquilino_uuid, inicio, fim, valor_aluguel, dia_vencimento, indice_reajuste, garantia_tipo, status)
+     VALUES ($1, $2, $3, $4, $5, '2020-01-01', '2030-01-01', 1500, 10, 'IGPM', 'nenhuma', 'encerrado')`,
+    [id, company, numero, imovelUuid, inquilino],
+  );
+  return id;
+}
+
 type Versao = { validade: string | null; criadoEm?: string; excluida?: boolean; nomeArquivo?: string; enviadoPor?: string };
 
 async function documento(
   company: string,
-  o: { imovel?: string; pessoa?: string; nome: string; observacoes?: string; excluido?: boolean },
+  o: { imovel?: string; pessoa?: string; contrato?: string; nome: string; observacoes?: string; excluido?: boolean },
   versoes: Versao[],
 ): Promise<string> {
   const id = uuid(++seq);
   await dataSource.query(
-    `INSERT INTO imovel_documentos (uuid, company_uuid, imovel_uuid, pessoa_uuid, nome, observacoes, deleted_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [id, company, o.imovel ?? null, o.pessoa ?? null, o.nome, o.observacoes ?? null, o.excluido ? new Date() : null],
+    `INSERT INTO imovel_documentos (uuid, company_uuid, imovel_uuid, pessoa_uuid, contrato_uuid, nome, observacoes, deleted_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [id, company, o.imovel ?? null, o.pessoa ?? null, o.contrato ?? null, o.nome, o.observacoes ?? null, o.excluido ? new Date() : null],
   );
   let n = 0;
   for (const v of versoes) {
@@ -69,7 +79,7 @@ const filtro = { pagina: 1, porPagina: 50 };
 
 describe("Leituras de documentos", () => {
   const limpar = async () => {
-    for (const tabela of ["imovel_documento_versoes", "imovel_documentos", "imovel_imoveis", "imovel_pessoas"]) {
+    for (const tabela of ["imovel_documento_versoes", "imovel_documentos", "imovel_contratos", "imovel_imoveis", "imovel_pessoas"]) {
       await dataSource.query(`DELETE FROM ${tabela} WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     }
   };
@@ -162,6 +172,36 @@ describe("Leituras de documentos", () => {
       proprietarioUuid: donaA,
       proprietarioNome: "Dona A",
     });
+  });
+
+  test("documento de contrato: dados do contrato, filtro por contrato e por proprietário, busca e painel", async () => {
+    const dona = await pessoa(companyUuid, "Dona A");
+    const inquilino = await pessoa(companyUuid, "Inácio Inquilino");
+    const casa = await imovel(companyUuid, dona, "Casa A");
+    const c1 = await contrato(companyUuid, casa, inquilino, "CT-77");
+    const c2 = await contrato(companyUuid, casa, inquilino);
+    const id = await documento(companyUuid, { contrato: c1, nome: "Contrato assinado" }, [{ validade: "2026-10-01" }]);
+    await documento(companyUuid, { contrato: c2, nome: "Vistoria" }, [{ validade: null }]);
+    await documento(companyUuid, { imovel: casa, nome: "IPTU" }, [{ validade: null }]);
+    const nomes = async (f: Record<string, string>) => (await query.listarDocumentos(companyUuid, { ...filtro, ...f }, HOJE)).data.map((d) => d.nome);
+
+    expect(await nomes({ contratoUuid: c1 })).toEqual(["Contrato assinado"]);
+    expect(await nomes({ imovelUuid: casa })).toEqual(["IPTU"]);
+    expect(await nomes({ proprietarioUuid: dona })).toEqual(["Contrato assinado", "IPTU", "Vistoria"]);
+    expect(await nomes({ busca: "ct-77" })).toEqual(["Contrato assinado"]);
+    expect(await nomes({ busca: "inácio" })).toEqual(["Contrato assinado", "Vistoria"]);
+    expect(await query.buscarDocumento(companyUuid, id, HOJE)).toMatchObject({
+      donoTipo: "contrato",
+      contratoUuid: c1,
+      contratoNumero: "CT-77",
+      inquilinoNome: "Inácio Inquilino",
+      imovelUuid: null,
+      imovelIdentificacao: "Casa A",
+      pessoaUuid: null,
+      proprietarioUuid: dona,
+      situacao: "vencido",
+    });
+    expect((await query.painel(companyUuid, HOJE)).documentosVencidos).toBe(1);
   });
 
   test("filtros imóvel, pessoa, situação e busca; meta vencidos/vencendo do filtro inteiro", async () => {

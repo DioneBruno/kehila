@@ -1,7 +1,7 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { travarImovel } from "../imoveis/situacaoImovel";
-import { MSG_IMOVEL_NAO_ENCONTRADO } from "../contratos/contrato.entity";
+import { MSG_CONTRATO_NAO_ENCONTRADO, MSG_IMOVEL_NAO_ENCONTRADO } from "../contratos/contrato.entity";
 import { MSG_DOCUMENTO_NAO_ENCONTRADO, MSG_PESSOA_NAO_ENCONTRADA, MSG_UNICA_VERSAO, MSG_VERSAO_NAO_ENCONTRADA } from "./documento.entity";
 
 export type VersaoRegistro = {
@@ -21,6 +21,7 @@ export type DocumentoRegistro = {
   companyUuid: string;
   imovelUuid: string | null;
   pessoaUuid: string | null;
+  contratoUuid: string | null;
   nome: string;
   observacoes: string | null;
 };
@@ -47,6 +48,13 @@ export class DocumentosRepository {
     await this.connectionHub.database!.transaction(async (manager) => {
       if (doc.imovelUuid) {
         if (!(await travarImovel(manager, doc.companyUuid, doc.imovelUuid))) throw new ApiError(MSG_IMOVEL_NAO_ENCONTRADO, 404);
+      } else if (doc.contratoUuid) {
+        // Qualquer status: contrato encerrado também recebe documentos (distrato, vistoria de saída).
+        const [contrato] = await manager.query(
+          `SELECT uuid FROM imovel_contratos WHERE deleted_at IS NULL AND company_uuid = $1 AND uuid = $2 FOR UPDATE`,
+          [doc.companyUuid, doc.contratoUuid],
+        );
+        if (!contrato) throw new ApiError(MSG_CONTRATO_NAO_ENCONTRADO, 404);
       } else {
         const [pessoa] = await manager.query(
           `SELECT uuid FROM imovel_pessoas WHERE deleted_at IS NULL AND company_uuid = $1 AND uuid = $2 FOR UPDATE`,
@@ -56,8 +64,8 @@ export class DocumentosRepository {
       }
       await enviar();
       await manager.query(
-        `INSERT INTO imovel_documentos (uuid, company_uuid, imovel_uuid, pessoa_uuid, nome, observacoes) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [doc.uuid, doc.companyUuid, doc.imovelUuid, doc.pessoaUuid, doc.nome, doc.observacoes],
+        `INSERT INTO imovel_documentos (uuid, company_uuid, imovel_uuid, pessoa_uuid, contrato_uuid, nome, observacoes) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [doc.uuid, doc.companyUuid, doc.imovelUuid, doc.pessoaUuid, doc.contratoUuid, doc.nome, doc.observacoes],
       );
       await this.inserirVersao(manager, versao);
     });

@@ -64,6 +64,7 @@
       v-model="incluirAberto"
       :imovel-uuid="imovelUuid"
       :pessoa-uuid="pessoaUuid"
+      :contrato-uuid="contratoUuid"
       @incluido="carregar"
     />
     <documento-versao-dialog
@@ -105,6 +106,7 @@ export default defineComponent({
   props: {
     imovelUuid: { type: String, default: undefined },
     pessoaUuid: { type: String, default: undefined },
+    contratoUuid: { type: String, default: undefined },
   },
   setup(props) {
     const $service = new ImoveisService();
@@ -118,14 +120,16 @@ export default defineComponent({
       const query: Record<string, string> = {};
       if (props.imovelUuid) query.imovelUuid = props.imovelUuid;
       else if (props.pessoaUuid) query.pessoaUuid = props.pessoaUuid;
+      else if (props.contratoUuid) query.contratoUuid = props.contratoUuid;
       return query;
     });
 
     async function carregar() {
-      if (!props.imovelUuid && !props.pessoaUuid) return;
+      if (!props.imovelUuid && !props.pessoaUuid && !props.contratoUuid) return;
       const r = await $service.listarDocumentos({
         imovelUuid: props.imovelUuid,
         pessoaUuid: props.imovelUuid ? undefined : props.pessoaUuid,
+        contratoUuid: props.imovelUuid || props.pessoaUuid ? undefined : props.contratoUuid,
         pagina: 1,
         porPagina: LIMITE,
       });
@@ -140,7 +144,7 @@ export default defineComponent({
     }
 
     watch(
-      () => [props.imovelUuid, props.pessoaUuid],
+      () => [props.imovelUuid, props.pessoaUuid, props.contratoUuid],
       () => void carregar(),
     );
     onMounted(() => void carregar());

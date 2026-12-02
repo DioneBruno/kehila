@@ -8,8 +8,7 @@
             <div class="col">
               <p class="text-h6 q-ma-none">{{ documento.nome }}</p>
               <p class="text-caption text-grey-6 q-ma-none">
-                {{ documento.imovelIdentificacao ?? documento.pessoaNome }}
-                ({{ documento.donoTipo === "imovel" ? "imóvel" : "pessoa" }})
+                {{ donoDocumento(documento) }}
               </p>
             </div>
             <q-badge
@@ -144,6 +143,7 @@ import {
   corSituacaoDocumento,
   formatarData,
   formatarDataHora,
+  donoDocumento,
   textoSituacaoDocumento,
 } from "./imoveis.service";
 
@@ -239,6 +239,7 @@ export default defineComponent({
       removerVersao,
       excluir,
       corSituacaoDocumento,
+      donoDocumento,
       textoSituacaoDocumento,
       formatarData,
       formatarDataHora,

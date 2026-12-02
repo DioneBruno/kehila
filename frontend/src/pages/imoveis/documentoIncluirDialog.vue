@@ -16,6 +16,7 @@
               :options="[
                 { label: 'Imóvel', value: 'imovel' },
                 { label: 'Pessoa', value: 'pessoa' },
+                { label: 'Contrato', value: 'contrato' },
               ]"
             />
             <q-select
@@ -32,6 +33,21 @@
               lazy-rules
               no-error-icon
               @filter="imoveis.filtrar"
+            />
+            <q-select
+              v-else-if="form.donoTipo === 'contrato'"
+              v-model="form.contratoUuid"
+              label="Contrato *"
+              filled
+              use-input
+              input-debounce="300"
+              emit-value
+              map-options
+              :options="contratos.opcoes.value"
+              :rules="[(v) => !!v || 'Selecione o contrato']"
+              lazy-rules
+              no-error-icon
+              @filter="contratos.filtrar"
             />
             <q-select
               v-else
@@ -105,26 +121,30 @@ import { useQuasar } from "quasar";
 import { computed, defineComponent, reactive, ref, watch } from "vue";
 import { criarBusca } from "./contratoForm.vue";
 import { TAMANHO_MAXIMO } from "./documentoVersaoDialog.vue";
-import { ImoveisService } from "./imoveis.service";
+import { ImoveisService, rotuloContrato } from "./imoveis.service";
 
 export default defineComponent({
   name: "DocumentoIncluirDialog",
   props: {
     modelValue: { type: Boolean, required: true },
-    /** Quando vier, o dono é fixo e some a escolha de imóvel/pessoa. */
+    /** Quando vier, o dono é fixo e some a escolha de imóvel/pessoa/contrato. */
     imovelUuid: { type: String, default: undefined },
     pessoaUuid: { type: String, default: undefined },
+    contratoUuid: { type: String, default: undefined },
   },
   emits: ["update:modelValue", "incluido"],
   setup(props, { emit }) {
     const $q = useQuasar();
     const $service = new ImoveisService();
-    const donoFixo = computed(() => !!props.imovelUuid || !!props.pessoaUuid);
+    const donoFixo = computed(
+      () => !!props.imovelUuid || !!props.pessoaUuid || !!props.contratoUuid,
+    );
 
     const form = reactive({
       donoTipo: "imovel",
       imovelUuid: null as string | null,
       pessoaUuid: null as string | null,
+      contratoUuid: null as string | null,
       nome: "",
       validade: null as string | null,
       observacoes: "",
@@ -147,6 +167,15 @@ export default defineComponent({
       () => null,
     );
 
+    // Qualquer status: contrato encerrado também recebe documentos.
+    const contratos = criarBusca(
+      async (busca) => {
+        const r = await $service.listarContratos({ busca: busca || undefined, porPagina: 30 });
+        return (r?.itens ?? []).map((c) => ({ value: c.uuid, label: rotuloContrato(c) }));
+      },
+      () => null,
+    );
+
     const nomes = ref<string[]>([]);
     const nomesFiltrados = ref<string[]>([]);
     function filtrarNomes(texto: string, update: (fn: () => void) => void) {
@@ -160,9 +189,10 @@ export default defineComponent({
       () => props.modelValue,
       (aberto) => {
         if (!aberto) return;
-        form.donoTipo = props.pessoaUuid ? "pessoa" : "imovel";
+        form.donoTipo = props.contratoUuid ? "contrato" : props.pessoaUuid ? "pessoa" : "imovel";
         form.imovelUuid = props.imovelUuid ?? null;
         form.pessoaUuid = props.pessoaUuid ?? null;
+        form.contratoUuid = props.contratoUuid ?? null;
         form.nome = "";
         form.validade = null;
         form.observacoes = "";
@@ -179,8 +209,9 @@ export default defineComponent({
       () => form.donoTipo,
       (tipo) => {
         if (donoFixo.value) return;
-        if (tipo === "imovel") form.pessoaUuid = null;
-        else form.imovelUuid = null;
+        if (tipo !== "imovel") form.imovelUuid = null;
+        if (tipo !== "pessoa") form.pessoaUuid = null;
+        if (tipo !== "contrato") form.contratoUuid = null;
       },
     );
 
@@ -202,6 +233,7 @@ export default defineComponent({
           nome: form.nome.trim(),
           imovelUuid: form.donoTipo === "imovel" ? form.imovelUuid : null,
           pessoaUuid: form.donoTipo === "pessoa" ? form.pessoaUuid : null,
+          contratoUuid: form.donoTipo === "contrato" ? form.contratoUuid : null,
           validade: form.validade || null,
           observacoes: form.observacoes.trim() || null,
         },
@@ -219,6 +251,7 @@ export default defineComponent({
       donoFixo,
       imoveis,
       pessoas,
+      contratos,
       nomesFiltrados,
       TAMANHO_MAXIMO,
       filtrarNomes,

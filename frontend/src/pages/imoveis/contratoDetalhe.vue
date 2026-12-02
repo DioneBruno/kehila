@@ -177,6 +177,10 @@
       </div>
 
       <div class="col-12">
+        <documentos-do-vinculo :contrato-uuid="contrato.uuid" />
+      </div>
+
+      <div class="col-12">
         <q-card flat bordered>
           <q-card-section>
             <div class="row items-center q-mb-sm q-col-gutter-sm">
@@ -323,6 +327,7 @@ import type {
   ContratoEventoManualTipo,
 } from "src/@modules/imoveis/contrato.http";
 import ContasDoVinculo from "src/components/ContasDoVinculo.vue";
+import DocumentosDoVinculo from "src/components/DocumentosDoVinculo.vue";
 import AluguelBaixaDialog from "./aluguelBaixaDialog.vue";
 import ContratoReajusteDialog from "./contratoReajusteDialog.vue";
 import ContratoEventoDialog from "./contratoEventoDialog.vue";
@@ -351,6 +356,7 @@ export default defineComponent({
     ContratoReajusteDialog,
     AluguelBaixaDialog,
     ContasDoVinculo,
+    DocumentosDoVinculo,
   },
   setup() {
     const $route = useRoute();
