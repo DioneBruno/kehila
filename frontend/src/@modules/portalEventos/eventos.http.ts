@@ -17,6 +17,17 @@ export type CriarEventoInput = {
   suporteTelefone?: string;
 };
 
+export type ListarPedidosDoEventoInput = {
+  status?: string | null;
+  usuarioNome?: string | null;
+  usuarioCpf?: string | null;
+  pessoaNome?: string | null;
+  pessoaEmail?: string | null;
+  pessoaDocumento?: string | null;
+  pagina: number;
+  porPagina: number;
+};
+
 export class EventosHttp {
   constructor(readonly http: HttpClient) {}
 
@@ -32,6 +43,10 @@ export class EventosHttp {
 
   async buscarPorUuid(uuid: string) {
     return this.http.get(`eventos/${uuid}`);
+  }
+
+  async listarPedidos(uuid: string, input: ListarPedidosDoEventoInput) {
+    return this.http.post(`eventos/${uuid}/pedidos/listar`, input);
   }
 
   async criar(input: CriarEventoInput) {

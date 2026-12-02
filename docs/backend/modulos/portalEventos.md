@@ -84,6 +84,7 @@ no pedido — o pagamento é acompanhado em `financeiro_pagamentos`.
 | `POST /eventos` | `CriarEventoUsecase` | título e `dataInicio` obrigatórios; online exige link; `slug` gerado do título, com sufixo `-2`, `-3`… se já existir |
 | `GET /eventos` | `ListarEventosUsecase` | filtro por status/busca, paginado |
 | `GET /eventos/:uuid` | `DetalharEventoUsecase` | |
+| `POST /eventos/:uuid/pedidos/listar` | `PortalEventosQuery.listarPedidosDoEvento` | todos os pedidos do evento (inclusive cancelados) com inscrições e `valorPago` (soma do Financeiro); filtros `status`, `usuarioNome`, `usuarioCpf`, `pessoaNome`, `pessoaEmail`, `pessoaDocumento`; paginado |
 | `PUT /eventos/:uuid` | `EditarEventoUsecase` | só `rascunho`/`publicado` |
 | `PATCH /eventos/:uuid/publicar\|cancelar\|encerrar` | `AtualizarStatusEventoUsecase` | tabela `TRANSICOES` |
 | `POST/GET/PUT/DELETE /lotes` | `CriarLote`, `ListarLotes`, `EditarLote`, `RemoverLote` | não reduz quantidade abaixo do vendido; não remove lote com vendas |

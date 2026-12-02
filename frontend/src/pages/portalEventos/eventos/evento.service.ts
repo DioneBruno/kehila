@@ -1,5 +1,5 @@
 import { useQuasar } from "quasar";
-import type { EventosHttp } from "src/@modules/portalEventos/eventos.http";
+import type { EventosHttp, ListarPedidosDoEventoInput } from "src/@modules/portalEventos/eventos.http";
 import { inject } from "vue";
 import { useRouter } from "vue-router";
 
@@ -47,6 +47,14 @@ export class EventoService {
       return null;
     } finally {
       this.$q.loading.hide();
+    }
+  }
+
+  async listarPedidos(uuid: string, filtros: ListarPedidosDoEventoInput) {
+    try {
+      return await this.$http.listarPedidos(uuid, filtros);
+    } catch {
+      return null;
     }
   }
 

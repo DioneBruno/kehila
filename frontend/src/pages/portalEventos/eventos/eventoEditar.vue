@@ -53,7 +53,20 @@
       </div>
     </div>
 
-    <div v-if="evento" class="row q-col-gutter-md">
+    <template v-if="evento">
+      <q-tabs v-model="aba" dense align="left" class="text-grey-7" active-color="primary">
+        <q-tab name="dados" label="Dados do evento" no-caps />
+        <q-tab name="pedidos" label="Pedidos e inscrições" no-caps />
+      </q-tabs>
+      <q-separator class="q-mb-md" />
+    </template>
+
+    <keep-alive>
+      <EventoPedidos v-if="evento && aba === 'pedidos'" :evento-uuid="evento.uuid" />
+    </keep-alive>
+
+    <!-- v-show: trocar de aba não descarta edições ainda não salvas -->
+    <div v-if="evento" v-show="aba === 'dados'" class="row q-col-gutter-md">
       <!-- Formulário de edição -->
       <div class="col-12 col-md-8">
         <q-card flat bordered>
@@ -371,11 +384,13 @@ import { QuillEditor } from "@vueup/vue-quill";
 import "quill/dist/quill.snow.css";
 
 import EventoFormulario from "./eventoFormulario.vue";
+import EventoPedidos from "./eventoPedidos.vue";
 
 export default defineComponent({
   name: "PortalEventosEventosDetalhe",
   components: {
     EventoFormulario,
+    EventoPedidos,
     QuillEditor,
   },
   setup() {
@@ -402,6 +417,7 @@ export default defineComponent({
     ];
 
     const data = reactive({
+      aba: "dados",
       evento: null as any,
       lotes: [] as any[],
       form: {

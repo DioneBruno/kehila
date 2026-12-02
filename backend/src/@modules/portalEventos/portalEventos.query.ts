@@ -3,6 +3,19 @@ import { ApiError } from "../shared/apiError";
 import { ApiString } from "../shared/apiString";
 import { ConnectionHub } from "../shared/connections/connectionHub";
 
+export type ListarPedidosDoEventoFiltro = {
+  companyUuid: string;
+  eventoUuid: string;
+  status?: string;
+  usuarioNome?: string;
+  usuarioCpf?: string;
+  pessoaNome?: string;
+  pessoaEmail?: string;
+  pessoaDocumento?: string;
+  pagina: number;
+  porPagina: number;
+};
+
 export class PortalEventosQuery {
   constructor(readonly connectionHub: ConnectionHub) {}
 
@@ -121,6 +134,118 @@ export class PortalEventosQuery {
       createdAt: ApiDate.format(pedido.createdAt, "YYYY-MM-DD HH:mm"),
       pagoEm: ApiDate.format(pedido.pagoEm, "YYYY-MM-DD HH:mm"),
     }));
+  }
+
+  /**
+   * Painel do organizador: todos os pedidos do evento (inclusive cancelados) com suas inscrições.
+   * Os filtros de ingresso escolhem o pedido; as inscrições dele vêm sempre completas.
+   */
+  async listarPedidosDoEvento(filtro: ListarPedidosDoEventoFiltro): Promise<{ dados: any[]; total: number }> {
+    const valores: unknown[] = [filtro.companyUuid, filtro.eventoUuid];
+    const contem = (coluna: string, texto?: string) => {
+      const busca = texto?.trim();
+      if (!busca) return "";
+      valores.push(`%${busca.replace(/[\\%_]/g, "\\$&")}%`);
+      return ` AND ${coluna} ILIKE $${valores.length}`;
+    };
+    // Documento é comparado sem pontuação, dos dois lados.
+    const contemDocumento = (coluna: string, texto?: string) =>
+      contem(`regexp_replace(${coluna}, '[^[:alnum:]]', '', 'g')`, texto?.replace(/[^a-z0-9]/gi, ""));
+
+    let where = `pedidos.deleted_at IS NULL AND pedidos.company_uuid = $1 AND pedidos.evento_uuid = $2`;
+    if (filtro.status) {
+      valores.push(filtro.status);
+      where += ` AND pedidos.status = $${valores.length}`;
+    }
+    where += contem("usuarios.name", filtro.usuarioNome);
+    where += contemDocumento("usuarios.cpf", filtro.usuarioCpf);
+
+    const whereIngresso =
+      contem("ingressos.pessoa_nome", filtro.pessoaNome) +
+      contem("ingressos.pessoa_email", filtro.pessoaEmail) +
+      contemDocumento("ingressos.pessoa_documento", filtro.pessoaDocumento);
+    if (whereIngresso) {
+      where += ` AND EXISTS (
+        SELECT 1
+        FROM evento_ingressos ingressos
+        WHERE ingressos.deleted_at IS NULL
+          AND ingressos.pedido_uuid = pedidos.uuid
+          ${whereIngresso}
+      )`;
+    }
+
+    const from = `FROM evento_pedidos pedidos LEFT JOIN auth_users usuarios ON usuarios.uuid = pedidos.user_uuid`;
+    const [{ total }] = await this.connectionHub.database!.query(`SELECT COUNT(*)::int "total" ${from} WHERE ${where}`, valores);
+
+    const porPagina = Math.min(100, Math.max(1, filtro.porPagina));
+    const offset = (Math.max(1, filtro.pagina) - 1) * porPagina;
+    const pedidosModel = await this.connectionHub.database!.query(
+      `SELECT
+        pedidos.uuid,
+        pedidos.created_at "createdAt",
+        pedidos.status,
+        pedidos.valor_liquido "valorLiquido",
+        usuarios.name "usuarioNome",
+        usuarios.cpf "usuarioCpf",
+        usuarios.email "usuarioEmail",
+        usuarios.phone "usuarioTelefone",
+        (
+          SELECT COALESCE(SUM(pagamentos.valor_pago), 0)::float8
+          FROM financeiro_cobrancas cobrancas
+            INNER JOIN financeiro_pagamentos pagamentos
+              ON pagamentos.cobanca_uuid = cobrancas.uuid
+          WHERE cobrancas.deleted_at IS NULL
+            AND pagamentos.deleted_at IS NULL
+            AND pagamentos.status IN ('pago', 'CONFIRMED')
+            AND (
+              (cobrancas.origem_tipo = 'eventoPedido' AND cobrancas.origem_uuid = pedidos.uuid)
+              OR (
+                cobrancas.origem_tipo = 'eventoIngresso'
+                AND cobrancas.origem_uuid IN (
+                  SELECT ingressos.uuid
+                  FROM evento_ingressos ingressos
+                  WHERE ingressos.deleted_at IS NULL
+                    AND ingressos.pedido_uuid = pedidos.uuid
+                )
+              )
+            )
+        ) "valorPago"
+      ${from}
+      WHERE ${where}
+      ORDER BY pedidos.created_at DESC, pedidos.uuid ASC
+      LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
+      [...valores, porPagina, offset],
+    );
+
+    const ingressosModel = await this.connectionHub.database!.query(
+      `SELECT
+        ingressos.uuid,
+        ingressos.pedido_uuid "pedidoUuid",
+        ingressos.codigo,
+        ingressos.pessoa_nome "pessoaNome",
+        ingressos.pessoa_email "pessoaEmail",
+        ingressos.pessoa_telefone "pessoaTelefone",
+        ingressos.pessoa_documento "pessoaDocumento",
+        ingressos.pessoa_uf "pessoaUf",
+        ingressos.pessoa_cidade "pessoaCidade",
+        tipos_ingresso.nome "tipoIngressoNome"
+      FROM evento_ingressos ingressos
+        LEFT JOIN evento_lote_tipos_ingresso tipos_ingresso
+          ON tipos_ingresso.uuid = ingressos.tipo_ingresso_uuid
+      WHERE ingressos.deleted_at IS NULL
+        AND ingressos.pedido_uuid = ANY($1)
+      ORDER BY ingressos.index`,
+      [pedidosModel.map((pedido) => pedido.uuid)],
+    );
+
+    return {
+      dados: pedidosModel.map((pedido) => ({
+        ...pedido,
+        createdAt: ApiDate.format(pedido.createdAt, "YYYY-MM-DD HH:mm"),
+        ingressos: ingressosModel.filter((ingresso) => ingresso.pedidoUuid === pedido.uuid),
+      })),
+      total,
+    };
   }
 
   /** Retorna o pedido somente se for da empresa e do usuário (ou se o usuário for administrador). */
