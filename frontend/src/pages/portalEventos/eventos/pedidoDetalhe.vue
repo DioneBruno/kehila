@@ -200,6 +200,10 @@
                       <q-item v-if="pagamento.bancoRef" clickable @click="verificar(pagamento)">
                         <q-item-section>Verificar pagamento</q-item-section>
                       </q-item>
+                      <q-separator />
+                      <q-item clickable class="text-negative" @click="remover(pagamento)">
+                        <q-item-section>Remover pagamento</q-item-section>
+                      </q-item>
                     </template>
                   </q-list>
                 </q-menu>
@@ -533,7 +537,8 @@ export default defineComponent({
 
     async function gerarBoleto() {
       const { pagamentoUuid, vencimento } = data.boleto;
-      if (await $pagamentoService.gerarBoleto(pagamentoUuid, vencimento)) data.boleto.aberto = false;
+      if (await $pagamentoService.gerarBoleto(pagamentoUuid, vencimento))
+        data.boleto.aberto = false;
       // Recarrega também no erro: o boleto anterior pode já ter sido cancelado.
       await carregar();
     }
@@ -563,6 +568,10 @@ export default defineComponent({
 
     async function verificar(pagamento: any) {
       if (await $pagamentoService.verificarPagamento(pagamento.uuid)) await carregar();
+    }
+
+    async function remover(pagamento: any) {
+      if (await $pagamentoService.remover(pagamento)) await carregar();
     }
 
     function detalhesIngresso(ingresso: any) {
@@ -597,6 +606,7 @@ export default defineComponent({
       abrirManual,
       salvarManual,
       verificar,
+      remover,
       detalhesIngresso,
       formatarData,
       formatarDocumento,

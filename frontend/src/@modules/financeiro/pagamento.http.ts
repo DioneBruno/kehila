@@ -11,6 +11,10 @@ export class PagamentoHttp {
     return this.http.put(`pagamentos/${uuid}`, input);
   }
 
+  async remover(uuid: string) {
+    return this.http.delete(`pagamentos/${uuid}`);
+  }
+
   async pagamentoManual(input: {
     uuid: string;
     valorPago: number;
@@ -20,7 +24,12 @@ export class PagamentoHttp {
     return this.http.post(`pagamentos/${input.uuid}/informarPagamentoManual`, input);
   }
 
-  async listar(params?: { busca?: string | undefined; status?: string | undefined; pagina?: number; porPagina?: number }) {
+  async listar(params?: {
+    busca?: string | undefined;
+    status?: string | undefined;
+    pagina?: number;
+    porPagina?: number;
+  }) {
     const query = new URLSearchParams();
     if (params?.busca) query.set("busca", params.busca);
     if (params?.status) query.set("status", params.status);
@@ -37,7 +46,6 @@ export class PagamentoHttp {
   async verificarPagamentoPeriodo(dataInicial: string, dataFinal: string) {
     return this.http.post("pagamentos/verificarPagamentoPeriodo", { dataInicial, dataFinal });
   }
-
 
   async notificarVencimento(pagamentosUuid: string[]) {
     return this.http.post("pagamentos/notificarVencimento", { pagamentosUuid });

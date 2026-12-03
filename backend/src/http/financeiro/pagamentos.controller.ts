@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { EditarPagamentoUsecase } from "src/@modules/financeiro/editarPagamento/editarPagamento.usecase";
 import { FinanceiroQuery } from "src/@modules/financeiro/financeiro.query";
@@ -6,6 +6,7 @@ import { GerarBoletoPagamentoUsecase } from "src/@modules/financeiro/gerarBoleto
 import { InformarPagamentoManualUsecase } from "src/@modules/financeiro/informarPagamentoManual/informarPagamentoManual.usecase";
 import { ListaPagamentoUsecase } from "src/@modules/financeiro/listaPagamento/listaPagamento.usecase";
 import { NotificarVencimentoPagamentoUsecase } from "src/@modules/financeiro/notificarVencimentoPagamento/notificarVencimentoPagamento.usecase";
+import { RemoverPagamentoUsecase } from "src/@modules/financeiro/removerPagamento/removerPagamento.usecase";
 import { VerificarPagamentoUsecase } from "src/@modules/financeiro/verificarPagamento/verificarPagamento.usecase";
 
 @Controller("pagamentos")
@@ -14,6 +15,7 @@ export class PagamentosController {
     readonly financeiroQuery: FinanceiroQuery,
     readonly listaPagamentoUsecase: ListaPagamentoUsecase,
     readonly editarPagamentoUsecase: EditarPagamentoUsecase,
+    readonly removerPagamentoUsecase: RemoverPagamentoUsecase,
     readonly verificarPagamentoUsecase: VerificarPagamentoUsecase,
     readonly gerarBoletoPagamentoUsecase: GerarBoletoPagamentoUsecase,
     readonly informarPagamentoManualUsecase: InformarPagamentoManualUsecase,
@@ -45,6 +47,12 @@ export class PagamentosController {
       vencimento: body.vencimento,
     });
     return res.status(200).json({ message: "Pagamento alterado com sucesso" });
+  }
+
+  @Delete(":uuid")
+  async remover(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
+    await this.removerPagamentoUsecase.execute({ companyUuid: req.companyUuid, pagamentoUuid: uuid });
+    return res.status(200).json({ message: "Pagamento removido com sucesso" });
   }
 
   @Post(":uuid/verificarPagamento")

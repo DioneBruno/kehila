@@ -20,7 +20,12 @@ export class PagamentoService {
   private $http = inject("pagamentoHttp") as PagamentoHttp;
   private $q = useQuasar();
 
-  async listar(params?: { busca?: string | undefined; status?: string | undefined; pagina?: number; porPagina?: number }) {
+  async listar(params?: {
+    busca?: string | undefined;
+    status?: string | undefined;
+    pagina?: number;
+    porPagina?: number;
+  }) {
     try {
       this.$q.loading.show();
       const response = await this.$http.listar(params);
@@ -54,6 +59,37 @@ export class PagamentoService {
     } finally {
       this.$q.loading.hide();
     }
+  }
+
+  /** Pede confirmação; devolve true só se o pagamento foi removido. */
+  remover(pagamento: { uuid: string; bancoRef?: string | null }): Promise<boolean> {
+    const aviso = pagamento.bancoRef
+      ? " O boleto também será cancelado no gateway de pagamento."
+      : "";
+    return new Promise((resolve) => {
+      this.$q
+        .dialog({
+          title: "Remover pagamento",
+          message: `Remover esta parcela? O valor dela será descontado do total da cobrança.${aviso}`,
+          cancel: { label: "Não", flat: true, color: "grey" },
+          ok: { label: "Remover", unelevated: true, color: "negative" },
+          persistent: true,
+        })
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await this.$http.remover(pagamento.uuid);
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
+        })
+        .onCancel(() => resolve(false));
+    });
   }
 
   async pagamentoManual(input: {
