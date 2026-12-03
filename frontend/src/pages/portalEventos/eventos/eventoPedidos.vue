@@ -49,42 +49,57 @@
 
     <!-- Pedidos -->
     <q-card v-for="pedido in pedidos" :key="pedido.uuid" flat bordered class="q-mb-md">
-      <router-link
-        class="block cursor-pointer"
-        style="color: inherit; text-decoration: none"
-        :to="{ name: 'eventos.pedido', params: { uuid: eventoUuid, pedidoUuid: pedido.uuid } }"
-      >
-        <q-card-section v-ripple class="relative-position row items-start q-col-gutter-sm">
-          <div class="col-12 col-sm" style="min-width: 0">
-            <div class="text-weight-bold" style="word-break: break-word">
-              {{ pedido.usuarioNome || "Usuário não identificado" }}
+      <div class="row no-wrap items-start">
+        <router-link
+          class="col block cursor-pointer"
+          style="color: inherit; text-decoration: none; min-width: 0"
+          :to="{ name: 'eventos.pedido', params: { uuid: eventoUuid, pedidoUuid: pedido.uuid } }"
+        >
+          <q-card-section v-ripple class="relative-position row items-start q-col-gutter-sm">
+            <div class="col-12 col-sm" style="min-width: 0">
+              <div class="text-weight-bold" style="word-break: break-word">
+                {{ pedido.usuarioNome || "Usuário não identificado" }}
+              </div>
+              <div class="text-caption text-grey-7" style="word-break: break-word">
+                CPF: {{ formatarDocumento(pedido.usuarioCpf) }}
+                <template v-if="pedido.usuarioEmail"> &middot; {{ pedido.usuarioEmail }}</template>
+                <template v-if="pedido.usuarioTelefone">
+                  &middot; {{ pedido.usuarioTelefone }}</template
+                >
+              </div>
+              <div class="text-caption text-grey-7">
+                Criado em {{ formatarData(pedido.createdAt) }}
+              </div>
             </div>
-            <div class="text-caption text-grey-7" style="word-break: break-word">
-              CPF: {{ formatarDocumento(pedido.usuarioCpf) }}
-              <template v-if="pedido.usuarioEmail"> &middot; {{ pedido.usuarioEmail }}</template>
-              <template v-if="pedido.usuarioTelefone">
-                &middot; {{ pedido.usuarioTelefone }}</template
+            <div class="col-12 col-sm-auto" :class="{ 'text-right': $q.screen.gt.xs }">
+              <q-badge
+                :color="statusPedido(pedido.status).cor"
+                :label="statusPedido(pedido.status).label"
+              />
+              <div class="text-weight-bold q-mt-xs">{{ formatarMoeda(pedido.valorLiquido) }}</div>
+              <div
+                class="text-caption"
+                :class="pedido.valorPago > 0 ? 'text-positive' : 'text-grey-7'"
               >
+                Pago: {{ formatarMoeda(pedido.valorPago) }}
+              </div>
             </div>
-            <div class="text-caption text-grey-7">
-              Criado em {{ formatarData(pedido.createdAt) }}
-            </div>
-          </div>
-          <div class="col-12 col-sm-auto" :class="{ 'text-right': $q.screen.gt.xs }">
-            <q-badge
-              :color="statusPedido(pedido.status).cor"
-              :label="statusPedido(pedido.status).label"
-            />
-            <div class="text-weight-bold q-mt-xs">{{ formatarMoeda(pedido.valorLiquido) }}</div>
-            <div
-              class="text-caption"
-              :class="pedido.valorPago > 0 ? 'text-positive' : 'text-grey-7'"
-            >
-              Pago: {{ formatarMoeda(pedido.valorPago) }}
-            </div>
-          </div>
-        </q-card-section>
-      </router-link>
+          </q-card-section>
+        </router-link>
+        <div class="q-pt-sm q-pr-sm">
+          <q-btn
+            flat
+            dense
+            round
+            icon="edit"
+            color="primary"
+            aria-label="Editar pedido"
+            @click="abrirEdicao(pedido)"
+          >
+            <q-tooltip>Editar pedido</q-tooltip>
+          </q-btn>
+        </div>
+      </div>
 
       <q-separator />
 
@@ -127,6 +142,72 @@
         @update:model-value="carregar"
       />
     </div>
+
+    <!-- Editar pedido -->
+    <q-dialog v-model="edicao.aberto" persistent>
+      <q-card style="max-width: 480px; width: 100%">
+        <q-card-section class="text-h6">Editar pedido</q-card-section>
+        <q-separator />
+        <q-card-section>
+          <q-form greedy class="q-gutter-y-md" @submit.prevent="salvarEdicao">
+            <campo-moeda
+              v-model.number="edicao.valorBruto"
+              outlined
+              dense
+              stack-label
+              label="Valor bruto"
+              hide-bottom-space
+              @update:model-value="sugerirLiquido"
+            />
+            <campo-moeda
+              v-model.number="edicao.valorDesconto"
+              outlined
+              dense
+              stack-label
+              label="Desconto"
+              :rules="[descontoValido]"
+              hide-bottom-space
+              @update:model-value="sugerirLiquido"
+            />
+            <campo-moeda
+              v-model.number="edicao.valorLiquido"
+              outlined
+              dense
+              stack-label
+              label="Valor líquido"
+              hide-bottom-space
+            />
+            <q-select
+              v-model="edicao.status"
+              outlined
+              dense
+              stack-label
+              emit-value
+              map-options
+              label="Status"
+              :options="opcoesStatus"
+            />
+            <q-input
+              v-model="edicao.pagoEm"
+              outlined
+              dense
+              stack-label
+              clearable
+              type="datetime-local"
+              label="Pago em"
+              hide-bottom-space
+            />
+            <div class="text-caption text-grey-7">
+              Cobranças, parcelas e boletos do pedido não mudam.
+            </div>
+            <div class="row justify-end q-gutter-sm form-actions">
+              <q-btn flat label="Cancelar" color="grey-7" v-close-popup />
+              <q-btn unelevated type="submit" label="Salvar" color="primary" />
+            </div>
+          </q-form>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
   </div>
 </template>
 
@@ -168,6 +249,15 @@ export default defineComponent({
       pedidos: [] as any[],
       total: 0,
       pagina: 1,
+      edicao: {
+        aberto: false,
+        uuid: "",
+        valorBruto: 0 as number | string,
+        valorDesconto: 0 as number | string,
+        valorLiquido: 0 as number | string,
+        status: "",
+        pagoEm: "" as string | null,
+      },
       filtros: {
         status: null as string | null,
         usuarioNome: "",
@@ -216,6 +306,45 @@ export default defineComponent({
         .join(" · ");
     }
 
+    function abrirEdicao(pedido: any) {
+      data.edicao = {
+        aberto: true,
+        uuid: pedido.uuid,
+        valorBruto: Number(pedido.valorBruto ?? 0),
+        valorDesconto: Number(pedido.valorDesconto ?? 0),
+        valorLiquido: Number(pedido.valorLiquido ?? 0),
+        status: pedido.status,
+        // datetime-local usa "T" entre data e hora.
+        pagoEm: pedido.pagoEm ? String(pedido.pagoEm).replace(" ", "T") : "",
+      };
+    }
+
+    // Bruto ou desconto mudou: sugere o líquido, que continua editável.
+    function sugerirLiquido() {
+      const { valorBruto, valorDesconto } = data.edicao;
+      if (typeof valorBruto !== "number" || typeof valorDesconto !== "number") return;
+      data.edicao.valorLiquido = Math.max(0, Math.round((valorBruto - valorDesconto) * 100) / 100);
+    }
+
+    function descontoValido(valor: any) {
+      const bruto = Number(data.edicao.valorBruto);
+      return !(Number(valor) > bruto) || "Desconto maior que o valor bruto";
+    }
+
+    async function salvarEdicao() {
+      const { uuid, valorBruto, valorDesconto, valorLiquido, status, pagoEm } = data.edicao;
+      const salvou = await $service.editarPedido(props.eventoUuid, uuid, {
+        valorBruto: Number(valorBruto),
+        valorDesconto: Number(valorDesconto),
+        valorLiquido: Number(valorLiquido),
+        status,
+        pagoEm: pagoEm ? pagoEm.replace("T", " ") : null,
+      });
+      if (!salvou) return;
+      data.edicao.aberto = false;
+      await carregar(data.pagina);
+    }
+
     onMounted(() => void carregar());
 
     return {
@@ -231,6 +360,10 @@ export default defineComponent({
       formatarMoeda,
       formatarDocumento,
       detalhesIngresso,
+      abrirEdicao,
+      sugerirLiquido,
+      descontoValido,
+      salvarEdicao,
     };
   },
 });

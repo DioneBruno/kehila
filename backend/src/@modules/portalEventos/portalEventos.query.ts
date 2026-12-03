@@ -184,7 +184,10 @@ export class PortalEventosQuery {
         pedidos.uuid,
         pedidos.created_at "createdAt",
         pedidos.status,
+        pedidos.valor_bruto "valorBruto",
+        pedidos.valor_desconto "valorDesconto",
         pedidos.valor_liquido "valorLiquido",
+        pedidos.pago_em "pagoEm",
         usuarios.name "usuarioNome",
         usuarios.cpf "usuarioCpf",
         usuarios.email "usuarioEmail",
@@ -242,6 +245,7 @@ export class PortalEventosQuery {
       dados: pedidosModel.map((pedido) => ({
         ...pedido,
         createdAt: ApiDate.format(pedido.createdAt, "YYYY-MM-DD HH:mm"),
+        pagoEm: ApiDate.format(pedido.pagoEm, "YYYY-MM-DD HH:mm"),
         ingressos: ingressosModel.filter((ingresso) => ingresso.pedidoUuid === pedido.uuid),
       })),
       total,

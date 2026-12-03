@@ -4,6 +4,7 @@ import { ApiDate } from "src/shared/apiDate.service";
 export const STATUS_PEDIDO: Record<string, { label: string; cor: string }> = {
   pendente: { label: "Pendente", cor: "orange-8" },
   pagamento_gerado: { label: "Cobrança gerada", cor: "primary" },
+  pago: { label: "Pago", cor: "positive" },
   cancelado: { label: "Cancelado", cor: "negative" },
 };
 

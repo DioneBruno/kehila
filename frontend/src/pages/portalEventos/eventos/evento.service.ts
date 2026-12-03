@@ -1,5 +1,9 @@
 import { useQuasar } from "quasar";
-import type { EventosHttp, ListarPedidosDoEventoInput } from "src/@modules/portalEventos/eventos.http";
+import type {
+  EditarPedidoDoEventoInput,
+  EventosHttp,
+  ListarPedidosDoEventoInput,
+} from "src/@modules/portalEventos/eventos.http";
 import { inject } from "vue";
 import { useRouter } from "vue-router";
 
@@ -26,7 +30,12 @@ export class EventoService {
   private $q = useQuasar();
   private $router = useRouter();
 
-  async listar(params?: { status?: string | undefined; busca?: string | undefined; pagina?: number; porPagina?: number }) {
+  async listar(params?: {
+    status?: string | undefined;
+    busca?: string | undefined;
+    pagina?: number;
+    porPagina?: number;
+  }) {
     try {
       this.$q.loading.show();
       const response = await this.$http.listar(params);
@@ -55,6 +64,19 @@ export class EventoService {
       return await this.$http.listarPedidos(uuid, filtros);
     } catch {
       return null;
+    }
+  }
+
+  /** Devolve false em caso de erro; o interceptor do axios já notifica. */
+  async editarPedido(uuid: string, pedidoUuid: string, input: EditarPedidoDoEventoInput) {
+    try {
+      this.$q.loading.show();
+      await this.$http.editarPedido(uuid, pedidoUuid, input);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.$q.loading.hide();
     }
   }
 

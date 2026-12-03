@@ -58,6 +58,8 @@ import { EditarFormIngressoUsecase } from "src/@modules/portalEventos/pedidos/ed
 import { EditarFormIngressoRepository } from "src/@modules/portalEventos/pedidos/editarFormIngresso/editarFormIngressoRepository";
 import { CancelarPedidoUsecase } from "src/@modules/portalEventos/pedidos/cancelarPedido/cancelarPedido.usecase";
 import { CancelarPedidoRepository } from "src/@modules/portalEventos/pedidos/cancelarPedido/cancelarPedidoRepository";
+import { EditarPedidoUsecase } from "src/@modules/portalEventos/pedidos/editarPedido/editarPedido.usecase";
+import { EditarPedidoRepository } from "src/@modules/portalEventos/pedidos/editarPedido/editarPedidoRepository";
 import { ModuloIgrejaMiddleware } from "src/http/middleware/modulo.middleware";
 
 function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: ConnectionHub) => T) {
@@ -91,6 +93,7 @@ function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: Connec
     makeProvider(CadastrandoUsuarioUsecase, (hub) => new CadastrandoUsuarioUsecase(new CadastrandoUsuarioRepository(hub))),
     makeProvider(EditarFormIngressoUsecase, (hub) => new EditarFormIngressoUsecase(new EditarFormIngressoRepository(hub))),
     makeProvider(CancelarPedidoUsecase, (hub) => new CancelarPedidoUsecase(new CancelarPedidoRepository(hub))),
+    makeProvider(EditarPedidoUsecase, (hub) => new EditarPedidoUsecase(new EditarPedidoRepository(hub))),
   ],
 })
 export class PortalEventosModule implements NestModule {

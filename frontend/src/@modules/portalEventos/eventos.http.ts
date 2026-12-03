@@ -28,10 +28,24 @@ export type ListarPedidosDoEventoInput = {
   porPagina: number;
 };
 
+export type EditarPedidoDoEventoInput = {
+  valorBruto: number;
+  valorDesconto: number;
+  valorLiquido: number;
+  status: string;
+  /** "YYYY-MM-DD HH:mm"; null limpa a data. */
+  pagoEm: string | null;
+};
+
 export class EventosHttp {
   constructor(readonly http: HttpClient) {}
 
-  async listar(params?: { status?: string | undefined; busca?: string | undefined; pagina?: number; porPagina?: number }) {
+  async listar(params?: {
+    status?: string | undefined;
+    busca?: string | undefined;
+    pagina?: number;
+    porPagina?: number;
+  }) {
     const query = new URLSearchParams();
     if (params?.status) query.set("status", params.status);
     if (params?.busca) query.set("busca", params.busca);
@@ -51,6 +65,10 @@ export class EventosHttp {
 
   async buscarPedido(uuid: string, pedidoUuid: string) {
     return this.http.get(`eventos/${uuid}/pedidos/${pedidoUuid}`);
+  }
+
+  async editarPedido(uuid: string, pedidoUuid: string, input: EditarPedidoDoEventoInput) {
+    return this.http.put(`eventos/${uuid}/pedidos/${pedidoUuid}`, input);
   }
 
   async criar(input: CriarEventoInput) {

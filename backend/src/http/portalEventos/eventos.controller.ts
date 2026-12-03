@@ -5,6 +5,7 @@ import { ListarEventosUsecase } from "src/@modules/portalEventos/eventos/listarE
 import { DetalharEventoUsecase } from "src/@modules/portalEventos/eventos/detalharEvento/detalharEvento.usecase";
 import { EditarEventoUsecase } from "src/@modules/portalEventos/eventos/editarEvento/editarEvento.usecase";
 import { AtualizarStatusEventoUsecase } from "src/@modules/portalEventos/eventos/atualizarStatusEvento/atualizarStatusEvento.usecase";
+import { EditarPedidoUsecase } from "src/@modules/portalEventos/pedidos/editarPedido/editarPedido.usecase";
 import { PortalEventosQuery } from "src/@modules/portalEventos/portalEventos.query";
 
 @Controller("eventos")
@@ -16,6 +17,7 @@ export class EventosController {
     readonly detalharEventoUsecase: DetalharEventoUsecase,
     readonly editarEventoUsecase: EditarEventoUsecase,
     readonly atualizarStatusEventoUsecase: AtualizarStatusEventoUsecase,
+    readonly editarPedidoUsecase: EditarPedidoUsecase,
   ) {}
 
   @Post()
@@ -86,6 +88,27 @@ export class EventosController {
   async buscarPedido(@Req() req: Request | any, @Param("uuid") uuid: string, @Param("pedidoUuid") pedidoUuid: string, @Res() res: Response) {
     const resultado = await this.portalEventosQuery.buscarPedidoDoEvento({ companyUuid: req.companyUuid, eventoUuid: uuid, pedidoUuid });
     return res.status(200).json({ success: true, data: resultado });
+  }
+
+  @Put(":uuid/pedidos/:pedidoUuid")
+  async editarPedido(
+    @Req() req: Request | any,
+    @Param("uuid") uuid: string,
+    @Param("pedidoUuid") pedidoUuid: string,
+    @Body() body: any,
+    @Res() res: Response,
+  ) {
+    await this.editarPedidoUsecase.execute({
+      companyUuid: req.companyUuid,
+      eventoUuid: uuid,
+      pedidoUuid,
+      valorBruto: body.valorBruto,
+      valorDesconto: body.valorDesconto,
+      valorLiquido: body.valorLiquido,
+      status: body.status,
+      pagoEm: body.pagoEm,
+    });
+    return res.status(200).json({ success: true, message: "Pedido alterado com sucesso" });
   }
 
   @Put(":uuid")
