@@ -1,3 +1,5 @@
+import { ApiError } from "src/@modules/shared/apiError";
+
 export type PagamentoProps = {
   uuid: string;
   companyUuid: string;
@@ -9,9 +11,13 @@ export type PagamentoProps = {
   valor: number;
   valorComDescGateway: number;
   status: string;
-  bancoRef: string;
-  linkBoleto: string;
+  bancoRef?: string | null;
+  nossoNumero?: string | null;
+  linkBoleto?: string | null;
 };
+
+/** Status em aberto no vocabulário interno e no do gateway. */
+const STATUS_EM_ABERTO = ["pendente", "vencido", "PENDING", "OVERDUE"];
 
 export class PagamentoEntity {
   constructor(readonly props: PagamentoProps) {}
@@ -49,14 +55,30 @@ export class PagamentoEntity {
   status(): string {
     return this.props.status;
   }
-  bancoRef(): string {
-    return this.props.bancoRef;
+  bancoRef(): string | null {
+    return this.props.bancoRef ?? null;
   }
-  linkBoleto(): string {
-    return this.props.linkBoleto;
+  nossoNumero(): string | null {
+    return this.props.nossoNumero ?? null;
   }
-  setDadosBanco(input: { bancoRef: string; linkBoleto: string; valor: number; valorComDescGateway: number; status: string }) {
+  linkBoleto(): string | null {
+    return this.props.linkBoleto ?? null;
+  }
+
+  validarEmAberto() {
+    if (!STATUS_EM_ABERTO.includes(this.props.status)) throw new ApiError("Só é possível gerar boleto de pagamento em aberto", 400);
+  }
+
+  /** O boleto foi cancelado no gateway: a parcela fica sem boleto até um novo ser gerado. */
+  removerBoleto() {
+    this.props.bancoRef = null;
+    this.props.nossoNumero = null;
+    this.props.linkBoleto = null;
+  }
+
+  setDadosBanco(input: { bancoRef: string; nossoNumero?: string; linkBoleto: string; valor: number; valorComDescGateway: number; status: string }) {
     this.props.bancoRef = input.bancoRef;
+    this.props.nossoNumero = input.nossoNumero;
     this.props.linkBoleto = input.linkBoleto;
     this.props.valor = input.valor;
     this.props.valorComDescGateway = input.valorComDescGateway;

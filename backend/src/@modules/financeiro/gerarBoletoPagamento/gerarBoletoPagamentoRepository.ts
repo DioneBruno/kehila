@@ -2,11 +2,13 @@
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { PagamentoEntity } from "./pagamento.entity";
 import { GerarBoletoPagamentoGatewayAsaas } from "./gerarBoletoPagamentoGateway.asaas";
+import { GerarBoletoPagamentoGateway } from "./gerarBoletoPagamentoGateway.interface";
 
 export class GerarBoletoPagamentoRepository {
   constructor(readonly connectionHub: ConnectionHub) {}
 
-  buscarGateway(pagamento: PagamentoEntity): GerarBoletoPagamentoGatewayAsaas {
+  /** Ponto único de escolha do gateway: novos gateways entram aqui. */
+  buscarGateway(): GerarBoletoPagamentoGateway {
     return new GerarBoletoPagamentoGatewayAsaas(this.connectionHub);
   }
 
@@ -16,6 +18,7 @@ export class GerarBoletoPagamentoRepository {
         pagamentos.uuid,
         pagamentos.company_uuid,
         pagamentos.banco_ref,
+        pagamentos.nosso_numero,
         pagamentos.valor,
         pagamentos.valor_com_desc_gateway,
         pagamentos.vencimento,
@@ -47,6 +50,7 @@ export class GerarBoletoPagamentoRepository {
       valorComDescGateway: pagamentoModel.valor_com_desc_gateway,
       status: pagamentoModel.status,
       bancoRef: pagamentoModel.banco_ref,
+      nossoNumero: pagamentoModel.nosso_numero,
       linkBoleto: pagamentoModel.link_boleto,
     });
     return pagamento;
@@ -59,9 +63,18 @@ export class GerarBoletoPagamentoRepository {
         link_boleto = $3,
         valor = $4,
         valor_com_desc_gateway = $5,
-        vencimento = $6
+        vencimento = $6,
+        nosso_numero = $7
       WHERE uuid = $1`,
-      [pagamento.uuid(), pagamento.bancoRef(), pagamento.linkBoleto(), pagamento.valor(), pagamento.valorComDescGateway(), pagamento.vencimento()],
+      [
+        pagamento.uuid(),
+        pagamento.bancoRef(),
+        pagamento.linkBoleto(),
+        pagamento.valor(),
+        pagamento.valorComDescGateway(),
+        pagamento.vencimento(),
+        pagamento.nossoNumero(),
+      ],
     );
   }
 }

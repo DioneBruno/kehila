@@ -176,7 +176,11 @@
                       <q-item clickable @click="abrirPagamento(pagamento)">
                         <q-item-section>Editar valor e vencimento</q-item-section>
                       </q-item>
-                      <q-item v-if="pagamento.linkBoleto" clickable @click="abrirBoleto(pagamento)">
+                      <q-item
+                        v-if="pagamento.linkBoleto || pagamento.formaPagamento === 'boleto'"
+                        clickable
+                        @click="abrirBoleto(pagamento)"
+                      >
                         <q-item-section>Gerar novo boleto</q-item-section>
                       </q-item>
                       <q-item clickable @click="abrirManual(pagamento)">
@@ -301,8 +305,8 @@
               hide-bottom-space
             />
             <div class="text-caption text-orange-9">
-              O boleto anterior não é cancelado no Asaas e ainda pode ser pago. Avise o pagador para
-              usar só o novo.
+              O boleto em aberto será cancelado no Asaas antes de gerar o novo. Envie o novo boleto ao
+              pagador.
             </div>
             <div class="row justify-end q-gutter-sm form-actions">
               <q-btn flat label="Cancelar" color="grey-7" v-close-popup />
@@ -483,9 +487,9 @@ export default defineComponent({
     }
 
     async function gerarBoleto() {
-      if (!(await $pagamentoService.gerarBoleto(data.boleto.pagamentoUuid, data.boleto.vencimento)))
-        return;
-      data.boleto.aberto = false;
+      const { pagamentoUuid, vencimento } = data.boleto;
+      if (await $pagamentoService.gerarBoleto(pagamentoUuid, vencimento)) data.boleto.aberto = false;
+      // Recarrega também no erro: o boleto anterior pode já ter sido cancelado.
       await carregar();
     }
 

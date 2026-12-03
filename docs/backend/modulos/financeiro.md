@@ -56,7 +56,7 @@ HTTP via `connectionHub.http` (instância axios). Erros do Asaas são logados em
 | `EditarPagadorUsecase` | `PUT /cobrancas/:uuid/pagador` | Altera nome, documento, e-mail e telefone do pagador no banco; não muda boletos emitidos nem o cliente no Asaas |
 | `EditarPagamentoUsecase` | `PUT /pagamentos/:uuid` | Altera `valor` e `vencimento` (≥ hoje) de parcela em aberto e ajusta o total da cobrança. Boleto emitido é alterado antes no gateway (`EditarPagamentoGateway`; hoje só Asaas, escolhido em `EditarPagamentoRepository.buscarGateway`) |
 | `ListaPagamentoUsecase` | `GET /pagamentos` | Paginado; busca pelo nome do pagador |
-| `GerarBoletoPagamentoUsecase` | `POST /pagamentos/:uuid/gerarBoleto` | (Re)gera boleto de uma parcela com novo `vencimento` (≥ hoje) |
+| `GerarBoletoPagamentoUsecase` | `POST /pagamentos/:uuid/gerarBoleto` | (Re)gera boleto de parcela em aberto com novo `vencimento` (≥ hoje). Se já houver boleto, consulta e cancela o atual antes (`DELETE /v3/payments/:id`); se ele já foi pago ou o cancelamento falhar, nada é gerado. Se a geração falhar após o cancelamento, a parcela fica sem boleto e pode ser gerada de novo. Gateway escolhido em `GerarBoletoPagamentoRepository.buscarGateway` |
 | `InformarPagamentoManualUsecase` | `POST /pagamentos/:uuid/informarPagamentoManual` | Baixa manual: exige descrição; `valorPago ≥ valor`; grava `forma_pagamento = 'manual'` e `pago_manual_*` |
 | `VerificarPagamentoUsecase` | `POST /pagamentos/:uuid/verificarPagamento` | Consulta `GET /v3/lean/payments/:id`; se `RECEIVED`, marca `pago` e envia e-mail de confirmação |
 | `VerificarPagamentoPeriodoUsecase` | cron (2h) | Lista no Asaas os `RECEIVED` de ontem→hoje (paginado de 100) e verifica cada um |

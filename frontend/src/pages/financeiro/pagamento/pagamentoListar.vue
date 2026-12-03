@@ -113,6 +113,10 @@
               v-model="dialogBoleto.vencimento"
               label="Nova data de vencimento"
             />
+            <div class="text-caption text-orange-9 q-mt-sm">
+              O boleto em aberto será cancelado no Asaas antes de gerar o novo. Envie o novo boleto ao
+              pagador.
+            </div>
             <div class="row justify-end q-gutter-sm form-actions q-mt-md">
               <q-btn flat label="Cancelar" color="grey-7" v-close-popup />
               <q-btn unelevated type="submit" label="Gerar" color="primary" />
@@ -281,7 +285,7 @@
                   <q-tooltip>Ver boleto</q-tooltip>
                 </q-btn>
                 <q-btn
-                  v-if="pagamento.linkBoleto"
+                  v-if="pagamento.linkBoleto || pagamento.formaPagamento === 'boleto'"
                   flat
                   dense
                   round
