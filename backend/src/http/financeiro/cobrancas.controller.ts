@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Put, Query, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { EditarPagadorUsecase } from "src/@modules/financeiro/editarPagador/editarPagador.usecase";
+import { EditarValorCobrancaUsecase } from "src/@modules/financeiro/editarValorCobranca/editarValorCobranca.usecase";
 import { ListarCobrancaUsecase } from "src/@modules/financeiro/listarCobranca/listarCobranca.usecase";
 
 @Controller("cobrancas")
@@ -8,6 +9,7 @@ export class CobrancasController {
   constructor(
     readonly listarCobrancaUsecase: ListarCobrancaUsecase,
     readonly editarPagadorUsecase: EditarPagadorUsecase,
+    readonly editarValorCobrancaUsecase: EditarValorCobrancaUsecase,
   ) {}
 
   @Put(":uuid/pagador")
@@ -21,6 +23,12 @@ export class CobrancasController {
       telefone: body.telefone,
     });
     return res.status(200).json({ message: "Pagador alterado com sucesso" });
+  }
+
+  @Put(":uuid/valor")
+  async editarValor(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
+    await this.editarValorCobrancaUsecase.execute({ companyUuid: req.companyUuid, cobrancaUuid: uuid, valor: body.valor });
+    return res.status(200).json({ message: "Valor da cobrança alterado com sucesso" });
   }
 
   @Get()

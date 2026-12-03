@@ -132,6 +132,17 @@
           >
             <q-tooltip>Editar pagador</q-tooltip>
           </q-btn>
+          <q-btn
+            flat
+            dense
+            round
+            icon="request_quote"
+            color="primary"
+            aria-label="Editar valor da cobrança"
+            @click="abrirValorCobranca(cobranca)"
+          >
+            <q-tooltip>Editar valor da cobrança</q-tooltip>
+          </q-btn>
         </q-card-section>
         <q-separator />
         <q-list separator>
@@ -237,6 +248,32 @@
               Boletos já emitidos não mudam. Se o CPF/CNPJ já estiver cadastrado no Asaas, os novos
               boletos usam o nome e o contato de lá.
             </div>
+            <div class="row justify-end q-gutter-sm form-actions">
+              <q-btn flat label="Cancelar" color="grey-7" v-close-popup />
+              <q-btn unelevated type="submit" label="Salvar" color="primary" />
+            </div>
+          </q-form>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
+
+    <!-- Valor da cobrança -->
+    <q-dialog v-model="valorCobranca.aberto" persistent>
+      <q-card style="max-width: 480px; width: 100%">
+        <q-card-section class="text-h6">Editar valor da cobrança</q-card-section>
+        <q-separator />
+        <q-card-section>
+          <q-form greedy class="q-gutter-y-md" @submit.prevent="salvarValorCobranca">
+            <campo-moeda
+              v-model.number="valorCobranca.valor"
+              outlined
+              dense
+              stack-label
+              label="Valor"
+              :rules="obrigatorio"
+              hide-bottom-space
+            />
+            <div class="text-caption text-grey-7">As parcelas e os boletos não mudam.</div>
             <div class="row justify-end q-gutter-sm form-actions">
               <q-btn flat label="Cancelar" color="grey-7" v-close-popup />
               <q-btn unelevated type="submit" label="Salvar" color="primary" />
@@ -404,6 +441,7 @@ export default defineComponent({
         email: "",
         telefone: "",
       },
+      valorCobranca: { aberto: false, uuid: "", valor: null as number | null },
       pagamentoForm: {
         aberto: false,
         uuid: "",
@@ -454,6 +492,17 @@ export default defineComponent({
       if (!(await $service.editarPagador(cobrancaUuid, { nome, documento, email, telefone })))
         return;
       data.pagador.aberto = false;
+      await carregar();
+    }
+
+    function abrirValorCobranca(cobranca: any) {
+      data.valorCobranca = { aberto: true, uuid: cobranca.uuid, valor: Number(cobranca.valor) };
+    }
+
+    async function salvarValorCobranca() {
+      const { uuid, valor } = data.valorCobranca;
+      if (!(await $service.editarValorCobranca(uuid, Number(valor)))) return;
+      data.valorCobranca.aberto = false;
       await carregar();
     }
 
@@ -539,6 +588,8 @@ export default defineComponent({
       aoSalvarIngresso,
       abrirPagador,
       salvarPagador,
+      abrirValorCobranca,
+      salvarValorCobranca,
       abrirPagamento,
       salvarPagamento,
       abrirBoleto,

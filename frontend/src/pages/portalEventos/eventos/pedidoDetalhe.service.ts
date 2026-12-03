@@ -25,6 +25,10 @@ export class PedidoDetalheService {
     return !!(await this.executar(() => this.$cobrancaHttp.editarPagador(cobrancaUuid, input)));
   }
 
+  async editarValorCobranca(cobrancaUuid: string, valor: number): Promise<boolean> {
+    return !!(await this.executar(() => this.$cobrancaHttp.editarValor(cobrancaUuid, valor)));
+  }
+
   /** Devolve null em caso de erro; o interceptor do axios já notifica. */
   private async executar(acao: () => Promise<any>) {
     try {

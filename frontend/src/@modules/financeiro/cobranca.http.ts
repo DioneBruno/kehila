@@ -9,6 +9,10 @@ export class CobrancaHttp {
     return this.http.put(`cobrancas/${uuid}/pagador`, input);
   }
 
+  async editarValor(uuid: string, valor: number) {
+    return this.http.put(`cobrancas/${uuid}/valor`, { valor });
+  }
+
   async listar(params?: { busca?: string | undefined; status?: string | undefined; pagina?: number; porPagina?: number }) {
     const query = new URLSearchParams();
     if (params?.busca) query.set("busca", params.busca);

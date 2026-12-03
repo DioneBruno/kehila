@@ -13,7 +13,7 @@
 | `eventos` | `pages/portalEventos/eventos/eventoListar.vue` | lista por status/busca |
 | `eventos.criar` | `eventoIncluir.vue` | dados básicos, local/online, descrição (Quill) |
 | `eventos.detalhe` | `eventoEditar.vue` | edição + publicar/cancelar/encerrar; data limite de pagamento; contato de suporte; aba **Pedidos e inscrições** (`eventoPedidos.vue`) |
-| `eventos.pedido` | `pedidoDetalhe.vue` | ingressos (edição em `ingressoEditar.vue`) e cobranças do pedido: pagador, valor e vencimento da parcela, novo boleto, pagamento manual e verificação |
+| `eventos.pedido` | `pedidoDetalhe.vue` | ingressos (edição em `ingressoEditar.vue`) e cobranças do pedido: pagador, valor da cobrança, valor e vencimento da parcela, novo boleto, pagamento manual e verificação |
 | `eventos.lotes` | `loteListar.vue` | lotes e tipos de ingresso com arrastar-e-soltar (`vue-draggable-next`) para reordenar |
 
 `eventoFormulario.vue` (construtor do formulário de inscrição) está **desabilitado** no botão;
