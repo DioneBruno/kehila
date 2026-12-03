@@ -340,6 +340,18 @@
                   <q-tooltip>Informar pagamento manual</q-tooltip>
                 </q-btn>
                 <q-btn
+                  v-if="pagamento.formaPagamento === 'manual' && pagamento.status === 'pago'"
+                  flat
+                  dense
+                  round
+                  size="sm"
+                  icon="undo"
+                  color="negative"
+                  @click="desfazerPagamentoManual(pagamento.uuid)"
+                >
+                  <q-tooltip>Desfazer pagamento manual</q-tooltip>
+                </q-btn>
+                <q-btn
                   flat
                   dense
                   round
@@ -477,6 +489,10 @@ export default defineComponent({
       data.dialogPagamentoManual.aberto = true;
     }
 
+    async function desfazerPagamentoManual(uuid: string) {
+      if (await $service.desfazerPagamentoManual(uuid)) await carregar(data.paginacao.page, data.paginacao.rowsPerPage);
+    }
+
     async function confirmarPagamentoManual() {
       const { pagamentoUuid, valorPago, pagoEm, pagoDescricao } = data.dialogPagamentoManual;
       await $service.pagamentoManual({
@@ -603,6 +619,7 @@ export default defineComponent({
       verificarPagamentoPeriodo,
       abrirDialogPagamentoManual,
       confirmarPagamentoManual,
+      desfazerPagamentoManual,
     };
   },
 });

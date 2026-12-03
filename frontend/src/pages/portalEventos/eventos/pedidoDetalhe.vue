@@ -169,7 +169,14 @@
                 {{ pagamento.pagoManualDescricao }}
               </q-item-label>
             </q-item-section>
-            <q-item-section v-if="pagamento.linkBoleto || !pagamentoPago(pagamento.status)" side>
+            <q-item-section
+              v-if="
+                pagamento.linkBoleto ||
+                !pagamentoPago(pagamento.status) ||
+                pagoManualmente(pagamento)
+              "
+              side
+            >
               <q-btn flat dense round icon="more_vert" aria-label="Ações da parcela">
                 <q-menu auto-close>
                   <q-list style="min-width: 220px">
@@ -182,6 +189,14 @@
                       rel="noopener"
                     >
                       <q-item-section>Ver boleto</q-item-section>
+                    </q-item>
+                    <q-item
+                      v-if="pagoManualmente(pagamento)"
+                      clickable
+                      class="text-negative"
+                      @click="desfazerManual(pagamento)"
+                    >
+                      <q-item-section>Desfazer pagamento manual</q-item-section>
                     </q-item>
                     <template v-if="!pagamentoPago(pagamento.status)">
                       <q-item clickable @click="abrirPagamento(pagamento)">
@@ -570,6 +585,14 @@ export default defineComponent({
       if (await $pagamentoService.verificarPagamento(pagamento.uuid)) await carregar();
     }
 
+    function pagoManualmente(pagamento: any) {
+      return pagamento.formaPagamento === "manual" && pagamento.status === "pago";
+    }
+
+    async function desfazerManual(pagamento: any) {
+      if (await $pagamentoService.desfazerPagamentoManual(pagamento.uuid)) await carregar();
+    }
+
     async function remover(pagamento: any) {
       if (await $pagamentoService.remover(pagamento)) await carregar();
     }
@@ -607,6 +630,8 @@ export default defineComponent({
       salvarManual,
       verificar,
       remover,
+      pagoManualmente,
+      desfazerManual,
       detalhesIngresso,
       formatarData,
       formatarDocumento,

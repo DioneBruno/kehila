@@ -109,6 +109,35 @@ export class PagamentoService {
     }
   }
 
+  /** Pede confirmação; devolve true só se o pagamento manual foi desfeito. */
+  desfazerPagamentoManual(uuid: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.$q
+        .dialog({
+          title: "Desfazer pagamento manual",
+          message:
+            "A parcela volta a ficar em aberto e os dados do pagamento manual serão apagados.",
+          cancel: { label: "Não", flat: true, color: "grey" },
+          ok: { label: "Desfazer", unelevated: true, color: "negative" },
+          persistent: true,
+        })
+        .onOk(() => {
+          void (async () => {
+            try {
+              this.$q.loading.show();
+              await this.$http.desfazerPagamentoManual(uuid);
+              resolve(true);
+            } catch {
+              resolve(false);
+            } finally {
+              this.$q.loading.hide();
+            }
+          })();
+        })
+        .onCancel(() => resolve(false));
+    });
+  }
+
   async verificarPagamento(uuid: string) {
     try {
       this.$q.loading.show();

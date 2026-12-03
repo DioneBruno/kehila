@@ -31,6 +31,8 @@ import { EditarPagamentoUsecase } from "src/@modules/financeiro/editarPagamento/
 import { EditarPagamentoRepository } from "src/@modules/financeiro/editarPagamento/editarPagamentoRepository";
 import { RemoverPagamentoUsecase } from "src/@modules/financeiro/removerPagamento/removerPagamento.usecase";
 import { RemoverPagamentoRepository } from "src/@modules/financeiro/removerPagamento/removerPagamentoRepository";
+import { DesfazerPagamentoManualUsecase } from "src/@modules/financeiro/desfazerPagamentoManual/desfazerPagamentoManual.usecase";
+import { DesfazerPagamentoManualRepository } from "src/@modules/financeiro/desfazerPagamentoManual/desfazerPagamentoManualRepository";
 import { PagamentosController } from "./pagamentos.controller";
 import { CartaoCreditoController } from "./cartaoCredito.controller";
 
@@ -77,6 +79,7 @@ function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: Connec
     makeProvider(EditarValorCobrancaUsecase, (hub) => new EditarValorCobrancaUsecase(new EditarValorCobrancaRepository(hub))),
     makeProvider(EditarPagamentoUsecase, (hub) => new EditarPagamentoUsecase(new EditarPagamentoRepository(hub))),
     makeProvider(RemoverPagamentoUsecase, (hub) => new RemoverPagamentoUsecase(new RemoverPagamentoRepository(hub))),
+    makeProvider(DesfazerPagamentoManualUsecase, (hub) => new DesfazerPagamentoManualUsecase(new DesfazerPagamentoManualRepository(hub))),
     makeProvider(ListaPagamentoUsecase, (hub) => new ListaPagamentoUsecase(new ListaPagamentoRepository(hub))),
     makeProvider(GerarBoletoPagamentoUsecase, (hub) => new GerarBoletoPagamentoUsecase(new GerarBoletoPagamentoRepository(hub))),
     makeProvider(

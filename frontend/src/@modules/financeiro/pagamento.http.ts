@@ -24,6 +24,10 @@ export class PagamentoHttp {
     return this.http.post(`pagamentos/${input.uuid}/informarPagamentoManual`, input);
   }
 
+  async desfazerPagamentoManual(uuid: string) {
+    return this.http.post(`pagamentos/${uuid}/desfazerPagamentoManual`, {});
+  }
+
   async listar(params?: {
     busca?: string | undefined;
     status?: string | undefined;

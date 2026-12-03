@@ -275,6 +275,20 @@
                         >
                           <q-tooltip>Informar pagamento manual</q-tooltip>
                         </q-btn>
+                        <q-btn
+                          v-if="
+                            pagamento.formaPagamento === 'manual' && pagamento.status === 'pago'
+                          "
+                          flat
+                          dense
+                          round
+                          size="sm"
+                          icon="undo"
+                          color="negative"
+                          @click="desfazerPagamentoManual(pagamento.uuid)"
+                        >
+                          <q-tooltip>Desfazer pagamento manual</q-tooltip>
+                        </q-btn>
                       </div>
                     </q-item-section>
                   </q-item>
@@ -313,6 +327,7 @@ import { computed, defineComponent, onMounted, reactive, ref, toRefs } from "vue
 import { Notify } from "quasar";
 import { CobrancaService, STATUS_CORES, STATUS_LABELS } from "./cobranca.service";
 import { ApiDate } from "src/shared/apiDate.service";
+import { PagamentoService } from "src/pages/financeiro/pagamento/pagamento.service";
 
 const OPCOES_STATUS = Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }));
 const OPCOES_POR_PAGINA = [10, 20, 50];
@@ -321,6 +336,7 @@ export default defineComponent({
   name: "FinanceiroCobrancasListar",
   setup() {
     const $service = new CobrancaService();
+    const $pagamentoService = new PagamentoService();
 
     const data = reactive({
       carregando: false,
@@ -396,6 +412,11 @@ export default defineComponent({
       data.dialogPagamentoManual.aberto = true;
     }
 
+    async function desfazerPagamentoManual(uuid: string) {
+      if (await $pagamentoService.desfazerPagamentoManual(uuid))
+        await carregar(data.paginacao.page, data.paginacao.rowsPerPage);
+    }
+
     async function confirmarPagamentoManual() {
       const { pagamentoUuid, valorPago, pagoEm, pagoDescricao } = data.dialogPagamentoManual;
       await $service.pagamentoManual({
@@ -463,6 +484,7 @@ export default defineComponent({
       totalPaginas,
       abrirDialogPagamentoManual,
       confirmarPagamentoManual,
+      desfazerPagamentoManual,
       abrirDialogBoleto,
       confirmarGerarBoleto,
       irParaPagina,

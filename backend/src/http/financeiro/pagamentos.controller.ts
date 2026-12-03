@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
+import { DesfazerPagamentoManualUsecase } from "src/@modules/financeiro/desfazerPagamentoManual/desfazerPagamentoManual.usecase";
 import { EditarPagamentoUsecase } from "src/@modules/financeiro/editarPagamento/editarPagamento.usecase";
 import { FinanceiroQuery } from "src/@modules/financeiro/financeiro.query";
 import { GerarBoletoPagamentoUsecase } from "src/@modules/financeiro/gerarBoletoPagamento/gerarBoletoPagamento.usecase";
@@ -19,6 +20,7 @@ export class PagamentosController {
     readonly verificarPagamentoUsecase: VerificarPagamentoUsecase,
     readonly gerarBoletoPagamentoUsecase: GerarBoletoPagamentoUsecase,
     readonly informarPagamentoManualUsecase: InformarPagamentoManualUsecase,
+    readonly desfazerPagamentoManualUsecase: DesfazerPagamentoManualUsecase,
     readonly notificarVencimentoPagamentoUsecase: NotificarVencimentoPagamentoUsecase,
   ) {}
 
@@ -85,6 +87,12 @@ export class PagamentosController {
       pagoDescricao: body.pagoDescricao,
     };
     await this.informarPagamentoManualUsecase.execute(input);
+    return res.status(200).json({ success: true });
+  }
+
+  @Post(":uuid/desfazerPagamentoManual")
+  async desfazerPagamentoManual(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
+    await this.desfazerPagamentoManualUsecase.execute({ companyUuid: req.companyUuid, pagamentoUuid: uuid });
     return res.status(200).json({ success: true });
   }
 
