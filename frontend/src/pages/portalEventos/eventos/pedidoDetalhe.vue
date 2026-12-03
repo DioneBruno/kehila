@@ -304,10 +304,6 @@
               lazy-rules
               hide-bottom-space
             />
-            <div class="text-caption text-orange-9">
-              O boleto em aberto será cancelado no Asaas antes de gerar o novo. Envie o novo boleto ao
-              pagador.
-            </div>
             <div class="row justify-end q-gutter-sm form-actions">
               <q-btn flat label="Cancelar" color="grey-7" v-close-popup />
               <q-btn unelevated type="submit" label="Gerar" color="primary" />
