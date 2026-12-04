@@ -17,6 +17,7 @@ import { AlterarContratoUsecase } from "../alterarContrato/alterarContrato.useca
 import { AlterarContratoRepository } from "../alterarContrato/alterarContratoRepository";
 import { RegistrarEventoContratoUsecase } from "../registrarEventoContrato/registrarEventoContrato.usecase";
 import {
+  MSG_DESCONTO_PONTUALIDADE_INVALIDO,
   MSG_INFORME_MULTA_RESCISORIA_PCT,
   MSG_MULTA_RESCISORIA_PCT_INVALIDO,
   MSG_MULTA_RESCISORIA_VALOR_INVALIDO,
@@ -537,6 +538,19 @@ describe("Contratos do módulo imóveis", () => {
       await expect(alterar.execute({ companyUuid, uuid, vencimentoCompetencia: "antecipado" as any })).rejects.toMatchObject({
         message: MSG_VENCIMENTO_COMPETENCIA_INVALIDO,
       });
+    });
+
+    test("Desconto de pontualidade acima de 100% é rejeitado ao incluir e ao alterar", async () => {
+      await expect(incluir.execute(base({ descontoPontualidadePct: 150 }))).rejects.toMatchObject({
+        message: MSG_DESCONTO_PONTUALIDADE_INVALIDO,
+        statusCode: 400,
+      });
+      const { uuid } = await incluir.execute(base({ descontoPontualidadePct: 100 }));
+      await expect(alterar.execute({ companyUuid, uuid, descontoPontualidadePct: 100.5 })).rejects.toMatchObject({
+        message: MSG_DESCONTO_PONTUALIDADE_INVALIDO,
+      });
+      const [{ d }] = await dataSource.query(`SELECT desconto_pontualidade_pct::float8 AS d FROM imovel_contratos WHERE uuid = $1`, [uuid]);
+      expect(d).toBe(100);
     });
 
     test("Alterar observações funciona; fim/valorAluguel são rejeitados", async () => {

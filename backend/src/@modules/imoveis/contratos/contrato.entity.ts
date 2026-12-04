@@ -67,7 +67,13 @@ export const validarValorAluguel = (valor: unknown) => validarNumero(valor, "Val
 export const validarGarantiaValor = (valor: unknown) => numeroOpcional(valor, "Valor da garantia inválido", 1e10, 2);
 export const validarMultaAtraso = (valor: unknown) => validarNumero(valor, "Multa por atraso inválida", 1000, 2);
 export const validarJurosMes = (valor: unknown) => validarNumero(valor, "Juros ao mês inválidos", 1000, 2);
-export const validarDescontoPontualidade = (valor: unknown) => numeroOpcional(valor, "Desconto de pontualidade inválido", 1000, 2);
+export const MSG_DESCONTO_PONTUALIDADE_INVALIDO = "Desconto de pontualidade deve ser de 0 a 100%";
+/** Percentual de 0 a 100 (100 = aluguel de graça se pago em dia); vazio = sem desconto. */
+export function validarDescontoPontualidade(valor: unknown): number | null {
+  const pct = numeroOpcional(valor, MSG_DESCONTO_PONTUALIDADE_INVALIDO, 1000, 2);
+  if (pct !== null && pct > 100) throw new ApiError(MSG_DESCONTO_PONTUALIDADE_INVALIDO);
+  return pct;
+}
 export const validarMultaRescisoria = (valor: unknown) => numeroOpcional(valor, "Multa rescisória inválida", 1000, 1);
 
 export type MultaRescisoria = { tipo: MultaRescisoriaTipo | null; meses: number | null; pct: number | null };
@@ -152,7 +158,14 @@ export type CalculoMultaRescisoria = {
  * - sem tipo: zero.
  */
 export function calcularMultaRescisoria(
-  c: { multaRescisoriaTipo: MultaRescisoriaTipo | null; multaRescisoriaMeses: number | null; multaRescisoriaPct: number | null; valorAluguel: number; inicio: string; fim: string },
+  c: {
+    multaRescisoriaTipo: MultaRescisoriaTipo | null;
+    multaRescisoriaMeses: number | null;
+    multaRescisoriaPct: number | null;
+    valorAluguel: number;
+    inicio: string;
+    fim: string;
+  },
   data: string,
 ): CalculoMultaRescisoria {
   const restantes = mesesRestantes(data > c.inicio ? data : c.inicio, c.fim);
@@ -161,8 +174,7 @@ export function calcularMultaRescisoria(
   let multaValor = 0;
   if (c.multaRescisoriaTipo === "meses" && duracao > 0) {
     multaValor = arredondar2((c.valorAluguel * (c.multaRescisoriaMeses ?? 0) * restantes) / duracao);
-  }
-  else if (c.multaRescisoriaTipo === "percentual") multaValor = arredondar2((valorRestante * (c.multaRescisoriaPct ?? 0)) / 100);
+  } else if (c.multaRescisoriaTipo === "percentual") multaValor = arredondar2((valorRestante * (c.multaRescisoriaPct ?? 0)) / 100);
   return {
     tipo: c.multaRescisoriaTipo,
     meses: c.multaRescisoriaMeses,
@@ -292,7 +304,9 @@ export class ContratoEntity {
       valorAluguel: validarValorAluguel(input.valorAluguel),
       diaVencimento: validarDiaVencimento(input.diaVencimento),
       vencimentoCompetencia:
-        input.vencimentoCompetencia === undefined || input.vencimentoCompetencia === null ? "mesmo_mes" : validarVencimentoCompetencia(input.vencimentoCompetencia),
+        input.vencimentoCompetencia === undefined || input.vencimentoCompetencia === null
+          ? "mesmo_mes"
+          : validarVencimentoCompetencia(input.vencimentoCompetencia),
       indiceReajuste,
       mesReajuste: mesInformado ?? (indiceReajuste !== "nenhum" ? mesDoInicio(inicio) : null),
       multaAtrasoPct: input.multaAtrasoPct === undefined || input.multaAtrasoPct === null ? 2 : validarMultaAtraso(input.multaAtrasoPct),

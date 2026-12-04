@@ -202,9 +202,18 @@
         label="Desconto de pontualidade (%)"
         type="number"
         min="0"
+        max="100"
         step="0.01"
         filled
         :readonly="readonly"
+        :rules="[
+          (v) =>
+            String(v ?? '').trim() === '' ||
+            (Number(v) >= 0 && Number(v) <= 100) ||
+            'Informe um percentual de 0 a 100',
+        ]"
+        lazy-rules
+        no-error-icon
       />
     </div>
     <div class="col-12 col-md-3">

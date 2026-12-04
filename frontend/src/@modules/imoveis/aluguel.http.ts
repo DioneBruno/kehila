@@ -1,7 +1,7 @@
 import type HttpClient from "../http/httpClient.interface";
 
 export type AluguelSituacao = "a_vencer" | "atrasado" | "pago";
-export type FormaPagamento = "boleto" | "pix" | "transferencia" | "deposito";
+export type FormaPagamento = "dinheiro" | "boleto" | "pix" | "transferencia" | "deposito";
 
 export type Aluguel = {
   uuid: string;

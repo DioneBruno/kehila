@@ -20,7 +20,7 @@ export type RegistrarBaixaInput = CalcularBaixaInput & {
   multaValor?: unknown;
   jurosValor?: unknown;
   descontoValor?: unknown;
-  /** boleto | pix | transferencia | deposito; opcional. */
+  /** dinheiro | boleto | pix | transferencia | deposito; opcional. */
   formaPagamento?: unknown;
   /** Nome do banco ou "Em espécie"; opcional. */
   localPagamento?: unknown;

@@ -53,8 +53,8 @@ export const MULTA_RESCISORIA_TIPOS: MultaRescisoriaTipo[] = ["meses", "percentu
 export type VencimentoCompetencia = "mesmo_mes" | "mes_seguinte";
 export const VENCIMENTOS_COMPETENCIA: VencimentoCompetencia[] = ["mesmo_mes", "mes_seguinte"];
 
-export type FormaPagamento = "boleto" | "pix" | "transferencia" | "deposito";
-export const FORMAS_PAGAMENTO: FormaPagamento[] = ["boleto", "pix", "transferencia", "deposito"];
+export type FormaPagamento = "dinheiro" | "boleto" | "pix" | "transferencia" | "deposito";
+export const FORMAS_PAGAMENTO: FormaPagamento[] = ["dinheiro", "boleto", "pix", "transferencia", "deposito"];
 
 export type AluguelSituacao = "a_vencer" | "atrasado" | "pago";
 export const ALUGUEL_SITUACOES: AluguelSituacao[] = ["a_vencer", "atrasado", "pago"];

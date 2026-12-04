@@ -1,5 +1,7 @@
 import {
   calcularMultaRescisoria,
+  MSG_DESCONTO_PONTUALIDADE_INVALIDO,
+  validarDescontoPontualidade,
   mesesRestantes,
   MSG_INFORME_MULTA_RESCISORIA_MESES,
   MSG_INFORME_MULTA_RESCISORIA_PCT,
@@ -110,5 +112,19 @@ describe("calcularMultaRescisoria", () => {
   it("data antes do início conta a partir do início", () => {
     const c = { ...contrato, multaRescisoriaTipo: "percentual" as const, multaRescisoriaPct: 10 };
     expect(calcularMultaRescisoria(c, "2026-01-01")).toMatchObject({ valorRestante: 24000, multaValor: 2400 });
+  });
+});
+
+describe("validarDescontoPontualidade", () => {
+  it("vazio = sem desconto", () => {
+    expect(validarDescontoPontualidade(null)).toBeNull();
+    expect(validarDescontoPontualidade("")).toBeNull();
+    expect(validarDescontoPontualidade(undefined)).toBeNull();
+  });
+  it.each([0, 5, "7.5", 99.99, 100])("%p é aceito", (v) => {
+    expect(validarDescontoPontualidade(v)).toBe(Number(v));
+  });
+  it.each([100.01, 101, 500, -1, "abc"])("%p é rejeitado", (v) => {
+    expect(() => validarDescontoPontualidade(v)).toThrow(MSG_DESCONTO_PONTUALIDADE_INVALIDO);
   });
 });

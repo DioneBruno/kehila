@@ -405,6 +405,16 @@ describe("Gerar lançamentos de aluguel", () => {
       expect(await formaLocal(id)).toEqual({ forma: null, local: null });
       await pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30" });
       expect(await formaLocal(id)).toEqual({ forma: null, local: null });
+      await pagamento.desfazer({ companyUuid, uuid: id });
+      await pagamento.registrar({
+        companyUuid,
+        uuid: id,
+        hoje: HOJE,
+        pagoEm: "2026-11-30",
+        formaPagamento: "dinheiro",
+        localPagamento: "Em espécie",
+      });
+      expect(await formaLocal(id)).toEqual({ forma: "dinheiro", local: "Em espécie" });
     });
 
     test("forma de pagamento desconhecida ou local longo -> 400 sem baixar", async () => {
