@@ -37,12 +37,13 @@
           <q-select
             :model-value="form.localPagamento"
             label="Local *"
-            hint="Nome do banco ou Em espécie"
+            hint="Em espécie ou banco (busque pelo nome ou código)"
             filled
             use-input
             hide-selected
             fill-input
             input-debounce="0"
+            options-dense
             maxlength="100"
             :options="locaisFiltrados"
             :rules="[() => !!form.localPagamento.trim() || 'Informe o local do pagamento']"
@@ -110,7 +111,10 @@
 <script lang="ts">
 import { computed, defineComponent, reactive, ref, watch, type PropType } from "vue";
 import type { Aluguel, FormaPagamento } from "src/@modules/imoveis/aluguel.http";
+import { BANCOS, normalizarBusca, rotuloBanco } from "src/shared/bancos";
 import { hoje } from "./contaForm.vue";
+
+const LOCAL_EM_ESPECIE = "Em espécie";
 import {
   FORMAS_PAGAMENTO,
   ImoveisService,
@@ -138,14 +142,32 @@ export default defineComponent({
       localPagamento: "",
       observacoes: "",
     });
-    const locais = ref<string[]>(["Em espécie"]);
+    // "Em espécie", os locais já usados na empresa (mais usados primeiro) e depois os demais bancos.
+    const usados = ref<string[]>([LOCAL_EM_ESPECIE]);
+    const locais = computed(() => {
+      const jaListados = new Set(usados.value);
+      return [...usados.value, ...BANCOS.map(rotuloBanco).filter((b) => !jaListados.has(b))];
+    });
     const locaisFiltrados = ref<string[]>([]);
+    /** Busca pelo nome (sem acento) ou pelo código do banco ("1" acha "001 - Banco do Brasil S.A."). */
     function filtrarLocais(texto: string, update: (fn: () => void) => void) {
       update(() => {
-        const t = texto.trim().toLowerCase();
-        locaisFiltrados.value = t
-          ? locais.value.filter((l) => l.toLowerCase().includes(t))
-          : locais.value;
+        const t = normalizarBusca(texto);
+        if (!t) {
+          locaisFiltrados.value = locais.value;
+          return;
+        }
+        const encontrados = locais.value.filter((l) => normalizarBusca(l).includes(t));
+        if (!/^\d{1,3}$/.test(t)) {
+          locaisFiltrados.value = encontrados;
+          return;
+        }
+        // Busca por número: código exato primeiro ("1" -> 001), depois os códigos que começam com ele.
+        const exato = `${t.padStart(3, "0")} - `;
+        const peso = (l: string) => (l.startsWith(exato) ? 0 : l.startsWith(t) ? 1 : 2);
+        locaisFiltrados.value = [
+          ...new Set([...locais.value.filter((l) => l.startsWith(exato)), ...encontrados]),
+        ].sort((a, b) => peso(a) - peso(b));
       });
     }
     const diasAtraso = ref(0);
@@ -201,7 +223,7 @@ export default defineComponent({
         form.observacoes = "";
         form.formaPagamento = null;
         form.localPagamento = "";
-        void $service.listarLocaisPagamento().then((l) => (locais.value = l));
+        void $service.listarLocaisPagamento().then((l) => (usados.value = l));
         form.multaValor = "0";
         form.jurosValor = "0";
         form.descontoValor = "0";
