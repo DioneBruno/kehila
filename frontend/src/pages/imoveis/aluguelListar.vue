@@ -147,7 +147,11 @@
               <q-badge
                 :color="corAluguelSituacao(props.row.situacao)"
                 :label="textoSituacao(props.row)"
-              />
+              >
+                <q-tooltip v-if="textoPagamento(props.row)">{{
+                  textoPagamento(props.row)
+                }}</q-tooltip>
+              </q-badge>
             </q-td>
           </template>
 
@@ -217,6 +221,9 @@
                       :color="corAluguelSituacao(props.row.situacao)"
                       :label="textoSituacao(props.row)"
                     />
+                  </div>
+                  <div v-if="textoPagamento(props.row)" class="text-caption text-grey-7 q-mt-xs">
+                    {{ textoPagamento(props.row) }}
                   </div>
                 </q-card-section>
                 <q-card-actions>
@@ -321,6 +328,7 @@ import {
   formatarMoeda,
   labelAluguelSituacao,
   labelCompetencia,
+  textoPagamento,
 } from "./imoveis.service";
 
 const COLUNAS = [
@@ -442,9 +450,7 @@ export default defineComponent({
         return (r?.itens ?? []).map((p) => ({ value: p.uuid, label: p.nome }));
       },
       () =>
-        filtro.inquilinoUuid
-          ? { value: filtro.inquilinoUuid, label: inquilinoAtual.nome }
-          : null,
+        filtro.inquilinoUuid ? { value: filtro.inquilinoUuid, label: inquilinoAtual.nome } : null,
     );
     const imoveis = criarBusca(
       async (busca) => {
@@ -457,7 +463,10 @@ export default defineComponent({
     const chips = computed(() => {
       const lista: { chave: "situacao" | "contratoUuid" | "inquilinoUuid"; label: string }[] = [];
       if (daUrl.situacao && filtro.situacao)
-        lista.push({ chave: "situacao", label: `Situação: ${labelAluguelSituacao(filtro.situacao)}` });
+        lista.push({
+          chave: "situacao",
+          label: `Situação: ${labelAluguelSituacao(filtro.situacao)}`,
+        });
       if (daUrl.contratoUuid && filtro.contratoUuid)
         lista.push({
           chave: "contratoUuid",
@@ -578,6 +587,7 @@ export default defineComponent({
       desfazerBaixa,
       excluir,
       textoSituacao,
+      textoPagamento,
       corAluguelSituacao,
       labelCompetencia,
       formatarData,

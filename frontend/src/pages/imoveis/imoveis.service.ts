@@ -19,6 +19,7 @@ import type {
   AluguelSituacao,
   AtrasadosFiltro,
   BaixaInput,
+  FormaPagamento,
   ListarAlugueisFiltro,
 } from "src/@modules/imoveis/aluguel.http";
 import type {
@@ -126,6 +127,13 @@ export const EVENTO_TIPOS: Opcao<ContratoEventoTipo>[] = [
   { value: "encerramento", label: "Encerramento", color: "grey-7" },
   { value: "rescisao", label: "Rescisão", color: "negative" },
   { value: "reajuste", label: "Reajuste", color: "teal" },
+];
+
+export const FORMAS_PAGAMENTO: Opcao<FormaPagamento>[] = [
+  { value: "boleto", label: "Boleto" },
+  { value: "pix", label: "Pix" },
+  { value: "transferencia", label: "Transferência" },
+  { value: "deposito", label: "Depósito" },
 ];
 
 export const ALUGUEL_SITUACOES: Opcao<AluguelSituacao>[] = [
@@ -237,6 +245,17 @@ export const labelStatus = (v: ContratoStatus) => rotulo(CONTRATO_STATUS, v);
 export const corStatus = (v: ContratoStatus) => cor(CONTRATO_STATUS, v);
 export const labelEvento = (v: ContratoEventoTipo) => rotulo(EVENTO_TIPOS, v);
 export const corEvento = (v: ContratoEventoTipo) => cor(EVENTO_TIPOS, v);
+
+export const labelFormaPagamento = (v: FormaPagamento) => rotulo(FORMAS_PAGAMENTO, v);
+
+/** "Pix · Banco do Brasil" (só o que foi informado). */
+export const textoPagamento = (a: {
+  formaPagamento: FormaPagamento | null;
+  localPagamento: string | null;
+}) =>
+  [a.formaPagamento ? labelFormaPagamento(a.formaPagamento) : null, a.localPagamento]
+    .filter(Boolean)
+    .join(" · ");
 
 export const labelAluguelSituacao = (v: AluguelSituacao) => rotulo(ALUGUEL_SITUACOES, v);
 export const corAluguelSituacao = (v: AluguelSituacao) => cor(ALUGUEL_SITUACOES, v);
@@ -896,6 +915,14 @@ export class ImoveisService {
       return (await this.$aluguelHttp.calcular(uuid, pagoEm)).data;
     } catch {
       return null;
+    }
+  }
+
+  async listarLocaisPagamento() {
+    try {
+      return (await this.$aluguelHttp.locaisPagamento()).data;
+    } catch {
+      return ["Em espécie"];
     }
   }
 

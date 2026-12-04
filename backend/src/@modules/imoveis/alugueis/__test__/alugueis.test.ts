@@ -6,6 +6,8 @@ import {
   MSG_ALUGUEL_NAO_PAGO,
   MSG_ALUGUEL_PAGO_SEM_ALTERAR,
   MSG_COMPETENCIA_FORA_CONTRATO,
+  MSG_FORMA_PAGAMENTO_INVALIDA,
+  MSG_LOCAL_PAGAMENTO_LONGO,
   MSG_PAGO_EM_FUTURO,
   MSG_VENCIMENTO_MUITO_A_FRENTE,
 } from "../aluguel.entity";
@@ -384,6 +386,54 @@ describe("Gerar lançamentos de aluguel", () => {
           [id],
         )
       )[0];
+
+    const formaLocal = async (id: string) =>
+      (await dataSource.query(`SELECT forma_pagamento AS forma, local_pagamento AS local FROM imovel_alugueis WHERE uuid = $1`, [id]))[0];
+
+    test("baixa grava forma e local do pagamento; desfazer limpa; sem informar fica nulo", async () => {
+      const id = await lancamento();
+      await pagamento.registrar({
+        companyUuid,
+        uuid: id,
+        hoje: HOJE,
+        pagoEm: "2026-11-30",
+        formaPagamento: "pix",
+        localPagamento: "  Banco   do Brasil ",
+      });
+      expect(await formaLocal(id)).toEqual({ forma: "pix", local: "Banco do Brasil" });
+      await pagamento.desfazer({ companyUuid, uuid: id });
+      expect(await formaLocal(id)).toEqual({ forma: null, local: null });
+      await pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30" });
+      expect(await formaLocal(id)).toEqual({ forma: null, local: null });
+    });
+
+    test("forma de pagamento desconhecida ou local longo -> 400 sem baixar", async () => {
+      const id = await lancamento();
+      const e = await erro(pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30", formaPagamento: "cheque" }));
+      expect(e.message).toBe(MSG_FORMA_PAGAMENTO_INVALIDA);
+      expect(status(e)).toBe(400);
+      const e2 = await erro(pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30", localPagamento: "x".repeat(101) }));
+      expect(e2.message).toBe(MSG_LOCAL_PAGAMENTO_LONGO);
+      expect((await linha(id)).pago_em).toBeNull();
+    });
+
+    test("locais: 'Em espécie' primeiro e depois os já usados na empresa, mais usados antes, sem repetir", async () => {
+      expect(await pagamento.locais(companyUuid)).toEqual(["Em espécie"]);
+      const ids = [await lancamento(), await lancamento(), await lancamento(), await lancamento()];
+      const locais = ["Itaú", "Caixa", "Caixa", "em espécie"];
+      for (const [i, id] of ids.entries()) {
+        await pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30", formaPagamento: "deposito", localPagamento: locais[i] });
+      }
+      const outra = await lancamento(companyUuidB);
+      await pagamento.registrar({
+        companyUuid: companyUuidB,
+        uuid: outra,
+        hoje: HOJE,
+        pagoEm: "2026-11-30",
+        localPagamento: "Banco de outra empresa",
+      });
+      expect(await pagamento.locais(companyUuid)).toEqual(["Em espécie", "Caixa", "Itaú"]);
+    });
 
     test("baixa sem componentes grava os sugeridos (25 dias: 30 + 12.5, valor_pago 1542.5)", async () => {
       const id = await lancamento();

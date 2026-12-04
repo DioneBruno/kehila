@@ -11,6 +11,7 @@ import {
   ContratoEventoTipo,
   ContratoStatus,
   DocumentoSituacao,
+  FormaPagamento,
   GarantiaTipo,
   ImovelFinalidade,
   ImovelSituacao,
@@ -299,6 +300,8 @@ export type AluguelItem = {
   multaValor: number | null;
   jurosValor: number | null;
   descontoValor: number | null;
+  formaPagamento: FormaPagamento | null;
+  localPagamento: string | null;
   observacoes: string | null;
   situacao: AluguelSituacao;
   diasAtraso: number;
@@ -352,6 +355,8 @@ const COLUNAS_ALUGUEL = `
         a.multa_valor::float8 AS "multaValor",
         a.juros_valor::float8 AS "jurosValor",
         a.desconto_valor::float8 AS "descontoValor",
+        a.forma_pagamento AS "formaPagamento",
+        a.local_pagamento AS "localPagamento",
         a.observacoes
 `;
 

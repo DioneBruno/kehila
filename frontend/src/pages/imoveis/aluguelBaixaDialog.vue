@@ -23,6 +23,35 @@
             no-error-icon
             @update:model-value="aoMudarData"
           />
+          <q-select
+            v-model="form.formaPagamento"
+            label="Forma de pagamento *"
+            filled
+            emit-value
+            map-options
+            :options="formasPagamento"
+            :rules="[(v) => !!v || 'Informe a forma de pagamento']"
+            lazy-rules
+            no-error-icon
+          />
+          <q-select
+            :model-value="form.localPagamento"
+            label="Local *"
+            hint="Nome do banco ou Em espécie"
+            filled
+            use-input
+            hide-selected
+            fill-input
+            input-debounce="0"
+            maxlength="100"
+            :options="locaisFiltrados"
+            :rules="[() => !!form.localPagamento.trim() || 'Informe o local do pagamento']"
+            lazy-rules
+            no-error-icon
+            @filter="filtrarLocais"
+            @input-value="(v) => (form.localPagamento = v)"
+            @update:model-value="(v) => (form.localPagamento = v ?? '')"
+          />
 
           <div class="row items-center">
             <div class="col text-grey-8">Aluguel</div>
@@ -59,13 +88,7 @@
             <div class="col-auto">{{ formatarMoeda(total) }}</div>
           </div>
 
-          <q-input
-            v-model="form.observacoes"
-            label="Observações"
-            type="textarea"
-            autogrow
-            filled
-          />
+          <q-input v-model="form.observacoes" label="Observações" type="textarea" autogrow filled />
         </q-card-section>
 
         <q-card-actions align="right">
@@ -86,9 +109,14 @@
 
 <script lang="ts">
 import { computed, defineComponent, reactive, ref, watch, type PropType } from "vue";
-import type { Aluguel } from "src/@modules/imoveis/aluguel.http";
+import type { Aluguel, FormaPagamento } from "src/@modules/imoveis/aluguel.http";
 import { hoje } from "./contaForm.vue";
-import { ImoveisService, formatarMoeda, labelCompetencia } from "./imoveis.service";
+import {
+  FORMAS_PAGAMENTO,
+  ImoveisService,
+  formatarMoeda,
+  labelCompetencia,
+} from "./imoveis.service";
 
 const numero = (v: string) => (v === "" ? 0 : Number(v));
 
@@ -106,8 +134,20 @@ export default defineComponent({
       multaValor: "0",
       jurosValor: "0",
       descontoValor: "0",
+      formaPagamento: null as FormaPagamento | null,
+      localPagamento: "",
       observacoes: "",
     });
+    const locais = ref<string[]>(["Em espécie"]);
+    const locaisFiltrados = ref<string[]>([]);
+    function filtrarLocais(texto: string, update: (fn: () => void) => void) {
+      update(() => {
+        const t = texto.trim().toLowerCase();
+        locaisFiltrados.value = t
+          ? locais.value.filter((l) => l.toLowerCase().includes(t))
+          : locais.value;
+      });
+    }
     const diasAtraso = ref(0);
     const calculando = ref(false);
     // A última consulta de multa/juros/desconto deu certo; sem isso a baixa não pode ser confirmada.
@@ -159,6 +199,9 @@ export default defineComponent({
         if (!aberto) return;
         form.pagoEm = hoje();
         form.observacoes = "";
+        form.formaPagamento = null;
+        form.localPagamento = "";
+        void $service.listarLocaisPagamento().then((l) => (locais.value = l));
         form.multaValor = "0";
         form.jurosValor = "0";
         form.descontoValor = "0";
@@ -180,6 +223,8 @@ export default defineComponent({
         multaValor: numero(form.multaValor),
         jurosValor: numero(form.jurosValor),
         descontoValor: numero(form.descontoValor),
+        formaPagamento: form.formaPagamento,
+        localPagamento: form.localPagamento.trim() || null,
         observacoes: form.observacoes.trim() || null,
       });
       if (ok) {
@@ -190,6 +235,9 @@ export default defineComponent({
 
     return {
       form,
+      formasPagamento: FORMAS_PAGAMENTO,
+      locaisFiltrados,
+      filtrarLocais,
       diasAtraso,
       calculando,
       calculoOk,

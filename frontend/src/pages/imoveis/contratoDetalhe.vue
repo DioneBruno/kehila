@@ -255,7 +255,10 @@
                   </q-item-label>
                   <q-item-label caption>
                     Vence em {{ formatarData(a.vencimento) }}
-                    <template v-if="a.pagoEm"> · Pago em {{ formatarData(a.pagoEm) }}</template>
+                    <template v-if="a.pagoEm">
+                      · Pago em {{ formatarData(a.pagoEm) }}
+                      <template v-if="textoPagamento(a)"> · {{ textoPagamento(a) }}</template>
+                    </template>
                     <template v-else-if="a.diasAtraso > 0"> · {{ a.diasAtraso }} dia(s) de atraso</template>
                   </q-item-label>
                 </q-item-section>
@@ -377,6 +380,7 @@ import {
   formatarMoeda,
   labelAluguelSituacao,
   labelCompetencia,
+  textoPagamento,
   labelEvento,
   labelVencimentoCompetencia,
   labelStatus,
@@ -524,6 +528,7 @@ export default defineComponent({
       gerarMes,
       gerarAteFim,
       recalcular,
+      textoPagamento,
       corAluguelSituacao,
       labelAluguelSituacao,
       labelCompetencia,

@@ -128,6 +128,12 @@ export class AlugueisController {
     return res.status(201).json({ success: true, data });
   }
 
+  @Get("locais-pagamento")
+  async locaisPagamento(@Req() req: Request | any, @Res() res: Response) {
+    const data = await this.pagamentoAluguelUsecase.locais(req.companyUuid);
+    return res.status(200).json({ success: true, data });
+  }
+
   @Get(":uuid")
   async detalhar(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
     const aluguel = await this.imoveisQuery.buscarAluguel(req.companyUuid, garantirUuid(uuid, MSG_ALUGUEL_NAO_ENCONTRADO), hojeAtual());

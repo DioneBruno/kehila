@@ -1,5 +1,6 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
+import { FormaPagamento } from "../../shared/imoveis.tipos";
 import { CalculoBaixa, MSG_ALUGUEL_JA_PAGO, MSG_ALUGUEL_NAO_ENCONTRADO, MSG_ALUGUEL_NAO_PAGO, RegrasBaixa } from "../aluguel.entity";
 
 const COLUNAS_REGRAS = `valor::float8 AS valor, vencimento::text AS vencimento, multa_atraso_pct::float8 AS multa_atraso_pct,
@@ -13,7 +14,12 @@ const paraRegras = (r: any): RegrasBaixa => ({
   descontoPontualidadePct: r.desconto_pontualidade_pct,
 });
 
-export type BaixaGravar = CalculoBaixa & { pagoEm: string; observacoes?: string | null };
+export type BaixaGravar = CalculoBaixa & {
+  pagoEm: string;
+  formaPagamento: FormaPagamento | null;
+  localPagamento: string | null;
+  observacoes?: string | null;
+};
 
 export class PagamentoAluguelRepository {
   constructor(readonly connections: ConnectionHub) {}
@@ -40,12 +46,35 @@ export class PagamentoAluguelRepository {
       const b = calcular(paraRegras(r));
       await manager.query(
         `UPDATE imovel_alugueis SET pago_em = $3, valor_pago = $4, multa_valor = $5, juros_valor = $6, desconto_valor = $7,
-           observacoes = CASE WHEN $9 THEN $8 ELSE observacoes END, updated_at = now()
+           observacoes = CASE WHEN $9 THEN $8 ELSE observacoes END, forma_pagamento = $10, local_pagamento = $11, updated_at = now()
          WHERE deleted_at IS NULL AND company_uuid = $1 AND uuid = $2`,
-        [companyUuid, uuid, b.pagoEm, b.valorPago, b.multaValor, b.jurosValor, b.descontoValor, b.observacoes ?? null, b.observacoes !== undefined],
+        [
+          companyUuid,
+          uuid,
+          b.pagoEm,
+          b.valorPago,
+          b.multaValor,
+          b.jurosValor,
+          b.descontoValor,
+          b.observacoes ?? null,
+          b.observacoes !== undefined,
+          b.formaPagamento,
+          b.localPagamento,
+        ],
       );
       return { diasAtraso: b.diasAtraso, multaValor: b.multaValor, jurosValor: b.jurosValor, descontoValor: b.descontoValor, valorPago: b.valorPago };
     });
+  }
+
+  /** Locais de pagamento já usados na empresa, os mais usados primeiro (sugestões no campo da baixa). */
+  async locaisUsados(companyUuid: string): Promise<string[]> {
+    const rows = await this.connections.database.query(
+      `SELECT local_pagamento AS local FROM imovel_alugueis
+       WHERE company_uuid = $1 AND deleted_at IS NULL AND local_pagamento IS NOT NULL
+       GROUP BY local_pagamento ORDER BY count(*) DESC, local_pagamento LIMIT 50`,
+      [companyUuid],
+    );
+    return rows.map((r: { local: string }) => r.local);
   }
 
   async desfazer(companyUuid: string, uuid: string): Promise<void> {
@@ -57,7 +86,8 @@ export class PagamentoAluguelRepository {
       if (!r) throw new ApiError(MSG_ALUGUEL_NAO_ENCONTRADO, 404);
       if (!r.pago) throw new ApiError(MSG_ALUGUEL_NAO_PAGO, 409);
       await manager.query(
-        `UPDATE imovel_alugueis SET pago_em = NULL, valor_pago = NULL, multa_valor = NULL, juros_valor = NULL, desconto_valor = NULL, updated_at = now()
+        `UPDATE imovel_alugueis SET pago_em = NULL, valor_pago = NULL, multa_valor = NULL, juros_valor = NULL, desconto_valor = NULL,
+           forma_pagamento = NULL, local_pagamento = NULL, updated_at = now()
          WHERE deleted_at IS NULL AND company_uuid = $1 AND uuid = $2`,
         [companyUuid, uuid],
       );

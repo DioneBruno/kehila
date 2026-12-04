@@ -10,6 +10,8 @@ import {
   MSG_PAGO_EM_INVALIDO,
   RegrasBaixa,
   validarComponentesBaixa,
+  validarFormaPagamento,
+  validarLocalPagamento,
 } from "../aluguel.entity";
 import { PagamentoAluguelRepository } from "./pagamentoAluguelRepository";
 
@@ -18,8 +20,14 @@ export type RegistrarBaixaInput = CalcularBaixaInput & {
   multaValor?: unknown;
   jurosValor?: unknown;
   descontoValor?: unknown;
+  /** boleto | pix | transferencia | deposito; opcional. */
+  formaPagamento?: unknown;
+  /** Nome do banco ou "Em espécie"; opcional. */
+  localPagamento?: unknown;
   observacoes?: unknown;
 };
+export const LOCAL_EM_ESPECIE = "Em espécie";
+
 export type DesfazerBaixaInput = { companyUuid: string; uuid: string };
 
 function validarPagoEm(pagoEm: unknown, hoje: string): string {
@@ -44,11 +52,22 @@ export class PagamentoAluguelUsecase {
     if (!input.companyUuid) throw new ApiError("Empresa não identificada", 401);
     const uuid = garantirUuid(input.uuid, MSG_ALUGUEL_NAO_ENCONTRADO);
     const pagoEm = validarPagoEm(input.pagoEm, input.hoje);
+    const formaPagamento = validarFormaPagamento(input.formaPagamento);
+    const localPagamento = validarLocalPagamento(input.localPagamento);
     return this.repo.registrar(input.companyUuid, uuid, (regras: RegrasBaixa) => ({
       ...validarComponentesBaixa(input, calcularBaixa(regras, pagoEm), regras.valor),
       pagoEm,
+      formaPagamento,
+      localPagamento,
       observacoes: input.observacoes === undefined ? undefined : textoOpcional(typeof input.observacoes === "string" ? input.observacoes : null),
     }));
+  }
+
+  /** "Em espécie" mais os locais já usados na empresa, sem repetir. */
+  async locais(companyUuid: string): Promise<string[]> {
+    if (!companyUuid) throw new ApiError("Empresa não identificada", 401);
+    const usados = await this.repo.locaisUsados(companyUuid);
+    return [LOCAL_EM_ESPECIE, ...usados.filter((l) => l.toLowerCase() !== LOCAL_EM_ESPECIE.toLowerCase())];
   }
 
   async desfazer(input: DesfazerBaixaInput): Promise<void> {

@@ -1,6 +1,7 @@
 import type HttpClient from "../http/httpClient.interface";
 
 export type AluguelSituacao = "a_vencer" | "atrasado" | "pago";
+export type FormaPagamento = "boleto" | "pix" | "transferencia" | "deposito";
 
 export type Aluguel = {
   uuid: string;
@@ -23,6 +24,9 @@ export type Aluguel = {
   multaValor: number | null;
   jurosValor: number | null;
   descontoValor: number | null;
+  formaPagamento: FormaPagamento | null;
+  /** Nome do banco ou "Em espécie". */
+  localPagamento: string | null;
   observacoes: string | null;
   situacao: AluguelSituacao;
   diasAtraso: number;
@@ -68,6 +72,8 @@ export type BaixaInput = {
   multaValor?: number | null;
   jurosValor?: number | null;
   descontoValor?: number | null;
+  formaPagamento?: FormaPagamento | null;
+  localPagamento?: string | null;
   observacoes?: string | null;
 };
 
@@ -114,6 +120,11 @@ export class AluguelHttp {
 
   async deletar(uuid: string) {
     return this.http.delete(`imoveis/alugueis/${uuid}`);
+  }
+
+  /** "Em espécie" e os locais de pagamento já usados na empresa. */
+  async locaisPagamento(): Promise<{ data: string[] }> {
+    return this.http.get("imoveis/alugueis/locais-pagamento");
   }
 
   async calcular(uuid: string, pagoEm: string): Promise<{ data: CalculoBaixaComValor }> {

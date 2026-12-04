@@ -1,7 +1,7 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { validarData } from "../contratos/contrato.entity";
 import { MSG_COMPETENCIA_INVALIDA, validarDinheiro } from "../contas/conta.entity";
-import { AluguelSituacao, VencimentoCompetencia } from "../shared/imoveis.tipos";
+import { AluguelSituacao, FORMAS_PAGAMENTO, FormaPagamento, VencimentoCompetencia } from "../shared/imoveis.tipos";
 
 export {
   MSG_COMPETENCIA_INVALIDA,
@@ -15,6 +15,8 @@ export const MSG_ALUGUEL_NAO_ENCONTRADO = "Lançamento não encontrado";
 export const MSG_MES_VENCIMENTO_INVALIDO = "Mês de vencimento inválido";
 export const MSG_VENCIMENTO_MUITO_A_FRENTE = "Só é possível gerar aluguéis que vencem até o mês seguinte";
 export const MSG_COMPETENCIA_FORA_CONTRATO = "Competência fora do período do contrato";
+export const MSG_FORMA_PAGAMENTO_INVALIDA = "Forma de pagamento inválida";
+export const MSG_LOCAL_PAGAMENTO_LONGO = "Local do pagamento deve ter no máximo 100 caracteres";
 export const MSG_COMPONENTE_INVALIDO = "Multa, juros e desconto devem ser valores maiores ou iguais a zero";
 export const MSG_VALOR_PAGO_NEGATIVO = "O desconto não pode ser maior que o valor a pagar";
 export const MSG_ALUGUEL_JA_PAGO = "Lançamento já está pago";
@@ -150,4 +152,20 @@ export function aplicarPercentual(valor: number, percentual: number): number {
 export function mesMinimoReajuste(ultimoReajuste: string | null, inicio: string): string {
   const base = ultimoReajuste ?? inicio;
   return somarMeses(`${base.slice(0, 7)}-01`, 12);
+}
+
+/** Forma de pagamento da baixa: opcional (null/vazio = não informada). */
+export function validarFormaPagamento(valor: unknown): FormaPagamento | null {
+  if (valor === undefined || valor === null || valor === "") return null;
+  if (!FORMAS_PAGAMENTO.includes(valor as FormaPagamento)) throw new ApiError(MSG_FORMA_PAGAMENTO_INVALIDA);
+  return valor as FormaPagamento;
+}
+
+/** Local do pagamento (nome do banco ou "Em espécie"): texto livre opcional, até 100 caracteres. */
+export function validarLocalPagamento(valor: unknown): string | null {
+  if (valor === undefined || valor === null) return null;
+  if (typeof valor !== "string") throw new ApiError(MSG_LOCAL_PAGAMENTO_LONGO);
+  const texto = valor.trim().replace(/\s+/g, " ");
+  if (texto.length > 100) throw new ApiError(MSG_LOCAL_PAGAMENTO_LONGO);
+  return texto || null;
 }
