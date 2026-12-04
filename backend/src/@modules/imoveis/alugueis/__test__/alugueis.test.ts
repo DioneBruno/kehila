@@ -270,6 +270,46 @@ describe("Gerar lançamentos de aluguel", () => {
     expect(vivos[0].uuid).not.toBe(a.uuid);
   });
 
+  describe("gerar até o fim do contrato", () => {
+    test("gera todas as competências do início ao fim com o vencimento de cada uma, sem limite de mês seguinte", async () => {
+      const c = await contrato(companyUuid, { inicio: "2026-03-15", fim: "2027-03-14", dia: 31, modo: "mes_seguinte", valor: 2000 });
+      const r = await gerar.ateFimDoContrato({ companyUuid, userUuid, contratoUuid: c });
+      expect(r).toEqual({ criados: 12, existentes: 0 });
+      const lista = await alugueis();
+      expect(lista.map((a: any) => a.competencia_txt)).toEqual([
+        "2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01", "2026-07-01", "2026-08-01",
+        "2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01",
+      ]);
+      // dia 31, mês seguinte: competência 2026-03 vence 30/04; 2027-01 vence 28/02
+      expect(lista[0].vencimento_txt).toBe("2026-04-30");
+      expect(lista[10].vencimento_txt).toBe("2027-02-28");
+      expect(lista.every((a: any) => a.valor_num === 2000 && a.multa === 3.5 && a.juros === 1.25 && a.desconto === 5)).toBe(true);
+      expect(lista[0].criado_por_uuid).toBe(userUuid);
+    });
+
+    test("mantém os já gerados (inclusive pagos) e gerar de novo só conta", async () => {
+      const c = await contrato(companyUuid, { inicio: "2026-03-15", fim: "2027-03-14" });
+      const a = await gerar.porContrato({ companyUuid, hoje: HOJE, contratoUuid: c, competencia: "2026-11" });
+      await dataSource.query(`UPDATE imovel_alugueis SET valor = 1234, pago_em = '2026-11-10', valor_pago = 1234 WHERE uuid = $1`, [a.uuid]);
+      expect(await gerar.ateFimDoContrato({ companyUuid, contratoUuid: c })).toEqual({ criados: 11, existentes: 1 });
+      expect(await gerar.ateFimDoContrato({ companyUuid, contratoUuid: c })).toEqual({ criados: 0, existentes: 12 });
+      const lista = await alugueis();
+      expect(lista).toHaveLength(12);
+      expect(lista.find((x: any) => x.uuid === a.uuid).valor_num).toBe(1234);
+    });
+
+    test("só contrato vigente (409); outra empresa ou uuid inválido -> 404", async () => {
+      const encerrado = await contrato(companyUuid, { status: "encerrado", encerradoEm: "2026-09-15" });
+      const e = await erro(gerar.ateFimDoContrato({ companyUuid, contratoUuid: encerrado }));
+      expect(e.message).toBe("Contrato não está vigente");
+      expect(e.statusCode ?? e.status).toBe(409);
+      const c = await contrato(companyUuid);
+      expect((await erro(gerar.ateFimDoContrato({ companyUuid: companyUuidB, contratoUuid: c }))).statusCode).toBe(404);
+      expect((await erro(gerar.ateFimDoContrato({ companyUuid, contratoUuid: "lixo" }))).statusCode).toBe(404);
+      expect(await alugueis()).toHaveLength(0);
+    });
+  });
+
   describe("baixa, edição e exclusão", () => {
     const status = (e: any) => e.statusCode ?? e.status;
 

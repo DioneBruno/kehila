@@ -6,6 +6,8 @@ import { VencimentoCompetencia } from "../../shared/imoveis.tipos";
 export type ContratoParaGerar = {
   uuid: string;
   inicio: string;
+  fim: string;
+  status: string;
   encerradoEm: string | null;
   valorAluguel: number;
   diaVencimento: number;
@@ -18,13 +20,15 @@ export type ContratoParaGerar = {
 export type AluguelNovo = { contratoUuid: string; competencia: string; vencimento: string; valor: number };
 
 const COLUNAS_CONTRATO = `
-  uuid, inicio::text AS inicio, encerrado_em::text AS encerrado_em, valor_aluguel::float8 AS valor_aluguel,
+  uuid, inicio::text AS inicio, fim::text AS fim, status, encerrado_em::text AS encerrado_em, valor_aluguel::float8 AS valor_aluguel,
   dia_vencimento, vencimento_competencia, multa_atraso_pct::float8 AS multa_atraso_pct,
   juros_mes_pct::float8 AS juros_mes_pct, desconto_pontualidade_pct::float8 AS desconto_pontualidade_pct`;
 
 const paraContrato = (r: any): ContratoParaGerar => ({
   uuid: r.uuid,
   inicio: r.inicio,
+  fim: r.fim,
+  status: r.status,
   encerradoEm: r.encerrado_em,
   valorAluguel: r.valor_aluguel,
   diaVencimento: r.dia_vencimento,

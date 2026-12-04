@@ -1,8 +1,9 @@
 import { ApiError } from "src/@modules/shared/apiError";
-import { MSG_CONTRATO_NAO_ENCONTRADO } from "../../contratos/contrato.entity";
+import { MSG_CONTRATO_NAO_ENCONTRADO, MSG_CONTRATO_NAO_VIGENTE } from "../../contratos/contrato.entity";
 import { garantirUuid } from "../../shared/garantirUuid";
 import {
   competenciaDoMesVencimento,
+  competenciasDoContrato,
   MSG_COMPETENCIA_FORA_CONTRATO,
   MSG_COMPETENCIA_INVALIDA,
   MSG_MES_VENCIMENTO_INVALIDO,
@@ -14,6 +15,7 @@ import {
 import { GerarAlugueisRepository } from "./gerarAlugueisRepository";
 
 export type GerarEmLoteInput = { companyUuid: string; userUuid?: string | null; hoje: string; mesVencimento: unknown };
+export type GerarAteFimInput = { companyUuid: string; userUuid?: string | null; contratoUuid: unknown };
 export type GerarPorContratoInput = { companyUuid: string; userUuid?: string | null; hoje: string; contratoUuid: unknown; competencia: unknown };
 
 const mesDe = (data: string) => `${data.slice(0, 7)}-01`;
@@ -44,6 +46,31 @@ export class GerarAlugueisUsecase {
         if (uuid) criados++;
       }
       return { criados, existentes: elegiveis - criados };
+    });
+  }
+
+  /**
+   * Gera de uma vez os lançamentos de todas as competências do contrato vigente, do início até o fim
+   * (sem o limite de "vence até o mês seguinte"); as que já existem são mantidas e só contadas.
+   */
+  async ateFimDoContrato(input: GerarAteFimInput): Promise<{ criados: number; existentes: number }> {
+    const contratoUuid = garantirUuid(input.contratoUuid, MSG_CONTRATO_NAO_ENCONTRADO);
+    return this.repo.transacao(async (manager) => {
+      const contrato = await this.repo.travarContrato(manager, input.companyUuid, contratoUuid);
+      if (!contrato) throw new ApiError(MSG_CONTRATO_NAO_ENCONTRADO, 404);
+      if (contrato.status !== "vigente") throw new ApiError(MSG_CONTRATO_NAO_VIGENTE, 409);
+      const competencias = competenciasDoContrato(contrato.inicio, contrato.fim);
+      let criados = 0;
+      for (const competencia of competencias) {
+        const uuid = await this.repo.inserir(manager, input.companyUuid, input.userUuid ?? null, contrato, {
+          contratoUuid,
+          competencia,
+          vencimento: vencimentoDaCompetencia(competencia, contrato.diaVencimento, contrato.vencimentoCompetencia),
+          valor: contrato.valorAluguel,
+        });
+        if (uuid) criados++;
+      }
+      return { criados, existentes: competencias.length - criados };
     });
   }
 

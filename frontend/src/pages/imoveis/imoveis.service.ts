@@ -782,6 +782,24 @@ export class ImoveisService {
     }
   }
 
+  async gerarAlugueisAteFimDoContrato(uuid: string) {
+    try {
+      this.$q.loading.show();
+      const { criados, existentes } = (await this.$contratoHttp.gerarAlugueisAteFim(uuid)).data;
+      this.$q.notify({
+        type: criados ? "positive" : "info",
+        message: criados
+          ? `${criados} lançamento(s) gerado(s)${existentes ? `; ${existentes} já existia(m)` : ""}`
+          : "Todos os lançamentos até o fim do contrato já existiam",
+      });
+      return { criados, existentes };
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
   async listarAlugueis(filtro: ListarAlugueisFiltro) {
     try {
       const response = await this.$aluguelHttp.listar(filtro);

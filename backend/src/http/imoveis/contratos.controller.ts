@@ -150,6 +150,12 @@ export class ContratosController {
     return res.status(data.criado ? 201 : 200).json({ success: true, data });
   }
 
+  @Post(":uuid/alugueis/ate-fim")
+  async gerarAlugueisAteFim(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
+    const data = await this.gerarAlugueisUsecase.ateFimDoContrato({ companyUuid: req.companyUuid, userUuid: req.userUuid, contratoUuid: uuid });
+    return res.status(201).json({ success: true, data });
+  }
+
   @Post(":uuid/reajuste")
   async reajustar(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
     const data = await this.aplicarReajusteUsecase.execute({

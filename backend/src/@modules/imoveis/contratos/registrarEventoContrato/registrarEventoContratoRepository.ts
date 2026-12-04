@@ -3,6 +3,7 @@ import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { ContratoEventoTipo, ContratoStatus, MultaRescisoriaTipo } from "../../shared/imoveis.tipos";
 import { MSG_CONTRATO_NAO_ENCONTRADO, MSG_CONTRATO_NAO_VIGENTE } from "../contrato.entity";
+import { competenciasDoContrato, somarMeses } from "../../alugueis/aluguel.entity";
 
 export type ContratoAtual = {
   uuid: string;
@@ -80,6 +81,28 @@ export class RegistrarEventoContratoRepository {
           `UPDATE imovel_contratos SET fim = COALESCE($1::date, fim), valor_aluguel = COALESCE($2::numeric, valor_aluguel), updated_at = now()
            WHERE uuid = $3 AND company_uuid = $4`,
           [e.fimNovo, e.valorNovo, contratoUuid, companyUuid],
+        );
+      }
+
+      // Lançamentos já gerados à frente e não pagos acompanham o contrato:
+      // saem os que ficaram depois do encerramento/novo fim e o novo valor vale a partir do mês do evento.
+      const primeiraForaDoContrato = e.statusNovo
+        ? somarMeses(`${e.data.slice(0, 7)}-01`, 1)
+        : e.fimNovo
+          ? somarMeses(competenciasDoContrato(atual.inicio, e.fimNovo).at(-1) ?? `${atual.inicio.slice(0, 7)}-01`, 1)
+          : null;
+      if (primeiraForaDoContrato) {
+        await manager.query(
+          `UPDATE imovel_alugueis SET deleted_at = now(), updated_at = now()
+           WHERE contrato_uuid = $1 AND company_uuid = $2 AND pago_em IS NULL AND deleted_at IS NULL AND competencia >= $3::date`,
+          [contratoUuid, companyUuid, primeiraForaDoContrato],
+        );
+      }
+      if (e.valorNovo !== null) {
+        await manager.query(
+          `UPDATE imovel_alugueis SET valor = $1, updated_at = now()
+           WHERE contrato_uuid = $2 AND company_uuid = $3 AND pago_em IS NULL AND deleted_at IS NULL AND competencia >= date_trunc('month', $4::date)`,
+          [e.valorNovo, contratoUuid, companyUuid, e.data],
         );
       }
       return eventoUuid;

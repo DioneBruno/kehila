@@ -159,6 +159,11 @@ export class ContratoHttp {
     return this.http.get(`imoveis/contratos/${uuid}/eventos`);
   }
 
+  /** Gera de uma vez os lançamentos de todas as competências até o fim do contrato; os existentes são mantidos. */
+  async gerarAlugueisAteFim(uuid: string): Promise<{ data: { criados: number; existentes: number } }> {
+    return this.http.post(`imoveis/contratos/${uuid}/alugueis/ate-fim`, {});
+  }
+
   async calcularMultaRescisoria(
     uuid: string,
     data: string,

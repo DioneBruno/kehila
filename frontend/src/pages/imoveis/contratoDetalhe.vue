@@ -207,6 +207,17 @@
                   :disable="!mesGerarValido"
                   @click="gerarMes"
                 />
+                <q-btn
+                  v-if="contrato.status === 'vigente'"
+                  outline
+                  no-caps
+                  color="primary"
+                  icon="playlist_add"
+                  label="Gerar até o fim"
+                  @click="gerarAteFim"
+                >
+                  <q-tooltip>Gera todos os aluguéis até {{ formatarData(contrato.fim) }}</q-tooltip>
+                </q-btn>
               </div>
               <q-btn
                 flat
@@ -336,6 +347,13 @@ import ContratoReajusteDialog from "./contratoReajusteDialog.vue";
 import ContratoEventoDialog from "./contratoEventoDialog.vue";
 import ContratoForm, { contratoFormParaEdicao, novoContratoForm } from "./contratoForm.vue";
 import { hoje } from "./contaForm.vue";
+
+/** Último dia do mês seguinte a hoje, 'YYYY-MM-DD'. */
+function fimDoMesSeguinte(): string {
+  const [ano, mes] = hoje().split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(ano, mes + 1, 0));
+  return d.toISOString().slice(0, 10);
+}
 import {
   ImoveisService,
   corAluguelSituacao,
@@ -395,10 +413,21 @@ export default defineComponent({
       const r = await $service.listarAlugueis({
         contratoUuid: uuid.value,
         ordem: "recentes",
+        // Os gerados até o fim do contrato não tomam a lista: só os que vencem até o mês seguinte ("Ver todos" mostra o resto).
+        vencimentoAte: fimDoMesSeguinte(),
         pagina: 1,
         porPagina: 12,
       });
       data.alugueis = r?.itens ?? [];
+    }
+
+    async function gerarAteFim() {
+      const contrato = data.contrato;
+      if (!contrato) return;
+      const ok = await $service.confirmar(
+        `Gerar os aluguéis de todos os meses até o fim do contrato (${formatarData(contrato.fim)})? Os lançamentos que já existem não mudam.`,
+      );
+      if (ok && (await $service.gerarAlugueisAteFimDoContrato(uuid.value))) await carregarAlugueis();
     }
 
     async function gerarMes() {
@@ -454,6 +483,7 @@ export default defineComponent({
       carregarAlugueis,
       mesGerarValido,
       gerarMes,
+      gerarAteFim,
       corAluguelSituacao,
       labelAluguelSituacao,
       labelCompetencia,

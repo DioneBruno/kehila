@@ -47,6 +47,22 @@ export function somarMeses(mes: string, n: number): string {
   return `${Math.floor(total / 12)}-${pad((total % 12) + 1)}-01`;
 }
 
+/**
+ * Competências do contrato de `inicio` a `fim` (datas 'YYYY-MM-DD'): uma por período mensal que começa até o fim.
+ * O período de cada competência começa no dia do início (último dia do mês se ele não tiver esse dia).
+ * Ex.: 15/03/2026 a 14/03/2027 -> 2026-03 ... 2027-02 (12 competências).
+ */
+export function competenciasDoContrato(inicio: string, fim: string): string[] {
+  const dia = Number(inicio.slice(8, 10));
+  const lista: string[] = [];
+  for (let c = `${inicio.slice(0, 7)}-01`; ; c = somarMeses(c, 1)) {
+    const ultimoDia = new Date(Date.UTC(Number(c.slice(0, 4)), Number(c.slice(5, 7)), 0)).getUTCDate();
+    const inicioPeriodo = `${c.slice(0, 8)}${pad(Math.min(dia, ultimoDia))}`;
+    if (inicioPeriodo > fim) return lista;
+    lista.push(c);
+  }
+}
+
 /** Dia de vencimento no mês da competência (`mesmo_mes`) ou no seguinte; mês sem o dia usa o último dia. */
 export function vencimentoDaCompetencia(competencia: string, diaVencimento: number, modo: VencimentoCompetencia): string {
   const mes = somarMeses(competencia, modo === "mes_seguinte" ? 1 : 0);

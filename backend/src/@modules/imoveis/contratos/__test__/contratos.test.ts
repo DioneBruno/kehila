@@ -23,6 +23,8 @@ import {
   MSG_VENCIMENTO_COMPETENCIA_INVALIDO,
 } from "../contrato.entity";
 import { RegistrarEventoContratoRepository } from "../registrarEventoContrato/registrarEventoContratoRepository";
+import { GerarAlugueisUsecase } from "../../alugueis/gerarAlugueis/gerarAlugueis.usecase";
+import { GerarAlugueisRepository } from "../../alugueis/gerarAlugueis/gerarAlugueisRepository";
 
 const companyUuid = "b0a30000-0000-4000-8000-000000000a01";
 const companyUuidB = "b0a30000-0000-4000-8000-000000000b01";
@@ -40,6 +42,7 @@ let incluir: IncluirContratoUsecase;
 let alterar: AlterarContratoUsecase;
 let registrar: RegistrarEventoContratoUsecase;
 let query: ImoveisQuery;
+let gerarAlugueis: GerarAlugueisUsecase;
 
 let dono: string;
 let inquilino: string;
@@ -132,10 +135,11 @@ describe("Contratos do módulo imóveis", () => {
     alterar = new AlterarContratoUsecase(new AlterarContratoRepository(connections));
     registrar = new RegistrarEventoContratoUsecase(new RegistrarEventoContratoRepository(connections));
     query = new ImoveisQuery(connections);
+    gerarAlugueis = new GerarAlugueisUsecase(new GerarAlugueisRepository(connections));
   });
 
   const limpar = async () => {
-    for (const tabela of ["imovel_contrato_eventos", "imovel_contratos", "imovel_imoveis", "imovel_pessoas"]) {
+    for (const tabela of ["imovel_alugueis", "imovel_contrato_eventos", "imovel_contratos", "imovel_imoveis", "imovel_pessoas"]) {
       await dataSource.query(`DELETE FROM ${tabela} WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     }
   };
@@ -376,6 +380,59 @@ describe("Contratos do módulo imóveis", () => {
       await alterar.execute({ companyUuid, uuid, multaRescisoriaTipo: "percentual", multaRescisoriaMeses: 4, multaRescisoriaPct: 10 });
       await alterar.execute({ companyUuid, uuid, multaRescisoriaTipo: null, multaRescisoriaMeses: null, multaRescisoriaPct: null });
       expect(await multaRescisoria(uuid)).toEqual({ tipo: null, meses: null, pct: null });
+    });
+  });
+
+  describe("Lançamentos gerados à frente acompanham os eventos", () => {
+    /** Competências vivas -> { valor, pago }. Contrato base: 15/03/2026 a 14/03/2027, aluguel 2000. */
+    const lancamentos = async (contratoUuid: string) =>
+      Object.fromEntries(
+        (
+          await dataSource.query(
+            `SELECT TO_CHAR(competencia, 'YYYY-MM') AS c, valor::float8 AS valor, pago_em IS NOT NULL AS pago
+             FROM imovel_alugueis WHERE contrato_uuid = $1 AND deleted_at IS NULL ORDER BY competencia`,
+            [contratoUuid],
+          )
+        ).map((r: any) => [r.c, { valor: r.valor, pago: r.pago }]),
+      );
+    const pagar = (contratoUuid: string, competencia: string) =>
+      dataSource.query(
+        `UPDATE imovel_alugueis SET pago_em = '2026-10-10', valor_pago = valor WHERE contrato_uuid = $1 AND competencia = $2 AND deleted_at IS NULL`,
+        [contratoUuid, competencia],
+      );
+
+    test("Rescisão remove os não pagos depois do mês da rescisão e mantém os pagos", async () => {
+      const { uuid } = await incluir.execute(base());
+      await gerarAlugueis.ateFimDoContrato({ companyUuid, contratoUuid: uuid });
+      await pagar(uuid, "2026-12-01");
+      await registrar.execute(evento(uuid, { tipo: "rescisao", data: "2026-09-20" }));
+      expect(Object.keys(await lancamentos(uuid))).toEqual([
+        "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-12",
+      ]);
+    });
+
+    test("Aditivo com novo valor atualiza os não pagos a partir do mês do evento", async () => {
+      const { uuid } = await incluir.execute(base());
+      await gerarAlugueis.ateFimDoContrato({ companyUuid, contratoUuid: uuid });
+      await pagar(uuid, "2026-11-01");
+      await registrar.execute(evento(uuid, { tipo: "aditivo", data: "2026-10-05", valorNovo: 2500 }));
+      const l = await lancamentos(uuid);
+      expect(l["2026-09"]).toEqual({ valor: 2000, pago: false });
+      expect(l["2026-10"]).toEqual({ valor: 2500, pago: false });
+      expect(l["2026-11"]).toEqual({ valor: 2000, pago: true });
+      expect(l["2027-02"]).toEqual({ valor: 2500, pago: false });
+    });
+
+    test("Aditivo encurtando o fim remove os não pagos que ficaram fora; renovação deixa gerar os novos meses", async () => {
+      const { uuid } = await incluir.execute(base());
+      await gerarAlugueis.ateFimDoContrato({ companyUuid, contratoUuid: uuid });
+      await registrar.execute(evento(uuid, { tipo: "aditivo", data: "2026-06-01", fimNovo: "2026-12-14" }));
+      expect(Object.keys(await lancamentos(uuid)).at(-1)).toBe("2026-11");
+      expect(Object.keys(await lancamentos(uuid))).toHaveLength(9);
+
+      await registrar.execute(evento(uuid, { tipo: "renovacao", data: "2026-11-01", fimNovo: "2027-12-14" }));
+      expect(await gerarAlugueis.ateFimDoContrato({ companyUuid, contratoUuid: uuid })).toEqual({ criados: 12, existentes: 9 });
+      expect(Object.keys(await lancamentos(uuid)).at(-1)).toBe("2027-11");
     });
   });
 

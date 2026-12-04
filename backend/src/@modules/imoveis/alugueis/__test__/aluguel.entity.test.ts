@@ -2,6 +2,7 @@ import {
   aplicarPercentual,
   calcularBaixa,
   competenciaDoMesVencimento,
+  competenciasDoContrato,
   mesMinimoReajuste,
   MSG_COMPONENTE_INVALIDO,
   MSG_PERCENTUAL_INVALIDO,
@@ -129,5 +130,24 @@ describe("reajuste", () => {
   });
   it("msgReajusteAntesDeUmAno formata MM/AAAA", () => {
     expect(msgReajusteAntesDeUmAno("2027-01-01")).toBe("Reajuste só é permitido a partir de 01/2027");
+  });
+});
+
+describe("competenciasDoContrato", () => {
+  it("15/03/2026 a 14/03/2027: 12 competências, de 2026-03 a 2027-02", () => {
+    const c = competenciasDoContrato("2026-03-15", "2027-03-14");
+    expect(c).toHaveLength(12);
+    expect(c[0]).toBe("2026-03-01");
+    expect(c.at(-1)).toBe("2027-02-01");
+  });
+  it("01/03/2026 a 28/02/2027: 12 competências", () => {
+    expect(competenciasDoContrato("2026-03-01", "2027-02-28")).toHaveLength(12);
+  });
+  it("fim no dia do início do período conta o período", () => {
+    expect(competenciasDoContrato("2026-03-15", "2026-04-15")).toEqual(["2026-03-01", "2026-04-01"]);
+  });
+  it("início no dia 31: meses curtos usam o último dia", () => {
+    expect(competenciasDoContrato("2026-01-31", "2026-03-30")).toEqual(["2026-01-01", "2026-02-01"]);
+    expect(competenciasDoContrato("2026-01-31", "2026-03-31")).toEqual(["2026-01-01", "2026-02-01", "2026-03-01"]);
   });
 });
