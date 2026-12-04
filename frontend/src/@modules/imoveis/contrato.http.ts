@@ -10,6 +10,8 @@ export type GarantiaTipo =
   | "nenhuma";
 export type ContratoStatus = "vigente" | "encerrado" | "rescindido";
 export type VencimentoCompetencia = "mesmo_mes" | "mes_seguinte";
+/** "meses": N meses de aluguel; "percentual": % sobre os aluguéis que ainda faltam até o fim do contrato. */
+export type MultaRescisoriaTipo = "meses" | "percentual";
 /** Eventos que o usuário registra pelo diálogo genérico; "reajuste" tem fluxo próprio. */
 export type ContratoEventoManualTipo = "renovacao" | "aditivo" | "encerramento" | "rescisao";
 export type ContratoEventoTipo = ContratoEventoManualTipo | "reajuste";
@@ -35,7 +37,9 @@ export type Contrato = {
   multaAtrasoPct: number;
   jurosMesPct: number;
   descontoPontualidadePct: number | null;
+  multaRescisoriaTipo: MultaRescisoriaTipo | null;
   multaRescisoriaMeses: number | null;
+  multaRescisoriaPct: number | null;
   garantiaTipo: GarantiaTipo;
   garantiaValor: number | null;
   status: ContratoStatus;
@@ -54,6 +58,8 @@ export type ContratoEvento = {
   valorAnterior: number | null;
   valorNovo: number | null;
   percentual: number | null;
+  /** Multa rescisória cobrada (só em rescisão). */
+  multaValor: number | null;
   fimAnterior: string | null;
   fimNovo: string | null;
   criadoPorUuid: string | null;
@@ -72,7 +78,9 @@ export type ContratoEditavelInput = {
   multaAtrasoPct?: number;
   jurosMesPct?: number;
   descontoPontualidadePct?: number | null;
+  multaRescisoriaTipo?: MultaRescisoriaTipo | null;
   multaRescisoriaMeses?: number | null;
+  multaRescisoriaPct?: number | null;
   garantiaTipo?: GarantiaTipo;
   garantiaValor?: number | null;
   fiadorUuid?: string | null;
@@ -93,6 +101,21 @@ export type ContratoEventoInput = {
   descricao: string;
   valorNovo?: number | null;
   fimNovo?: string | null;
+  /** Só na rescisão; ausente, o backend usa a multa calculada pelo contrato. */
+  multaValor?: number | null;
+};
+
+/** Multa rescisória sugerida para uma data de rescisão. */
+export type CalculoMultaRescisoria = {
+  tipo: MultaRescisoriaTipo | null;
+  meses: number | null;
+  pct: number | null;
+  valorAluguel: number;
+  mesesRestantes: number;
+  duracaoMeses: number;
+  /** Soma dos aluguéis que faltam até o fim: base da multa percentual. */
+  valorRestante: number;
+  multaValor: number;
 };
 
 export type ReajusteInput = { percentual: number; data: string; descricao?: string | null };
@@ -134,6 +157,13 @@ export class ContratoHttp {
 
   async listarEventos(uuid: string): Promise<{ data: ContratoEvento[] }> {
     return this.http.get(`imoveis/contratos/${uuid}/eventos`);
+  }
+
+  async calcularMultaRescisoria(
+    uuid: string,
+    data: string,
+  ): Promise<{ data: CalculoMultaRescisoria }> {
+    return this.http.get(`imoveis/contratos/${uuid}/multa-rescisoria`, { params: { data } });
   }
 
   async registrarEvento(

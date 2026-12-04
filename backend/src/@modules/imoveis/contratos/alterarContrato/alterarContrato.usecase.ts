@@ -1,11 +1,12 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { textoOpcional } from "../../pessoas/pessoa.entity";
 import { garantirUuid } from "../../shared/garantirUuid";
-import { GarantiaTipo, IndiceReajuste, VencimentoCompetencia } from "../../shared/imoveis.tipos";
+import { GarantiaTipo, IndiceReajuste, MultaRescisoriaTipo, VencimentoCompetencia } from "../../shared/imoveis.tipos";
 import {
   mesDoInicio,
   MSG_CONTRATO_NAO_ENCONTRADO,
   resolverFiador,
+  resolverMultaRescisoria,
   validarData,
   validarDescontoPontualidade,
   validarDiaVencimento,
@@ -16,7 +17,6 @@ import {
   validarJurosMes,
   validarMesReajuste,
   validarMultaAtraso,
-  validarMultaRescisoria,
   validarVencimentoCompetencia,
 } from "../contrato.entity";
 import { AlterarContratoColunas, AlterarContratoRepository, ContratoParaAlterar } from "./alterarContratoRepository";
@@ -37,7 +37,9 @@ export type AlterarContratoInput = {
   multaAtrasoPct?: number;
   jurosMesPct?: number;
   descontoPontualidadePct?: number | null;
+  multaRescisoriaTipo?: MultaRescisoriaTipo | null;
   multaRescisoriaMeses?: number | null;
+  multaRescisoriaPct?: number | null;
   garantiaTipo?: GarantiaTipo;
   garantiaValor?: number | null;
   fiadorUuid?: string | null;
@@ -75,7 +77,6 @@ export class AlterarContratoUsecase {
       multa_atraso_pct: input.multaAtrasoPct === undefined ? undefined : validarMultaAtraso(input.multaAtrasoPct),
       juros_mes_pct: input.jurosMesPct === undefined ? undefined : validarJurosMes(input.jurosMesPct),
       desconto_pontualidade_pct: input.descontoPontualidadePct === undefined ? undefined : validarDescontoPontualidade(input.descontoPontualidadePct),
-      multa_rescisoria_meses: input.multaRescisoriaMeses === undefined ? undefined : validarMultaRescisoria(input.multaRescisoriaMeses),
       garantia_tipo: garantiaTipo,
       garantia_valor: input.garantiaValor === undefined ? undefined : validarGarantiaValor(input.garantiaValor),
       observacoes: opcional(input.observacoes),
@@ -94,6 +95,27 @@ export class AlterarContratoUsecase {
         const tipoFinal = garantiaTipo ?? atual.garantiaTipo;
         const fiador = input.fiadorUuid !== undefined ? input.fiadorUuid : atual.fiadorUuid;
         colunas.fiador_uuid = resolverFiador(tipoFinal, fiador, atual.inquilinoUuid);
+      }
+
+      // Multa rescisória: o que não veio mantém o atual; sem tipo, meses/percentual informados definem o tipo.
+      const { multaRescisoriaTipo: tipo, multaRescisoriaMeses: meses, multaRescisoriaPct: pct } = input;
+      if (tipo !== undefined || meses !== undefined || pct !== undefined) {
+        let tipoInferido: unknown = tipo;
+        if (tipo === undefined) {
+          if (meses !== undefined && meses !== null) tipoInferido = "meses";
+          else if (pct !== undefined && pct !== null) tipoInferido = "percentual";
+          // null no valor do tipo atual limpa a multa
+          else if ((meses === null && atual.multaRescisoriaTipo === "meses") || (pct === null && atual.multaRescisoriaTipo === "percentual")) tipoInferido = null;
+          else tipoInferido = atual.multaRescisoriaTipo;
+        }
+        const multa = resolverMultaRescisoria(
+          tipoInferido,
+          meses !== undefined ? meses : atual.multaRescisoriaMeses,
+          pct !== undefined ? pct : atual.multaRescisoriaPct,
+        );
+        colunas.multa_rescisoria_tipo = multa.tipo;
+        colunas.multa_rescisoria_meses = multa.meses;
+        colunas.multa_rescisoria_pct = multa.pct;
       }
       return colunas;
     };

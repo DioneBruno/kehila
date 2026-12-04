@@ -16,7 +16,12 @@ import { IncluirContratoRepository } from "../incluirContrato/incluirContratoRep
 import { AlterarContratoUsecase } from "../alterarContrato/alterarContrato.usecase";
 import { AlterarContratoRepository } from "../alterarContrato/alterarContratoRepository";
 import { RegistrarEventoContratoUsecase } from "../registrarEventoContrato/registrarEventoContrato.usecase";
-import { MSG_VENCIMENTO_COMPETENCIA_INVALIDO } from "../contrato.entity";
+import {
+  MSG_INFORME_MULTA_RESCISORIA_PCT,
+  MSG_MULTA_RESCISORIA_PCT_INVALIDO,
+  MSG_MULTA_RESCISORIA_VALOR_INVALIDO,
+  MSG_VENCIMENTO_COMPETENCIA_INVALIDO,
+} from "../contrato.entity";
 import { RegistrarEventoContratoRepository } from "../registrarEventoContrato/registrarEventoContratoRepository";
 
 const companyUuid = "b0a30000-0000-4000-8000-000000000a01";
@@ -50,6 +55,13 @@ const linhaContrato = async (uuid: string) =>
       `SELECT status, valor_aluguel::float8 AS valor, TO_CHAR(fim, 'YYYY-MM-DD') AS fim, TO_CHAR(encerrado_em, 'YYYY-MM-DD') AS "encerradoEm",
               mes_reajuste, multa_atraso_pct::float8 AS multa, juros_mes_pct::float8 AS juros, observacoes, fiador_uuid
        FROM imovel_contratos WHERE uuid = $1`,
+      [uuid],
+    )
+  )[0];
+const multaRescisoria = async (uuid: string) =>
+  (
+    await dataSource.query(
+      `SELECT multa_rescisoria_tipo AS tipo, multa_rescisoria_meses::float8 AS meses, multa_rescisoria_pct::float8 AS pct FROM imovel_contratos WHERE uuid = $1`,
       [uuid],
     )
   )[0];
@@ -257,6 +269,113 @@ describe("Contratos do módulo imóveis", () => {
       await expect(incluir.execute(base({ inquilinoUuid: inquilino2 }))).rejects.toMatchObject({ message: MSG_NAO_LIVRE, statusCode: 409 });
       expect(await vigentes(imovel)).toBe(1);
       expect((await linhaContrato(uuid)).status).toBe("vigente");
+    });
+  });
+
+  describe("Multa rescisória", () => {
+    test("Inclui sem multa, por meses, por percentual e (cliente antigo) só com meses", async () => {
+      const semMulta = (await incluir.execute(base())).uuid;
+      expect(await multaRescisoria(semMulta)).toEqual({ tipo: null, meses: null, pct: null });
+      await registrar.execute(evento(semMulta, { tipo: "rescisao", data: "2026-09-30" }));
+
+      const porMeses = (await incluir.execute(base({ multaRescisoriaTipo: "meses", multaRescisoriaMeses: 3, multaRescisoriaPct: 10 }))).uuid;
+      expect(await multaRescisoria(porMeses)).toEqual({ tipo: "meses", meses: 3, pct: null });
+      await registrar.execute(evento(porMeses, { tipo: "rescisao", data: "2026-09-30" }));
+
+      const porPct = (await incluir.execute(base({ multaRescisoriaTipo: "percentual", multaRescisoriaPct: 20 }))).uuid;
+      expect(await multaRescisoria(porPct)).toEqual({ tipo: "percentual", meses: null, pct: 20 });
+      const c = await query.buscarContrato(companyUuid, porPct);
+      expect(c).toMatchObject({ multaRescisoriaTipo: "percentual", multaRescisoriaMeses: null, multaRescisoriaPct: 20 });
+      await registrar.execute(evento(porPct, { tipo: "rescisao", data: "2026-09-30" }));
+
+      const legado = (await incluir.execute(base({ multaRescisoriaMeses: 2 }))).uuid;
+      expect(await multaRescisoria(legado)).toEqual({ tipo: "meses", meses: 2, pct: null });
+    });
+
+    test("Inclui com percentual ausente ou fora de 0-100 -> erro sem gravar", async () => {
+      await expect(incluir.execute(base({ multaRescisoriaTipo: "percentual" }))).rejects.toMatchObject({
+        message: MSG_INFORME_MULTA_RESCISORIA_PCT,
+        statusCode: 400,
+      });
+      await expect(incluir.execute(base({ multaRescisoriaTipo: "percentual", multaRescisoriaPct: 150 }))).rejects.toMatchObject({
+        message: MSG_MULTA_RESCISORIA_PCT_INVALIDO,
+      });
+      expect(await vigentes(imovel)).toBe(0);
+    });
+
+    const multaDoEvento = async (contratoUuid: string) =>
+      (await dataSource.query(`SELECT tipo, multa_valor::float8 AS multa FROM imovel_contrato_eventos WHERE contrato_uuid = $1`, [contratoUuid]))[0];
+
+    test("Rescisão grava a multa calculada: % sobre os aluguéis que faltam; por meses; sem multa fica nula", async () => {
+      // contrato 15/03/2026 a 14/03/2027, aluguel 2000: em 15/09/2026 faltam 6 meses = 12000
+      const porPct = (await incluir.execute(base({ multaRescisoriaTipo: "percentual", multaRescisoriaPct: 20 }))).uuid;
+      expect(await query.calcularMultaRescisoria(companyUuid, porPct, "2026-09-15")).toMatchObject({
+        tipo: "percentual",
+        mesesRestantes: 6,
+        valorRestante: 12000,
+        multaValor: 2400,
+      });
+      await registrar.execute(evento(porPct, { tipo: "rescisao", data: "2026-09-15" }));
+      expect(await multaDoEvento(porPct)).toEqual({ tipo: "rescisao", multa: 2400 });
+      expect((await query.listarEventosContrato(companyUuid, porPct))?.[0].multaValor).toBe(2400);
+
+      const porMeses = (await incluir.execute(base({ multaRescisoriaTipo: "meses", multaRescisoriaMeses: 3 }))).uuid;
+      await registrar.execute(evento(porMeses, { tipo: "rescisao", data: "2026-09-15" }));
+      // 3 aluguéis proporcionais: faltam 6 de 12 meses
+      expect(await multaDoEvento(porMeses)).toEqual({ tipo: "rescisao", multa: 3000 });
+
+      const semMulta = (await incluir.execute(base())).uuid;
+      expect((await query.calcularMultaRescisoria(companyUuid, semMulta, "2026-09-15"))?.multaValor).toBe(0);
+      await registrar.execute(evento(semMulta, { tipo: "rescisao", data: "2026-09-15" }));
+      expect(await multaDoEvento(semMulta)).toEqual({ tipo: "rescisao", multa: null });
+
+      expect(await query.calcularMultaRescisoria(companyUuidB, semMulta, "2026-09-15")).toBeNull();
+    });
+
+    test("Rescisão aceita a multa informada (inclusive 0), rejeita negativa e ignora multa em outros eventos", async () => {
+      const { uuid } = await incluir.execute(base({ multaRescisoriaTipo: "meses", multaRescisoriaMeses: 3 }));
+      await expect(registrar.execute(evento(uuid, { tipo: "rescisao", data: "2026-09-15", multaValor: -1 }))).rejects.toMatchObject({
+        message: MSG_MULTA_RESCISORIA_VALOR_INVALIDO,
+      });
+      expect((await linhaContrato(uuid)).status).toBe("vigente");
+
+      await registrar.execute(evento(uuid, { tipo: "aditivo", valorNovo: 2100, multaValor: 500 }));
+      expect(await multaDoEvento(uuid)).toEqual({ tipo: "aditivo", multa: null });
+
+      await registrar.execute(evento(uuid, { tipo: "rescisao", data: "2026-09-15", multaValor: 0 }));
+      const eventos = await dataSource.query(`SELECT multa_valor::float8 AS multa FROM imovel_contrato_eventos WHERE contrato_uuid = $1 AND tipo = 'rescisao'`, [uuid]);
+      expect(eventos).toEqual([{ multa: 0 }]);
+    });
+
+    test("Alterar troca o tipo, limpa o valor do outro tipo e mantém a multa quando não informada", async () => {
+      const { uuid } = await incluir.execute(base({ multaRescisoriaTipo: "meses", multaRescisoriaMeses: 3 }));
+
+      await alterar.execute({ companyUuid, uuid, observacoes: "sem mexer na multa" });
+      expect(await multaRescisoria(uuid)).toEqual({ tipo: "meses", meses: 3, pct: null });
+
+      await alterar.execute({ companyUuid, uuid, multaRescisoriaTipo: "percentual", multaRescisoriaPct: 25 });
+      expect(await multaRescisoria(uuid)).toEqual({ tipo: "percentual", meses: null, pct: 25 });
+
+      // só o valor, sem tipo: mantém o tipo atual
+      await alterar.execute({ companyUuid, uuid, multaRescisoriaPct: 30 });
+      expect(await multaRescisoria(uuid)).toEqual({ tipo: "percentual", meses: null, pct: 30 });
+
+      await expect(alterar.execute({ companyUuid, uuid, multaRescisoriaTipo: "percentual", multaRescisoriaPct: null })).rejects.toMatchObject({
+        message: MSG_INFORME_MULTA_RESCISORIA_PCT,
+      });
+      expect(await multaRescisoria(uuid)).toEqual({ tipo: "percentual", meses: null, pct: 30 });
+
+      // cliente antigo mandando meses passa para tipo meses
+      await alterar.execute({ companyUuid, uuid, multaRescisoriaMeses: 1.5 });
+      expect(await multaRescisoria(uuid)).toEqual({ tipo: "meses", meses: 1.5, pct: null });
+
+      // cliente antigo limpando os meses tira a multa
+      await alterar.execute({ companyUuid, uuid, multaRescisoriaMeses: null });
+      expect(await multaRescisoria(uuid)).toEqual({ tipo: null, meses: null, pct: null });
+
+      await alterar.execute({ companyUuid, uuid, multaRescisoriaTipo: "percentual", multaRescisoriaMeses: 4, multaRescisoriaPct: 10 });
+      await alterar.execute({ companyUuid, uuid, multaRescisoriaTipo: null, multaRescisoriaMeses: null, multaRescisoriaPct: null });
+      expect(await multaRescisoria(uuid)).toEqual({ tipo: null, meses: null, pct: null });
     });
   });
 

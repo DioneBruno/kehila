@@ -1,5 +1,6 @@
 import { ConnectionHub } from "../shared/connections/connectionHub";
 import { calcularBaixa, situacaoAluguel } from "./alugueis/aluguel.entity";
+import { calcularMultaRescisoria, CalculoMultaRescisoria } from "./contratos/contrato.entity";
 import {
   AluguelSituacao,
   AnexoTipo,
@@ -15,6 +16,7 @@ import {
   ImovelSituacao,
   ImovelTipo,
   IndiceReajuste,
+  MultaRescisoriaTipo,
   VencimentoCompetencia,
   PessoaPapel,
   PessoaTipo,
@@ -168,7 +170,9 @@ export type ContratoItem = {
   multaAtrasoPct: number;
   jurosMesPct: number;
   descontoPontualidadePct: number | null;
+  multaRescisoriaTipo: MultaRescisoriaTipo | null;
   multaRescisoriaMeses: number | null;
+  multaRescisoriaPct: number | null;
   garantiaTipo: GarantiaTipo;
   garantiaValor: number | null;
   status: ContratoStatus;
@@ -197,6 +201,7 @@ export type ContratoEventoItem = {
   valorAnterior: number | null;
   valorNovo: number | null;
   percentual: number | null;
+  multaValor: number | null;
   fimAnterior: string | null;
   fimNovo: string | null;
   criadoPorUuid: string | null;
@@ -225,7 +230,9 @@ const COLUNAS_CONTRATO = `
         c.multa_atraso_pct::float8 AS "multaAtrasoPct",
         c.juros_mes_pct::float8 AS "jurosMesPct",
         c.desconto_pontualidade_pct::float8 AS "descontoPontualidadePct",
+        COALESCE(c.multa_rescisoria_tipo, CASE WHEN c.multa_rescisoria_meses IS NOT NULL THEN 'meses' END) AS "multaRescisoriaTipo",
         c.multa_rescisoria_meses::float8 AS "multaRescisoriaMeses",
+        c.multa_rescisoria_pct::float8 AS "multaRescisoriaPct",
         c.garantia_tipo AS "garantiaTipo",
         c.garantia_valor::float8 AS "garantiaValor",
         c.status,
@@ -690,6 +697,12 @@ export class ImoveisQuery {
     return contrato ?? null;
   }
 
+  /** Multa rescisória sugerida para rescindir o contrato em `data` ('YYYY-MM-DD'); null se não existe nesta empresa. */
+  async calcularMultaRescisoria(companyUuid: string, uuid: string, data: string): Promise<CalculoMultaRescisoria | null> {
+    const contrato = await this.buscarContrato(companyUuid, uuid);
+    return contrato ? calcularMultaRescisoria(contrato, data) : null;
+  }
+
   /** Histórico do contrato, mais recente primeiro; null se o contrato não existe nesta empresa. */
   async listarEventosContrato(companyUuid: string, contratoUuid: string): Promise<ContratoEventoItem[] | null> {
     const [contrato] = await this.connections.database.query(
@@ -707,6 +720,7 @@ export class ImoveisQuery {
          e.valor_anterior::float8 AS "valorAnterior",
          e.valor_novo::float8 AS "valorNovo",
          e.percentual::float8 AS percentual,
+         e.multa_valor::float8 AS "multaValor",
          TO_CHAR(e.fim_anterior, 'YYYY-MM-DD') AS "fimAnterior",
          TO_CHAR(e.fim_novo, 'YYYY-MM-DD') AS "fimNovo",
          e.criado_por_uuid AS "criadoPorUuid",

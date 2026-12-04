@@ -46,6 +46,10 @@ export const CATEGORIAS_POR_TIPO: Record<ContaTipo, string[]> = {
   guia: ["carne_leao", "darf", "das", "gps", "iss", "itbi", "itcmd", "outros"],
 };
 
+/** 'meses': N meses de aluguel; 'percentual': % sobre os aluguéis que ainda faltam até o fim do contrato. */
+export type MultaRescisoriaTipo = "meses" | "percentual";
+export const MULTA_RESCISORIA_TIPOS: MultaRescisoriaTipo[] = ["meses", "percentual"];
+
 export type VencimentoCompetencia = "mesmo_mes" | "mes_seguinte";
 export const VENCIMENTOS_COMPETENCIA: VencimentoCompetencia[] = ["mesmo_mes", "mes_seguinte"];
 

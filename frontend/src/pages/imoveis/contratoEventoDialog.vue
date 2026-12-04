@@ -53,6 +53,17 @@
             lazy-rules
             no-error-icon
           />
+          <campo-moeda
+            v-if="tipo === 'rescisao'"
+            v-model="form.multaValor"
+            label="Multa rescisória"
+            filled
+            :loading="calculandoMulta"
+            :hint="explicacaoMulta"
+            :rules="regrasValor"
+            lazy-rules
+            no-error-icon
+          />
         </q-card-section>
 
         <q-card-actions align="right">
@@ -71,11 +82,29 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, reactive, watch, type PropType } from "vue";
-import type { Contrato, ContratoEventoManualTipo } from "src/@modules/imoveis/contrato.http";
+import { computed, defineComponent, reactive, ref, watch, type PropType } from "vue";
+import type {
+  CalculoMultaRescisoria,
+  Contrato,
+  ContratoEventoManualTipo,
+} from "src/@modules/imoveis/contrato.http";
 import { ImoveisService, formatarData, formatarMoeda, labelEvento } from "./imoveis.service";
 
-const novoForm = () => ({ data: hoje(), descricao: "", fimNovo: "", valorNovo: "" });
+const novoForm = () => ({ data: hoje(), descricao: "", fimNovo: "", valorNovo: "", multaValor: "" });
+
+const numeroBr = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
+/** Como a multa sugerida foi calculada, para o usuário conferir antes de rescindir. */
+function explicar(c: CalculoMultaRescisoria): string {
+  if (c.tipo === "meses") {
+    const meses = c.meses ?? 0;
+    return `${numeroBr(meses)} ${meses === 1 ? "aluguel" : "aluguéis"} de ${formatarMoeda(c.valorAluguel)}, proporcional a ${numeroBr(c.mesesRestantes)} de ${numeroBr(c.duracaoMeses)} meses restantes`;
+  }
+  if (c.tipo === "percentual") {
+    return `${numeroBr(c.pct ?? 0)}% de ${formatarMoeda(c.valorRestante)} em aluguéis restantes (${numeroBr(c.mesesRestantes)} meses até o fim)`;
+  }
+  return "Contrato sem multa rescisória";
+}
 
 function hoje() {
   const d = new Date();
@@ -100,12 +129,44 @@ export default defineComponent({
   setup(props, { emit }) {
     const $service = new ImoveisService();
     const form = reactive(novoForm());
+    const calculandoMulta = ref(false);
+    const explicacaoMulta = ref<string | undefined>(undefined);
+    // Data da última consulta: respostas de datas anteriores chegam fora de ordem e são descartadas.
+    let ultimaData = "";
+
+    /** Sugere a multa da data escolhida; o usuário pode alterar o valor depois. */
+    async function calcularMulta(data: string) {
+      ultimaData = data;
+      if (props.tipo !== "rescisao" || !data) {
+        calculandoMulta.value = false;
+        return;
+      }
+      calculandoMulta.value = true;
+      const calculo = await $service.calcularMultaRescisoria(props.contrato.uuid, data);
+      if (ultimaData !== data) return;
+      calculandoMulta.value = false;
+      if (!calculo) {
+        explicacaoMulta.value = "Não foi possível calcular a multa; informe o valor";
+        return;
+      }
+      form.multaValor = String(calculo.multaValor);
+      explicacaoMulta.value = explicar(calculo);
+    }
 
     // Cada abertura começa limpa.
     watch(
       () => props.modelValue,
       (aberto) => {
-        if (aberto) Object.assign(form, novoForm());
+        if (!aberto) return;
+        Object.assign(form, novoForm());
+        explicacaoMulta.value = undefined;
+        void calcularMulta(form.data);
+      },
+    );
+    watch(
+      () => form.data,
+      (data) => {
+        if (props.modelValue) void calcularMulta(data);
       },
     );
 
@@ -143,6 +204,7 @@ export default defineComponent({
     );
 
     function fechar(valor: boolean) {
+      if (!valor) ultimaData = "";
       emit("update:modelValue", valor);
     }
 
@@ -150,10 +212,15 @@ export default defineComponent({
       const confirmacao = MENSAGEM_CONFIRMACAO[props.tipo];
       if (confirmacao && !(await $service.confirmar(confirmacao))) return;
       const encerra = !!confirmacao;
+      const multa =
+        props.tipo === "rescisao" && !semValor(form.multaValor)
+          ? { multaValor: Number(form.multaValor) }
+          : {};
       const ok = await $service.registrarEventoContrato(props.contrato.uuid, {
         tipo: props.tipo,
         data: form.data,
         descricao: form.descricao.trim(),
+        ...multa,
         ...(encerra
           ? {}
           : {
@@ -169,6 +236,8 @@ export default defineComponent({
 
     return {
       form,
+      calculandoMulta,
+      explicacaoMulta,
       titulo,
       rotuloBotao,
       regrasFim,

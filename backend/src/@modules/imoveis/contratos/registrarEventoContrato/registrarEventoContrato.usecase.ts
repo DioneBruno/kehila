@@ -2,7 +2,14 @@ import { ApiError } from "src/@modules/shared/apiError";
 import { textoOpcional } from "../../pessoas/pessoa.entity";
 import { garantirUuid } from "../../shared/garantirUuid";
 import { CONTRATO_EVENTO_TIPOS, ContratoEventoTipo } from "../../shared/imoveis.tipos";
-import { MSG_CONTRATO_NAO_ENCONTRADO, validarData, validarFimPosteriorInicio, validarValorAluguel } from "../contrato.entity";
+import {
+  calcularMultaRescisoria,
+  MSG_CONTRATO_NAO_ENCONTRADO,
+  validarData,
+  validarFimPosteriorInicio,
+  validarMultaRescisoriaValor,
+  validarValorAluguel,
+} from "../contrato.entity";
 import { ContratoAtual, EventoDecidido, RegistrarEventoContratoRepository } from "./registrarEventoContratoRepository";
 
 export type RegistrarEventoContratoInput = {
@@ -14,6 +21,8 @@ export type RegistrarEventoContratoInput = {
   descricao: string;
   valorNovo?: number | null;
   fimNovo?: string | null;
+  /** Só na rescisão: multa cobrada. Ausente usa a calculada pelo contrato; ignorada nos demais eventos. */
+  multaValor?: number | null;
 };
 
 export type RegistrarEventoContratoOutput = {
@@ -40,6 +49,7 @@ export class RegistrarEventoContratoUsecase {
     const encerra = tipo === "encerramento" || tipo === "rescisao";
     const valorNovo = encerra || vazio(input.valorNovo) ? null : validarValorAluguel(input.valorNovo);
     const fimNovo = encerra || vazio(input.fimNovo) ? null : validarData(input.fimNovo, "Data de fim inválida");
+    const multaInformada = tipo !== "rescisao" || vazio(input.multaValor) ? null : validarMultaRescisoriaValor(input.multaValor);
     const userUuid = vazio(input.userUuid) ? null : garantirUuid(input.userUuid, "Usuário não encontrado");
 
     const decidir = (atual: ContratoAtual): EventoDecidido => {
@@ -48,8 +58,14 @@ export class RegistrarEventoContratoUsecase {
         if (valorNovo === null && fimNovo === null) throw new ApiError("Informe o novo valor ou a nova data de fim");
         if (fimNovo !== null) validarFimPosteriorInicio(atual.inicio, fimNovo);
       }
+      let multaValor: number | null = null;
+      if (tipo === "rescisao") {
+        const sugerida = atual.multaRescisoriaTipo ? calcularMultaRescisoria(atual, data).multaValor : null;
+        multaValor = multaInformada ?? sugerida;
+      }
       return {
         tipo,
+        multaValor,
         data,
         descricao,
         valorAnterior: valorNovo === null ? null : atual.valorAluguel,

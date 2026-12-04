@@ -208,14 +208,48 @@
       />
     </div>
     <div class="col-12 col-md-3">
+      <q-select
+        v-model="form.multaRescisoriaTipo"
+        label="Multa rescisória"
+        filled
+        emit-value
+        map-options
+        :options="multasRescisorias"
+        :readonly="readonly"
+      />
+    </div>
+    <div v-if="form.multaRescisoriaTipo === 'meses'" class="col-12 col-md-3">
       <q-input
         v-model="form.multaRescisoriaMeses"
-        label="Multa rescisória (meses)"
+        label="Multa rescisória (meses de aluguel) *"
+        hint="Proporcional ao tempo que falta até o fim do contrato"
         type="number"
         min="0"
         step="0.1"
         filled
         :readonly="readonly"
+        :rules="[(v) => String(v ?? '').trim() !== '' || 'Informe a quantidade de meses']"
+        lazy-rules
+        no-error-icon
+      />
+    </div>
+    <div v-if="form.multaRescisoriaTipo === 'percentual'" class="col-12 col-md-3">
+      <q-input
+        v-model="form.multaRescisoriaPct"
+        label="Multa rescisória (%) *"
+        hint="Sobre os aluguéis que faltam até o fim do contrato"
+        type="number"
+        min="0"
+        max="100"
+        step="0.01"
+        filled
+        :readonly="readonly"
+        :rules="[
+          (v) => String(v ?? '').trim() !== '' || 'Informe o percentual',
+          (v) => (Number(v) > 0 && Number(v) <= 100) || 'Informe um percentual entre 0 e 100',
+        ]"
+        lazy-rules
+        no-error-icon
       />
     </div>
 
@@ -302,12 +336,14 @@ import type {
   ContratoInput,
   GarantiaTipo,
   IndiceReajuste,
+  MultaRescisoriaTipo,
   VencimentoCompetencia,
 } from "src/@modules/imoveis/contrato.http";
 import {
   GARANTIA_TIPOS,
   INDICES_REAJUSTE,
   ImoveisService,
+  MULTA_RESCISORIA_TIPOS,
   VENCIMENTOS_COMPETENCIA,
 } from "./imoveis.service";
 
@@ -330,7 +366,9 @@ export type ContratoFormModel = {
   multaAtrasoPct: string;
   jurosMesPct: string;
   descontoPontualidadePct: string;
+  multaRescisoriaTipo: MultaRescisoriaTipo | "nenhuma";
   multaRescisoriaMeses: string;
+  multaRescisoriaPct: string;
   garantiaTipo: GarantiaTipo;
   garantiaValor: string;
   observacoes: string;
@@ -359,7 +397,9 @@ export function novoContratoForm(contrato?: Contrato | null): ContratoFormModel 
     multaAtrasoPct: contrato ? texto(contrato.multaAtrasoPct) : "2",
     jurosMesPct: contrato ? texto(contrato.jurosMesPct) : "1",
     descontoPontualidadePct: texto(contrato?.descontoPontualidadePct),
+    multaRescisoriaTipo: contrato?.multaRescisoriaTipo ?? "nenhuma",
     multaRescisoriaMeses: texto(contrato?.multaRescisoriaMeses),
+    multaRescisoriaPct: texto(contrato?.multaRescisoriaPct),
     garantiaTipo: contrato?.garantiaTipo ?? "nenhuma",
     garantiaValor: texto(contrato?.garantiaValor),
     observacoes: contrato?.observacoes ?? "",
@@ -382,7 +422,12 @@ export function contratoFormParaEdicao(form: ContratoFormModel): ContratoEditave
     multaAtrasoPct: Number(form.multaAtrasoPct || 0),
     jurosMesPct: Number(form.jurosMesPct || 0),
     descontoPontualidadePct: numeroOuNulo(form.descontoPontualidadePct),
-    multaRescisoriaMeses: numeroOuNulo(form.multaRescisoriaMeses),
+    // Só o valor do tipo escolhido vai preenchido; o outro é limpo.
+    multaRescisoriaTipo: form.multaRescisoriaTipo === "nenhuma" ? null : form.multaRescisoriaTipo,
+    multaRescisoriaMeses:
+      form.multaRescisoriaTipo === "meses" ? numeroOuNulo(form.multaRescisoriaMeses) : null,
+    multaRescisoriaPct:
+      form.multaRescisoriaTipo === "percentual" ? numeroOuNulo(form.multaRescisoriaPct) : null,
     garantiaTipo: form.garantiaTipo,
     garantiaValor: GARANTIAS_COM_VALOR.includes(form.garantiaTipo)
       ? numeroOuNulo(form.garantiaValor)
@@ -493,6 +538,7 @@ export default defineComponent({
       indices: INDICES_REAJUSTE,
       vencimentos: VENCIMENTOS_COMPETENCIA,
       garantias: GARANTIA_TIPOS,
+      multasRescisorias: MULTA_RESCISORIA_TIPOS,
       meses: [
         "Janeiro",
         "Fevereiro",

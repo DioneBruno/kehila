@@ -33,6 +33,7 @@ import type {
   ListarContratosFiltro,
   ReajusteInput,
   VencimentoCompetencia,
+  MultaRescisoriaTipo,
 } from "src/@modules/imoveis/contrato.http";
 import type {
   Documento,
@@ -136,6 +137,13 @@ export const ALUGUEL_SITUACOES: Opcao<AluguelSituacao>[] = [
 export const VENCIMENTOS_COMPETENCIA: Opcao<VencimentoCompetencia>[] = [
   { value: "mesmo_mes", label: "No mesmo mês de uso" },
   { value: "mes_seguinte", label: "No mês seguinte ao uso (aluguel vencido)" },
+];
+
+/** "nenhuma" só existe no formulário; vai para a API como null. */
+export const MULTA_RESCISORIA_TIPOS: Opcao<MultaRescisoriaTipo | "nenhuma">[] = [
+  { value: "nenhuma", label: "Sem multa rescisória" },
+  { value: "meses", label: "Meses de aluguel (proporcional)" },
+  { value: "percentual", label: "% sobre os aluguéis em aberto" },
 ];
 
 export const CONTA_TIPOS: Opcao<ContaTipo>[] = [
@@ -561,6 +569,14 @@ export class ImoveisService {
   async listarEventosContrato(uuid: string) {
     try {
       return (await this.$contratoHttp.listarEventos(uuid)).data;
+    } catch {
+      return null;
+    }
+  }
+
+  async calcularMultaRescisoria(uuid: string, data: string) {
+    try {
+      return (await this.$contratoHttp.calcularMultaRescisoria(uuid, data)).data;
     } catch {
       return null;
     }

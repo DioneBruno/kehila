@@ -9,6 +9,7 @@ import { AlterarContratoUsecase } from "src/@modules/imoveis/contratos/alterarCo
 import { ApiDate } from "src/@modules/shared/apiDate";
 import { GerarAlugueisUsecase } from "src/@modules/imoveis/alugueis/gerarAlugueis/gerarAlugueis.usecase";
 import { AplicarReajusteUsecase } from "src/@modules/imoveis/contratos/aplicarReajuste/aplicarReajuste.usecase";
+import { validarData } from "src/@modules/imoveis/contratos/contrato.entity";
 import { RegistrarEventoContratoUsecase } from "src/@modules/imoveis/contratos/registrarEventoContrato/registrarEventoContrato.usecase";
 
 const MSG_CONTRATO_NAO_ENCONTRADO = "Contrato não encontrado";
@@ -25,7 +26,9 @@ function camposEditaveis(body: any) {
     multaAtrasoPct: body.multaAtrasoPct,
     jurosMesPct: body.jurosMesPct,
     descontoPontualidadePct: body.descontoPontualidadePct,
+    multaRescisoriaTipo: body.multaRescisoriaTipo,
     multaRescisoriaMeses: body.multaRescisoriaMeses,
+    multaRescisoriaPct: body.multaRescisoriaPct,
     garantiaTipo: body.garantiaTipo,
     garantiaValor: body.garantiaValor,
     fiadorUuid: body.fiadorUuid,
@@ -101,6 +104,17 @@ export class ContratosController {
     return res.status(200).json({ success: true });
   }
 
+  @Get(":uuid/multa-rescisoria")
+  async calcularMultaRescisoria(@Req() req: Request | any, @Param("uuid") uuid: string, @Query("data") data: string, @Res() res: Response) {
+    const calculo = await this.imoveisQuery.calcularMultaRescisoria(
+      req.companyUuid,
+      garantirUuid(uuid, MSG_CONTRATO_NAO_ENCONTRADO),
+      validarData(data, "Data da rescisão inválida"),
+    );
+    if (!calculo) throw new ApiError(MSG_CONTRATO_NAO_ENCONTRADO, 404);
+    return res.status(200).json({ success: true, data: calculo });
+  }
+
   @Get(":uuid/eventos")
   async listarEventos(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
     const eventos = await this.imoveisQuery.listarEventosContrato(req.companyUuid, garantirUuid(uuid, MSG_CONTRATO_NAO_ENCONTRADO));
@@ -119,6 +133,7 @@ export class ContratosController {
       descricao: body.descricao,
       valorNovo: body.valorNovo,
       fimNovo: body.fimNovo,
+      multaValor: body.multaValor,
     });
     return res.status(201).json({ success: true, data: resultado });
   }

@@ -58,8 +58,8 @@ export class IncluirContratoRepository {
           INSERT INTO imovel_contratos (
             uuid, company_uuid, imovel_uuid, inquilino_uuid, numero, inicio, fim, valor_aluguel, dia_vencimento, vencimento_competencia,
             indice_reajuste, mes_reajuste, multa_atraso_pct, juros_mes_pct, desconto_pontualidade_pct, multa_rescisoria_meses,
-            garantia_tipo, garantia_valor, fiador_uuid, status, observacoes
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 'vigente', $20)
+            garantia_tipo, garantia_valor, fiador_uuid, status, observacoes, multa_rescisoria_tipo, multa_rescisoria_pct
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 'vigente', $20, $21, $22)
           `,
           [
             p.uuid,
@@ -82,6 +82,8 @@ export class IncluirContratoRepository {
             p.garantiaValor,
             p.fiadorUuid,
             p.observacoes,
+            p.multaRescisoriaTipo,
+            p.multaRescisoriaPct,
           ],
         );
 

@@ -2,7 +2,16 @@ import { randomUUID } from "crypto";
 import { ApiError } from "src/@modules/shared/apiError";
 import { textoOpcional } from "../pessoas/pessoa.entity";
 import { garantirUuid } from "../shared/garantirUuid";
-import { GARANTIA_TIPOS, GarantiaTipo, INDICES_REAJUSTE, IndiceReajuste, VENCIMENTOS_COMPETENCIA, VencimentoCompetencia } from "../shared/imoveis.tipos";
+import {
+  GARANTIA_TIPOS,
+  GarantiaTipo,
+  INDICES_REAJUSTE,
+  IndiceReajuste,
+  MULTA_RESCISORIA_TIPOS,
+  MultaRescisoriaTipo,
+  VENCIMENTOS_COMPETENCIA,
+  VencimentoCompetencia,
+} from "../shared/imoveis.tipos";
 
 export const MSG_IMOVEL_NAO_ENCONTRADO = "Imóvel não encontrado";
 export const MSG_INQUILINO_NAO_ENCONTRADO = "Inquilino não encontrado";
@@ -15,6 +24,10 @@ export const MSG_INFORME_FIADOR = "Informe o fiador";
 export const MSG_FIADOR_INQUILINO = "Fiador não pode ser o inquilino";
 export const MSG_VENCIMENTO_COMPETENCIA_INVALIDO = "Vencimento da competência inválido";
 export const MSG_FIM_ANTES_INICIO = "A data de fim deve ser posterior ao início";
+export const MSG_MULTA_RESCISORIA_TIPO_INVALIDO = "Tipo de multa rescisória inválido";
+export const MSG_INFORME_MULTA_RESCISORIA_MESES = "Informe a quantidade de meses da multa rescisória";
+export const MSG_INFORME_MULTA_RESCISORIA_PCT = "Informe o percentual da multa rescisória";
+export const MSG_MULTA_RESCISORIA_PCT_INVALIDO = "Percentual da multa rescisória deve ser maior que 0 e no máximo 100";
 
 /** Nome do índice único parcial que garante um contrato vigente por imóvel (rede de segurança do lock). */
 export const UQ_CONTRATO_VIGENTE = "UQ_imovel_contratos_imovel_vigente";
@@ -56,6 +69,111 @@ export const validarMultaAtraso = (valor: unknown) => validarNumero(valor, "Mult
 export const validarJurosMes = (valor: unknown) => validarNumero(valor, "Juros ao mês inválidos", 1000, 2);
 export const validarDescontoPontualidade = (valor: unknown) => numeroOpcional(valor, "Desconto de pontualidade inválido", 1000, 2);
 export const validarMultaRescisoria = (valor: unknown) => numeroOpcional(valor, "Multa rescisória inválida", 1000, 1);
+
+export type MultaRescisoria = { tipo: MultaRescisoriaTipo | null; meses: number | null; pct: number | null };
+
+const vazio = (v: unknown) => v === null || v === undefined || v === "";
+
+/**
+ * Normaliza tipo + valor da multa rescisória: só o valor do tipo escolhido fica preenchido (o outro vira null).
+ * Sem tipo informado, infere 'meses' quando vierem meses (clientes antigos) e 'percentual' quando vier percentual.
+ */
+export function resolverMultaRescisoria(tipo: unknown, meses: unknown, pct: unknown): MultaRescisoria {
+  let tipoFinal: MultaRescisoriaTipo | null;
+  if (!vazio(tipo)) {
+    if (!MULTA_RESCISORIA_TIPOS.includes(tipo as MultaRescisoriaTipo)) throw new ApiError(MSG_MULTA_RESCISORIA_TIPO_INVALIDO);
+    tipoFinal = tipo as MultaRescisoriaTipo;
+  } else if (tipo === undefined && !vazio(meses)) tipoFinal = "meses";
+  else if (tipo === undefined && !vazio(pct)) tipoFinal = "percentual";
+  else tipoFinal = null;
+
+  if (tipoFinal === "meses") {
+    if (vazio(meses)) throw new ApiError(MSG_INFORME_MULTA_RESCISORIA_MESES);
+    return { tipo: "meses", meses: validarMultaRescisoria(meses), pct: null };
+  }
+  if (tipoFinal === "percentual") {
+    if (vazio(pct)) throw new ApiError(MSG_INFORME_MULTA_RESCISORIA_PCT);
+    const valor = validarNumero(pct, MSG_MULTA_RESCISORIA_PCT_INVALIDO, 1000, 2);
+    if (valor <= 0 || valor > 100) throw new ApiError(MSG_MULTA_RESCISORIA_PCT_INVALIDO);
+    return { tipo: "percentual", meses: null, pct: valor };
+  }
+  return { tipo: null, meses: null, pct: null };
+}
+
+export const MSG_MULTA_RESCISORIA_VALOR_INVALIDO = "Valor da multa rescisória inválido";
+export const validarMultaRescisoriaValor = (valor: unknown) => validarNumero(valor, MSG_MULTA_RESCISORIA_VALOR_INVALIDO, 1e10, 2);
+
+const arredondar2 = (n: number) => Math.round(n * 100) / 100;
+const dataUtc = (d: string) => new Date(`${d}T00:00:00Z`);
+const DIA_MS = 86_400_000;
+
+/** Soma meses mantendo o dia; se o mês não tem o dia (31/02), usa o último dia do mês. */
+function somarMeses(d: Date, meses: number): Date {
+  const ano = d.getUTCFullYear();
+  const mes = d.getUTCMonth() + meses;
+  const ultimoDia = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(ano, mes, Math.min(d.getUTCDate(), ultimoDia)));
+}
+
+/**
+ * Meses de contrato que faltam de `data` (inclusive) até `fim` (inclusive): meses cheios + fração pro rata dia
+ * do mês incompleto. Ex.: início 15/03/2026 e fim 14/03/2027 dão 12 meses.
+ */
+export function mesesRestantes(data: string, fim: string): number {
+  const de = dataUtc(data);
+  const ate = new Date(dataUtc(fim).getTime() + DIA_MS); // fim exclusivo
+  if (de >= ate) return 0;
+  let meses = (ate.getUTCFullYear() - de.getUTCFullYear()) * 12 + (ate.getUTCMonth() - de.getUTCMonth());
+  while (meses > 0 && somarMeses(de, meses) > ate) meses--;
+  const inicioParcial = somarMeses(de, meses);
+  const fimParcial = somarMeses(de, meses + 1);
+  const fracao = (ate.getTime() - inicioParcial.getTime()) / (fimParcial.getTime() - inicioParcial.getTime());
+  return meses + fracao;
+}
+
+export type CalculoMultaRescisoria = {
+  tipo: MultaRescisoriaTipo | null;
+  meses: number | null;
+  pct: number | null;
+  valorAluguel: number;
+  /** Meses que faltam até o fim do contrato, arredondado em 2 casas (só informativo). */
+  mesesRestantes: number;
+  /** Duração total do contrato em meses, arredondada em 2 casas (só informativo). */
+  duracaoMeses: number;
+  /** Soma dos aluguéis que faltam até o fim: base da multa percentual. */
+  valorRestante: number;
+  multaValor: number;
+};
+
+/**
+ * Multa rescisória sugerida para rescindir em `data`:
+ * - 'meses': meses × aluguel atual, proporcional ao tempo que falta (× meses restantes / duração do contrato, art. 4º da Lei 8.245);
+ * - 'percentual': % sobre os aluguéis que ainda faltam até o fim (aluguel atual × meses restantes, pro rata dia);
+ * - sem tipo: zero.
+ */
+export function calcularMultaRescisoria(
+  c: { multaRescisoriaTipo: MultaRescisoriaTipo | null; multaRescisoriaMeses: number | null; multaRescisoriaPct: number | null; valorAluguel: number; inicio: string; fim: string },
+  data: string,
+): CalculoMultaRescisoria {
+  const restantes = mesesRestantes(data > c.inicio ? data : c.inicio, c.fim);
+  const duracao = mesesRestantes(c.inicio, c.fim);
+  const valorRestante = arredondar2(c.valorAluguel * restantes);
+  let multaValor = 0;
+  if (c.multaRescisoriaTipo === "meses" && duracao > 0) {
+    multaValor = arredondar2((c.valorAluguel * (c.multaRescisoriaMeses ?? 0) * restantes) / duracao);
+  }
+  else if (c.multaRescisoriaTipo === "percentual") multaValor = arredondar2((valorRestante * (c.multaRescisoriaPct ?? 0)) / 100);
+  return {
+    tipo: c.multaRescisoriaTipo,
+    meses: c.multaRescisoriaMeses,
+    pct: c.multaRescisoriaPct,
+    valorAluguel: c.valorAluguel,
+    mesesRestantes: arredondar2(restantes),
+    duracaoMeses: arredondar2(duracao),
+    valorRestante,
+    multaValor,
+  };
+}
 
 export function validarDiaVencimento(valor: unknown): number {
   const numero = Number(valor);
@@ -115,7 +233,9 @@ export type ContratoProps = {
   multaAtrasoPct: number;
   jurosMesPct: number;
   descontoPontualidadePct: number | null;
+  multaRescisoriaTipo: MultaRescisoriaTipo | null;
   multaRescisoriaMeses: number | null;
+  multaRescisoriaPct: number | null;
   garantiaTipo: GarantiaTipo;
   garantiaValor: number | null;
   fiadorUuid: string | null;
@@ -136,7 +256,9 @@ export type CriarContratoProps = {
   multaAtrasoPct?: number | null;
   jurosMesPct?: number | null;
   descontoPontualidadePct?: number | null;
+  multaRescisoriaTipo?: MultaRescisoriaTipo | null;
   multaRescisoriaMeses?: number | null;
+  multaRescisoriaPct?: number | null;
   garantiaTipo: GarantiaTipo;
   garantiaValor?: number | null;
   fiadorUuid?: string | null;
@@ -157,6 +279,7 @@ export class ContratoEntity {
     const indiceReajuste = validarIndiceReajuste(input.indiceReajuste);
     const mesInformado = validarMesReajuste(input.mesReajuste);
     const garantiaTipo = validarGarantiaTipo(input.garantiaTipo);
+    const multaRescisoria = resolverMultaRescisoria(input.multaRescisoriaTipo, input.multaRescisoriaMeses, input.multaRescisoriaPct);
 
     return new ContratoEntity({
       uuid: randomUUID(),
@@ -175,7 +298,9 @@ export class ContratoEntity {
       multaAtrasoPct: input.multaAtrasoPct === undefined || input.multaAtrasoPct === null ? 2 : validarMultaAtraso(input.multaAtrasoPct),
       jurosMesPct: input.jurosMesPct === undefined || input.jurosMesPct === null ? 1 : validarJurosMes(input.jurosMesPct),
       descontoPontualidadePct: validarDescontoPontualidade(input.descontoPontualidadePct),
-      multaRescisoriaMeses: validarMultaRescisoria(input.multaRescisoriaMeses),
+      multaRescisoriaTipo: multaRescisoria.tipo,
+      multaRescisoriaMeses: multaRescisoria.meses,
+      multaRescisoriaPct: multaRescisoria.pct,
       garantiaTipo,
       garantiaValor: validarGarantiaValor(input.garantiaValor),
       fiadorUuid: resolverFiador(garantiaTipo, input.fiadorUuid, inquilinoUuid),

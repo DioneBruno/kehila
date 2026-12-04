@@ -280,6 +280,9 @@
                   <q-item-label v-if="e.valorNovo !== null" caption>
                     Aluguel: {{ formatarMoeda(e.valorAnterior) }} → {{ formatarMoeda(e.valorNovo) }}
                   </q-item-label>
+                  <q-item-label v-if="e.multaValor !== null" caption>
+                    Multa rescisória: {{ formatarMoeda(e.multaValor) }}
+                  </q-item-label>
                   <q-item-label v-if="e.percentual !== null" caption>
                     Percentual: {{ e.percentual }}%
                   </q-item-label>
