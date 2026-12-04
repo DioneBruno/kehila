@@ -130,6 +130,7 @@ export const EVENTO_TIPOS: Opcao<ContratoEventoTipo>[] = [
 ];
 
 export const FORMAS_PAGAMENTO: Opcao<FormaPagamento>[] = [
+  { value: "dinheiro", label: "Dinheiro" },
   { value: "boleto", label: "Boleto" },
   { value: "pix", label: "Pix" },
   { value: "transferencia", label: "Transferência" },
