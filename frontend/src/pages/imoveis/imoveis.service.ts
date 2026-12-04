@@ -800,6 +800,24 @@ export class ImoveisService {
     }
   }
 
+  async recalcularAlugueisDoContrato(uuid: string) {
+    try {
+      this.$q.loading.show();
+      const { atualizados } = (await this.$contratoHttp.recalcularAlugueis(uuid)).data;
+      this.$q.notify({
+        type: atualizados ? "positive" : "info",
+        message: atualizados
+          ? `${atualizados} lançamento(s) atualizado(s)`
+          : "Os lançamentos a vencer já estavam com as regras do contrato",
+      });
+      return { atualizados };
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
   async listarAlugueis(filtro: ListarAlugueisFiltro) {
     try {
       const response = await this.$aluguelHttp.listar(filtro);

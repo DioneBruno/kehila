@@ -218,6 +218,19 @@
                 >
                   <q-tooltip>Gera todos os aluguéis até {{ formatarData(contrato.fim) }}</q-tooltip>
                 </q-btn>
+                <q-btn
+                  v-if="contrato.status === 'vigente'"
+                  outline
+                  no-caps
+                  color="primary"
+                  icon="sync"
+                  label="Recalcular"
+                  @click="recalcular"
+                >
+                  <q-tooltip>
+                    Aplica o vencimento, a multa, os juros e o desconto atuais do contrato aos aluguéis a vencer
+                  </q-tooltip>
+                </q-btn>
               </div>
               <q-btn
                 flat
@@ -448,10 +461,36 @@ export default defineComponent({
       else data.alugueis = [];
     }
 
+    const MSG_RECALCULAR =
+      "Aplicar o vencimento, a multa, os juros e o desconto atuais do contrato aos aluguéis gerados que ainda não venceram? Pagos e atrasados não mudam, e o valor do aluguel também não.";
+
+    async function recalcular() {
+      if (!(await $service.confirmar(MSG_RECALCULAR))) return;
+      if (await $service.recalcularAlugueisDoContrato(uuid.value)) await carregarAlugueis();
+    }
+
+    /** Mudou alguma regra que é copiada para os lançamentos na geração? */
+    function mudouRegraDosAlugueis(): boolean {
+      const antes = data.contrato;
+      if (!antes) return false;
+      const depois = contratoFormParaEdicao(form);
+      return (
+        depois.diaVencimento !== antes.diaVencimento ||
+        depois.vencimentoCompetencia !== antes.vencimentoCompetencia ||
+        depois.multaAtrasoPct !== antes.multaAtrasoPct ||
+        depois.jurosMesPct !== antes.jurosMesPct ||
+        (depois.descontoPontualidadePct ?? null) !== antes.descontoPontualidadePct
+      );
+    }
+
     async function salvar() {
+      const perguntarRecalculo = mudouRegraDosAlugueis();
       if (await $service.alterarContrato(uuid.value, contratoFormParaEdicao(form))) {
         data.editando = false;
         await carregar();
+        if (perguntarRecalculo && (await $service.confirmar(`Contrato salvo. ${MSG_RECALCULAR}`))) {
+          if (await $service.recalcularAlugueisDoContrato(uuid.value)) await carregarAlugueis();
+        }
       }
     }
 
@@ -484,6 +523,7 @@ export default defineComponent({
       mesGerarValido,
       gerarMes,
       gerarAteFim,
+      recalcular,
       corAluguelSituacao,
       labelAluguelSituacao,
       labelCompetencia,

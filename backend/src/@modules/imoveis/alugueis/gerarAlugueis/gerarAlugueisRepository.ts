@@ -92,6 +92,27 @@ export class GerarAlugueisRepository {
     return rows[0]?.uuid ?? null;
   }
 
+  /** Lançamentos não pagos que vencem em `hoje` ou depois, travados para o recálculo. */
+  async aVencer(manager: EntityManager, companyUuid: string, contratoUuid: string, hoje: string): Promise<{ uuid: string; competencia: string }[]> {
+    return manager.query(
+      `SELECT uuid, competencia::text AS competencia FROM imovel_alugueis
+       WHERE company_uuid = $1 AND contrato_uuid = $2 AND deleted_at IS NULL AND pago_em IS NULL AND vencimento >= $3::date
+       ORDER BY competencia FOR UPDATE`,
+      [companyUuid, contratoUuid, hoje],
+    );
+  }
+
+  /** Aplica as regras atuais do contrato ao lançamento; devolve true se algo mudou. Valor não muda. */
+  async aplicarRegras(manager: EntityManager, companyUuid: string, uuid: string, contrato: ContratoParaGerar, vencimento: string): Promise<boolean> {
+    const [, alterados] = await manager.query(
+      `UPDATE imovel_alugueis SET vencimento = $3, multa_atraso_pct = $4, juros_mes_pct = $5, desconto_pontualidade_pct = $6, updated_at = now()
+       WHERE company_uuid = $1 AND uuid = $2
+         AND (vencimento, multa_atraso_pct, juros_mes_pct, desconto_pontualidade_pct) IS DISTINCT FROM ($3::date, $4::numeric, $5::numeric, $6::numeric)`,
+      [companyUuid, uuid, vencimento, contrato.multaAtrasoPct, contrato.jurosMesPct, contrato.descontoPontualidadePct],
+    );
+    return alterados > 0;
+  }
+
   async existente(manager: EntityManager, companyUuid: string, contratoUuid: string, competencia: string): Promise<string | null> {
     const rows = await manager.query(
       `SELECT uuid FROM imovel_alugueis WHERE company_uuid = $1 AND contrato_uuid = $2 AND competencia = $3 AND deleted_at IS NULL`,

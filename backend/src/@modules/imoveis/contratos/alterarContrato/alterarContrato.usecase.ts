@@ -105,7 +105,8 @@ export class AlterarContratoUsecase {
           if (meses !== undefined && meses !== null) tipoInferido = "meses";
           else if (pct !== undefined && pct !== null) tipoInferido = "percentual";
           // null no valor do tipo atual limpa a multa
-          else if ((meses === null && atual.multaRescisoriaTipo === "meses") || (pct === null && atual.multaRescisoriaTipo === "percentual")) tipoInferido = null;
+          else if ((meses === null && atual.multaRescisoriaTipo === "meses") || (pct === null && atual.multaRescisoriaTipo === "percentual"))
+            tipoInferido = null;
           else tipoInferido = atual.multaRescisoriaTipo;
         }
         const multa = resolverMultaRescisoria(

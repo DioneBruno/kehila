@@ -160,8 +160,17 @@ export class ContratoHttp {
   }
 
   /** Gera de uma vez os lançamentos de todas as competências até o fim do contrato; os existentes são mantidos. */
-  async gerarAlugueisAteFim(uuid: string): Promise<{ data: { criados: number; existentes: number } }> {
+  async gerarAlugueisAteFim(
+    uuid: string,
+  ): Promise<{ data: { criados: number; existentes: number } }> {
     return this.http.post(`imoveis/contratos/${uuid}/alugueis/ate-fim`, {});
+  }
+
+  /** Reaplica vencimento, multa, juros e desconto atuais aos lançamentos não pagos que ainda não venceram. */
+  async recalcularAlugueis(
+    uuid: string,
+  ): Promise<{ data: { atualizados: number; aVencer: number } }> {
+    return this.http.post(`imoveis/contratos/${uuid}/alugueis/recalcular`, {});
   }
 
   async calcularMultaRescisoria(

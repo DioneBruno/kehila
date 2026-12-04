@@ -62,7 +62,20 @@ export class RegistrarEventoContratoRepository {
         `INSERT INTO imovel_contrato_eventos (
            uuid, company_uuid, contrato_uuid, tipo, data, descricao, valor_anterior, valor_novo, fim_anterior, fim_novo, criado_por_uuid, multa_valor
          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-        [eventoUuid, companyUuid, contratoUuid, e.tipo, e.data, e.descricao, e.valorAnterior, e.valorNovo, e.fimAnterior, e.fimNovo, userUuid, e.multaValor],
+        [
+          eventoUuid,
+          companyUuid,
+          contratoUuid,
+          e.tipo,
+          e.data,
+          e.descricao,
+          e.valorAnterior,
+          e.valorNovo,
+          e.fimAnterior,
+          e.fimNovo,
+          userUuid,
+          e.multaValor,
+        ],
       );
 
       if (e.statusNovo) {

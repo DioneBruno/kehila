@@ -90,7 +90,13 @@ import type {
 } from "src/@modules/imoveis/contrato.http";
 import { ImoveisService, formatarData, formatarMoeda, labelEvento } from "./imoveis.service";
 
-const novoForm = () => ({ data: hoje(), descricao: "", fimNovo: "", valorNovo: "", multaValor: "" });
+const novoForm = () => ({
+  data: hoje(),
+  descricao: "",
+  fimNovo: "",
+  valorNovo: "",
+  multaValor: "",
+});
 
 const numeroBr = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 

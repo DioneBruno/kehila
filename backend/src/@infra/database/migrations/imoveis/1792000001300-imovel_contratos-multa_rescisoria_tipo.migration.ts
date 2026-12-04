@@ -12,7 +12,9 @@ export class MigrationImovelContratosMultaRescisoriaTipo1792000001300 implements
           CONSTRAINT "CK_imovel_contratos_multa_rescisoria_tipo" CHECK (multa_rescisoria_tipo IN ('meses', 'percentual')),
         ADD COLUMN IF NOT EXISTS multa_rescisoria_pct decimal(5,2) NULL
     `);
-    await queryRunner.query(`UPDATE imovel_contratos SET multa_rescisoria_tipo = 'meses' WHERE multa_rescisoria_meses IS NOT NULL AND multa_rescisoria_tipo IS NULL`);
+    await queryRunner.query(
+      `UPDATE imovel_contratos SET multa_rescisoria_tipo = 'meses' WHERE multa_rescisoria_meses IS NOT NULL AND multa_rescisoria_tipo IS NULL`,
+    );
     await queryRunner.query(`
       ALTER TABLE imovel_contratos
         ADD CONSTRAINT "CK_imovel_contratos_multa_rescisoria" CHECK (

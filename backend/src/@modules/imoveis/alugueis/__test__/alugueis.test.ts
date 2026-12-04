@@ -138,7 +138,15 @@ describe("Gerar lançamentos de aluguel", () => {
     expect(rows).toHaveLength(2);
     const ra = rows.find((x: any) => x.contrato_uuid === a);
     const rb = rows.find((x: any) => x.contrato_uuid === b);
-    expect(ra).toMatchObject({ competencia_txt: "2026-11-01", vencimento_txt: "2026-11-10", valor_num: 1500, multa: 3.5, juros: 1.25, desconto: 5, pago_em: null });
+    expect(ra).toMatchObject({
+      competencia_txt: "2026-11-01",
+      vencimento_txt: "2026-11-10",
+      valor_num: 1500,
+      multa: 3.5,
+      juros: 1.25,
+      desconto: 5,
+      pago_em: null,
+    });
     expect(rb).toMatchObject({ vencimento_txt: "2026-11-30", valor_num: 2800.5 });
   });
 
@@ -277,8 +285,18 @@ describe("Gerar lançamentos de aluguel", () => {
       expect(r).toEqual({ criados: 12, existentes: 0 });
       const lista = await alugueis();
       expect(lista.map((a: any) => a.competencia_txt)).toEqual([
-        "2026-03-01", "2026-04-01", "2026-05-01", "2026-06-01", "2026-07-01", "2026-08-01",
-        "2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01",
+        "2026-03-01",
+        "2026-04-01",
+        "2026-05-01",
+        "2026-06-01",
+        "2026-07-01",
+        "2026-08-01",
+        "2026-09-01",
+        "2026-10-01",
+        "2026-11-01",
+        "2026-12-01",
+        "2027-01-01",
+        "2027-02-01",
       ]);
       // dia 31, mês seguinte: competência 2026-03 vence 30/04; 2027-01 vence 28/02
       expect(lista[0].vencimento_txt).toBe("2026-04-30");
@@ -310,6 +328,42 @@ describe("Gerar lançamentos de aluguel", () => {
     });
   });
 
+  describe("recalcular a vencer", () => {
+    test("aplica dia de vencimento, multa, juros e desconto atuais só aos não pagos que ainda não venceram; valor não muda", async () => {
+      const c = await contrato(companyUuid, { inicio: "2026-09-01", fim: "2027-02-28", dia: 10 });
+      await gerar.ateFimDoContrato({ companyUuid, contratoUuid: c });
+      // set/2026 pago, out/2026 atrasado (HOJE 2026-11-30), dez valor ajustado à mão
+      await dataSource.query(
+        `UPDATE imovel_alugueis SET pago_em = '2026-09-10', valor_pago = valor WHERE contrato_uuid = $1 AND competencia = '2026-09-01'`,
+        [c],
+      );
+      await dataSource.query(`UPDATE imovel_alugueis SET valor = 999 WHERE contrato_uuid = $1 AND competencia = '2026-12-01'`, [c]);
+      await dataSource.query(
+        `UPDATE imovel_contratos SET dia_vencimento = 31, multa_atraso_pct = 10, juros_mes_pct = 2, desconto_pontualidade_pct = NULL WHERE uuid = $1`,
+        [c],
+      );
+
+      const r = await gerar.recalcularAVencer({ companyUuid, hoje: "2026-11-10", contratoUuid: c });
+      expect(r).toEqual({ atualizados: 4, aVencer: 4 });
+      const porMes = Object.fromEntries((await alugueis()).map((a: any) => [a.competencia_txt.slice(0, 7), a]));
+      expect(porMes["2026-09"]).toMatchObject({ vencimento_txt: "2026-09-10", multa: 3.5, desconto: 5 });
+      expect(porMes["2026-10"]).toMatchObject({ vencimento_txt: "2026-10-10", multa: 3.5, desconto: 5 });
+      expect(porMes["2026-11"]).toMatchObject({ vencimento_txt: "2026-11-30", multa: 10, juros: 2, desconto: null, valor_num: 1500 });
+      expect(porMes["2026-12"]).toMatchObject({ vencimento_txt: "2026-12-31", multa: 10, valor_num: 999 });
+      expect(porMes["2027-02"]).toMatchObject({ vencimento_txt: "2027-02-28", desconto: null });
+
+      // de novo: nada muda
+      expect(await gerar.recalcularAVencer({ companyUuid, hoje: "2026-11-10", contratoUuid: c })).toEqual({ atualizados: 0, aVencer: 4 });
+    });
+
+    test("só contrato vigente (409); outra empresa -> 404", async () => {
+      const encerrado = await contrato(companyUuid, { status: "encerrado", encerradoEm: "2026-09-15" });
+      expect((await erro(gerar.recalcularAVencer({ companyUuid, hoje: HOJE, contratoUuid: encerrado }))).statusCode).toBe(409);
+      const c = await contrato(companyUuid);
+      expect((await erro(gerar.recalcularAVencer({ companyUuid: companyUuidB, hoje: HOJE, contratoUuid: c }))).statusCode).toBe(404);
+    });
+  });
+
   describe("baixa, edição e exclusão", () => {
     const status = (e: any) => e.statusCode ?? e.status;
 
@@ -317,7 +371,9 @@ describe("Gerar lançamentos de aluguel", () => {
     async function lancamento(company = companyUuid): Promise<string> {
       const c = await contrato(company, { valor: 1500, dia: 5 });
       const { uuid: id } = await gerar.porContrato({ companyUuid: company, hoje: HOJE, contratoUuid: c, competencia: "2026-11" });
-      await dataSource.query(`UPDATE imovel_alugueis SET multa_atraso_pct = 2, juros_mes_pct = 1, desconto_pontualidade_pct = NULL WHERE uuid = $1`, [id]);
+      await dataSource.query(`UPDATE imovel_alugueis SET multa_atraso_pct = 2, juros_mes_pct = 1, desconto_pontualidade_pct = NULL WHERE uuid = $1`, [
+        id,
+      ]);
       return id;
     }
     const linha = async (id: string) =>
@@ -333,7 +389,14 @@ describe("Gerar lançamentos de aluguel", () => {
       const id = await lancamento();
       const r = await pagamento.registrar({ companyUuid, uuid: id, hoje: HOJE, pagoEm: "2026-11-30", observacoes: "  pix  " });
       expect(r).toEqual({ diasAtraso: 25, multaValor: 30, jurosValor: 12.5, descontoValor: 0, valorPago: 1542.5 });
-      expect(await linha(id)).toMatchObject({ pago_em: "2026-11-30", valor_pago: 1542.5, multa_valor: 30, juros_valor: 12.5, desconto_valor: 0, observacoes: "pix" });
+      expect(await linha(id)).toMatchObject({
+        pago_em: "2026-11-30",
+        valor_pago: 1542.5,
+        multa_valor: 30,
+        juros_valor: 12.5,
+        desconto_valor: 0,
+        observacoes: "pix",
+      });
     });
 
     test("baixa com multaValor 0 grava valor_pago 1512.5", async () => {
@@ -398,7 +461,15 @@ describe("Gerar lançamentos de aluguel", () => {
 
     test("alterar lançamento aberto muda valor, vencimento e observacoes; ignora o resto", async () => {
       const id = await lancamento();
-      await alterar.execute({ companyUuid, uuid: id, valor: "1600.50", vencimento: "2026-11-20", observacoes: "ajuste", competencia: "2030-01-01", pagoEm: "2026-11-01" });
+      await alterar.execute({
+        companyUuid,
+        uuid: id,
+        valor: "1600.50",
+        vencimento: "2026-11-20",
+        observacoes: "ajuste",
+        competencia: "2030-01-01",
+        pagoEm: "2026-11-01",
+      });
       expect(await linha(id)).toMatchObject({ valor: 1600.5, vencimento: "2026-11-20", observacoes: "ajuste", pago_em: null });
       const [{ competencia }] = await dataSource.query(`SELECT competencia::text AS competencia FROM imovel_alugueis WHERE uuid = $1`, [id]);
       expect(competencia).toBe("2026-11-01");

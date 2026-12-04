@@ -16,6 +16,7 @@ import { GerarAlugueisRepository } from "./gerarAlugueisRepository";
 
 export type GerarEmLoteInput = { companyUuid: string; userUuid?: string | null; hoje: string; mesVencimento: unknown };
 export type GerarAteFimInput = { companyUuid: string; userUuid?: string | null; contratoUuid: unknown };
+export type RecalcularInput = { companyUuid: string; hoje: string; contratoUuid: unknown };
 export type GerarPorContratoInput = { companyUuid: string; userUuid?: string | null; hoje: string; contratoUuid: unknown; competencia: unknown };
 
 const mesDe = (data: string) => `${data.slice(0, 7)}-01`;
@@ -71,6 +72,27 @@ export class GerarAlugueisUsecase {
         if (uuid) criados++;
       }
       return { criados, existentes: competencias.length - criados };
+    });
+  }
+
+  /**
+   * Reaplica as regras atuais do contrato vigente (dia/forma de vencimento, multa, juros e desconto de pontualidade)
+   * aos lançamentos não pagos que ainda não venceram. Atrasados e pagos não mudam; o valor também não
+   * (ele acompanha reajuste, aditivo e renovação, e pode ter sido ajustado à mão).
+   */
+  async recalcularAVencer(input: RecalcularInput): Promise<{ atualizados: number; aVencer: number }> {
+    const contratoUuid = garantirUuid(input.contratoUuid, MSG_CONTRATO_NAO_ENCONTRADO);
+    return this.repo.transacao(async (manager) => {
+      const contrato = await this.repo.travarContrato(manager, input.companyUuid, contratoUuid);
+      if (!contrato) throw new ApiError(MSG_CONTRATO_NAO_ENCONTRADO, 404);
+      if (contrato.status !== "vigente") throw new ApiError(MSG_CONTRATO_NAO_VIGENTE, 409);
+      const lancamentos = await this.repo.aVencer(manager, input.companyUuid, contratoUuid, input.hoje);
+      let atualizados = 0;
+      for (const l of lancamentos) {
+        const vencimento = vencimentoDaCompetencia(l.competencia, contrato.diaVencimento, contrato.vencimentoCompetencia);
+        if (await this.repo.aplicarRegras(manager, input.companyUuid, l.uuid, contrato, vencimento)) atualizados++;
+      }
+      return { atualizados, aVencer: lancamentos.length };
     });
   }
 

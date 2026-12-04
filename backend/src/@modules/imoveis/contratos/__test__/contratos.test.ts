@@ -347,7 +347,10 @@ describe("Contratos do módulo imóveis", () => {
       expect(await multaDoEvento(uuid)).toEqual({ tipo: "aditivo", multa: null });
 
       await registrar.execute(evento(uuid, { tipo: "rescisao", data: "2026-09-15", multaValor: 0 }));
-      const eventos = await dataSource.query(`SELECT multa_valor::float8 AS multa FROM imovel_contrato_eventos WHERE contrato_uuid = $1 AND tipo = 'rescisao'`, [uuid]);
+      const eventos = await dataSource.query(
+        `SELECT multa_valor::float8 AS multa FROM imovel_contrato_eventos WHERE contrato_uuid = $1 AND tipo = 'rescisao'`,
+        [uuid],
+      );
       expect(eventos).toEqual([{ multa: 0 }]);
     });
 
@@ -406,9 +409,7 @@ describe("Contratos do módulo imóveis", () => {
       await gerarAlugueis.ateFimDoContrato({ companyUuid, contratoUuid: uuid });
       await pagar(uuid, "2026-12-01");
       await registrar.execute(evento(uuid, { tipo: "rescisao", data: "2026-09-20" }));
-      expect(Object.keys(await lancamentos(uuid))).toEqual([
-        "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-12",
-      ]);
+      expect(Object.keys(await lancamentos(uuid))).toEqual(["2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-12"]);
     });
 
     test("Aditivo com novo valor atualiza os não pagos a partir do mês do evento", async () => {
