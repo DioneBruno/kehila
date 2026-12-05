@@ -252,6 +252,13 @@
                       :label="labelAluguelSituacao(a.situacao)"
                       class="q-ml-sm"
                     />
+                    <q-badge
+                      v-if="seloFinanceiro(a)"
+                      outline
+                      color="primary"
+                      :label="seloFinanceiro(a)"
+                      class="q-ml-xs"
+                    />
                   </q-item-label>
                   <q-item-label caption>
                     Vence em {{ formatarData(a.vencimento) }}
@@ -276,6 +283,9 @@
                       label="Dar baixa"
                       @click="baixaAlvo = a"
                     />
+                  </q-item-label>
+                  <q-item-label caption>
+                    <aluguel-financeiro-acoes compacto :aluguel="a" @alterado="carregarAlugueis" />
                   </q-item-label>
                 </q-item-section>
               </q-item>
@@ -359,6 +369,7 @@ import type {
 import ContasDoVinculo from "src/components/ContasDoVinculo.vue";
 import DocumentosDoVinculo from "src/components/DocumentosDoVinculo.vue";
 import AluguelBaixaDialog from "./aluguelBaixaDialog.vue";
+import AluguelFinanceiroAcoes from "./aluguelFinanceiroAcoes.vue";
 import ContratoReajusteDialog from "./contratoReajusteDialog.vue";
 import ContratoEventoDialog from "./contratoEventoDialog.vue";
 import ContratoForm, { contratoFormParaEdicao, novoContratoForm } from "./contratoForm.vue";
@@ -379,6 +390,7 @@ import {
   formatarDataHora,
   formatarMoeda,
   labelAluguelSituacao,
+  seloFinanceiro,
   labelCompetencia,
   textoPagamento,
   labelEvento,
@@ -393,6 +405,7 @@ export default defineComponent({
     ContratoEventoDialog,
     ContratoReajusteDialog,
     AluguelBaixaDialog,
+    AluguelFinanceiroAcoes,
     ContasDoVinculo,
     DocumentosDoVinculo,
   },
@@ -533,6 +546,7 @@ export default defineComponent({
       textoPagamento,
       corAluguelSituacao,
       labelAluguelSituacao,
+      seloFinanceiro,
       labelCompetencia,
       salvar,
       cancelarEdicao,

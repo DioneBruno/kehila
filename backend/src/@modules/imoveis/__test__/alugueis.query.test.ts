@@ -40,7 +40,15 @@ async function cenario(company: string, nomes: { dono?: string; inquilino?: stri
   return { dono, inquilino, imovel, contrato };
 }
 
-type Lanc = { competencia: string; vencimento: string; valor?: number; desconto?: number | null; pagoEm?: string; valorPago?: number; apagado?: boolean };
+type Lanc = {
+  competencia: string;
+  vencimento: string;
+  valor?: number;
+  desconto?: number | null;
+  pagoEm?: string;
+  valorPago?: number;
+  apagado?: boolean;
+};
 
 async function lancamento(company: string, contrato: string, l: Lanc): Promise<string> {
   const id = uuid(++seq);
@@ -66,8 +74,30 @@ async function lancamento(company: string, contrato: string, l: Lanc): Promise<s
 
 const pag = { pagina: 1, porPagina: 50 };
 
+async function financeiro(
+  company: string,
+  aluguel: string,
+  o: { link?: string; apagada?: boolean } = {},
+): Promise<{ cobranca: string; pagamento: string }> {
+  const cobranca = uuid(++seq);
+  const pagamento = uuid(++seq);
+  await dataSource.query(
+    `INSERT INTO financeiro_cobrancas (uuid, company_uuid, user_uuid, origem_tipo, origem_uuid, pagador_nome, pagador_documento, valor, deleted_at)
+     VALUES ($1, $2, $3, 'imovelAluguel', $4, 'Inquilino', '88247744317', 1500, $5)`,
+    [cobranca, company, userUuid, aluguel, o.apagada ? new Date() : null],
+  );
+  await dataSource.query(
+    `INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, status, link_boleto)
+     VALUES ($1, $2, $3, $4, 'boleto', '2026-12-10', 1500, 'pendente', $5)`,
+    [pagamento, company, userUuid, cobranca, o.link ?? null],
+  );
+  return { cobranca, pagamento };
+}
+
 describe("Leituras de aluguéis", () => {
   const limpar = async () => {
+    await dataSource.query(`DELETE FROM financeiro_pagamentos WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
+    await dataSource.query(`DELETE FROM financeiro_cobrancas WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     for (const tabela of ["imovel_alugueis", "imovel_contrato_eventos", "imovel_contratos", "imovel_imoveis", "imovel_pessoas"]) {
       await dataSource.query(`DELETE FROM ${tabela} WHERE company_uuid IN ($1, $2)`, [companyUuid, companyUuidB]);
     }
@@ -128,13 +158,57 @@ describe("Leituras de aluguéis", () => {
   test("valorAtualizado de atrasado de 25 dias = 1542.5; de pago = valor_pago; de a_vencer com desconto = valor − desconto", async () => {
     const c = await cenario(companyUuid);
     const atrasado = await lancamento(companyUuid, c.contrato, { competencia: "2026-10-01", vencimento: "2026-11-05" });
-    const pago = await lancamento(companyUuid, c.contrato, { competencia: "2026-09-01", vencimento: "2026-09-05", pagoEm: "2026-09-05", valorPago: 1480 });
+    const pago = await lancamento(companyUuid, c.contrato, {
+      competencia: "2026-09-01",
+      vencimento: "2026-09-05",
+      pagoEm: "2026-09-05",
+      valorPago: 1480,
+    });
     const aVencer = await lancamento(companyUuid, c.contrato, { competencia: "2026-11-01", vencimento: "2026-12-05", desconto: 10 });
 
     const a = await query.buscarAluguel(companyUuid, atrasado, HOJE);
-    expect(a).toMatchObject({ situacao: "atrasado", diasAtraso: 25, valorAtualizado: 1542.5, valor: 1500, contratoUuid: c.contrato, inquilinoUuid: c.inquilino });
+    expect(a).toMatchObject({
+      situacao: "atrasado",
+      diasAtraso: 25,
+      valorAtualizado: 1542.5,
+      valor: 1500,
+      contratoUuid: c.contrato,
+      inquilinoUuid: c.inquilino,
+    });
     expect((await query.buscarAluguel(companyUuid, pago, HOJE))?.valorAtualizado).toBe(1480);
     expect(await query.buscarAluguel(companyUuid, aVencer, HOJE)).toMatchObject({ valorAtualizado: 1350, diasAtraso: 0, situacao: "a_vencer" });
+  });
+
+  test("financeiro do aluguel: boleto emitido traz o link; cobrança excluída = null; baixa do financeiro = pagoPeloFinanceiro", async () => {
+    const c = await cenario(companyUuid);
+    const comBoleto = await lancamento(companyUuid, c.contrato, { competencia: "2026-11-01", vencimento: "2026-12-10" });
+    const excluido = await lancamento(companyUuid, c.contrato, { competencia: "2026-10-01", vencimento: "2026-11-10" });
+    const pago = await lancamento(companyUuid, c.contrato, {
+      competencia: "2026-09-01",
+      vencimento: "2026-09-10",
+      pagoEm: "2026-09-10",
+      valorPago: 1500,
+    });
+    const f = await financeiro(companyUuid, comBoleto, { link: "https://asaas/boleto/1" });
+    await financeiro(companyUuid, excluido, { apagada: true });
+    const fp = await financeiro(companyUuid, pago);
+    await dataSource.query(`UPDATE financeiro_pagamentos SET status = 'pago' WHERE uuid = $1`, [fp.pagamento]);
+    await dataSource.query(`UPDATE imovel_alugueis SET financeiro_pagamento_uuid = $1 WHERE uuid = $2`, [fp.pagamento, pago]);
+
+    expect(await query.buscarAluguel(companyUuid, comBoleto, HOJE)).toMatchObject({
+      financeiro: {
+        cobrancaUuid: f.cobranca,
+        pagamentoUuid: f.pagamento,
+        status: "pendente",
+        linkBoleto: "https://asaas/boleto/1",
+        vencimento: "2026-12-10",
+      },
+      pagoPeloFinanceiro: false,
+    });
+    expect((await query.buscarAluguel(companyUuid, excluido, HOJE))?.financeiro).toBeNull();
+    expect(await query.buscarAluguel(companyUuid, pago, HOJE)).toMatchObject({ pagoPeloFinanceiro: true, financeiro: { status: "pago" } });
+    const { data } = await query.listarAlugueis(companyUuid, pag, HOJE);
+    expect(data.find((a) => a.uuid === comBoleto)?.financeiro?.linkBoleto).toBe("https://asaas/boleto/1");
   });
 
   test("filtros situacao, competencia, inquilino, imóvel, proprietário, período e busca; meta com os quatro totais", async () => {
@@ -144,7 +218,8 @@ describe("Leituras de aluguéis", () => {
     await lancamento(companyUuid, x.contrato, { competencia: "2026-09-01", vencimento: "2026-09-05", pagoEm: "2026-09-05", valorPago: 1480 });
     await lancamento(companyUuid, y.contrato, { competencia: "2026-11-01", vencimento: "2026-12-05", valor: 2000 });
 
-    const ids = async (f: object) => (await query.listarAlugueis(companyUuid, { ...pag, ...f }, HOJE)).data.map((a) => a.contratoUuid + a.competencia);
+    const ids = async (f: object) =>
+      (await query.listarAlugueis(companyUuid, { ...pag, ...f }, HOJE)).data.map((a) => a.contratoUuid + a.competencia);
     const todos = await query.listarAlugueis(companyUuid, pag, HOJE);
     expect(todos.total).toBe(3);
     expect(todos.totalValor).toBe(5000);

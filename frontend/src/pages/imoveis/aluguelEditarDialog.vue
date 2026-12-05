@@ -11,9 +11,14 @@
         </q-card-section>
 
         <q-card-section class="q-gutter-md">
+          <p v-if="travado" class="text-caption text-grey-7 q-ma-none">
+            Este aluguel tem boleto emitido. Para mudar valor ou vencimento, cancele o financeiro
+            antes.
+          </p>
           <campo-moeda
             v-model="form.valor"
             label="Valor *"
+            :disable="travado"
             filled
             :rules="[(v) => (v !== '' && Number(v) > 0) || 'Informe um valor maior que zero']"
             lazy-rules
@@ -22,6 +27,7 @@
           <q-input
             v-model="form.vencimento"
             label="Vencimento *"
+            :disable="travado"
             type="date"
             filled
             stack-label
@@ -42,9 +48,9 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, reactive, watch, type PropType } from "vue";
+import { computed, defineComponent, reactive, watch, type PropType } from "vue";
 import type { Aluguel } from "src/@modules/imoveis/aluguel.http";
-import { ImoveisService, labelCompetencia } from "./imoveis.service";
+import { ImoveisService, financeiroAtivo, labelCompetencia } from "./imoveis.service";
 
 export default defineComponent({
   name: "AluguelEditarDialog",
@@ -73,18 +79,22 @@ export default defineComponent({
     }
 
     async function salvar() {
-      const ok = await $service.alterarAluguel(props.aluguel.uuid, {
-        valor: Number(form.valor),
-        vencimento: form.vencimento,
-        observacoes: form.observacoes.trim() || null,
-      });
+      const observacoes = form.observacoes.trim() || null;
+      const ok = await $service.alterarAluguel(
+        props.aluguel.uuid,
+        travado.value
+          ? { observacoes }
+          : { valor: Number(form.valor), vencimento: form.vencimento, observacoes },
+      );
       if (ok) {
         fechar(false);
         emit("salvo");
       }
     }
 
-    return { form, fechar, salvar, labelCompetencia };
+    const travado = computed(() => financeiroAtivo(props.aluguel));
+
+    return { form, travado, fechar, salvar, labelCompetencia };
   },
 });
 </script>

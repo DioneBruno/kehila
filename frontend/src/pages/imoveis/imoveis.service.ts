@@ -258,6 +258,17 @@ export const textoPagamento = (a: {
     .filter(Boolean)
     .join(" · ");
 
+/** Aluguel em aberto com cobrança no financeiro: valor, vencimento e exclusão ficam travados. */
+export const financeiroAtivo = (a: { situacao: AluguelSituacao; financeiro: unknown }) =>
+  a.situacao !== "pago" && !!a.financeiro;
+
+/** "Pago pelo financeiro", "Boleto emitido" ou "" (sem financeiro). */
+export const seloFinanceiro = (a: {
+  situacao: AluguelSituacao;
+  financeiro: unknown;
+  pagoPeloFinanceiro: boolean;
+}) => (a.pagoPeloFinanceiro ? "Pago pelo financeiro" : financeiroAtivo(a) ? "Boleto emitido" : "");
+
 export const labelAluguelSituacao = (v: AluguelSituacao) => rotulo(ALUGUEL_SITUACOES, v);
 export const corAluguelSituacao = (v: AluguelSituacao) => cor(ALUGUEL_SITUACOES, v);
 export const labelVencimentoCompetencia = (v: VencimentoCompetencia) =>
@@ -951,6 +962,45 @@ export class ImoveisService {
       this.$q.loading.show();
       await this.$aluguelHttp.desfazerPagamento(uuid);
       this.$q.notify({ type: "positive", message: "Pagamento desfeito" });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  /** Confirma, gera a cobrança com boleto e devolve o link do boleto (null se falhou ou desistiu). */
+  async gerarFinanceiroAluguel(uuid: string) {
+    if (
+      !(await this.$confirmacao.execute(
+        "Gerar o financeiro deste aluguel? A cobrança é criada e o boleto é emitido com o vencimento e o valor do aluguel.",
+      ))
+    )
+      return null;
+    try {
+      this.$q.loading.show();
+      const response = await this.$aluguelHttp.gerarFinanceiro(uuid);
+      this.$q.notify({ type: "positive", message: "Financeiro gerado e boleto emitido" });
+      return response.data;
+    } catch {
+      return null;
+    } finally {
+      this.$q.loading.hide();
+    }
+  }
+
+  async cancelarFinanceiroAluguel(uuid: string) {
+    if (
+      !(await this.$confirmacao.execute(
+        "Cancelar o financeiro deste aluguel? O boleto é cancelado e a cobrança sai do financeiro.",
+      ))
+    )
+      return false;
+    try {
+      this.$q.loading.show();
+      await this.$aluguelHttp.cancelarFinanceiro(uuid);
+      this.$q.notify({ type: "positive", message: "Financeiro cancelado" });
       return true;
     } catch {
       return false;

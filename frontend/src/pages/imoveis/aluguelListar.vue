@@ -152,6 +152,9 @@
                   textoPagamento(props.row)
                 }}</q-tooltip>
               </q-badge>
+              <q-badge v-if="seloFinanceiro(props.row)" outline color="primary" class="q-ml-xs">
+                {{ seloFinanceiro(props.row) }}
+              </q-badge>
             </q-td>
           </template>
 
@@ -166,6 +169,7 @@
                 label="Baixa"
                 @click="baixaAlvo = props.row"
               />
+              <aluguel-financeiro-acoes compacto :aluguel="props.row" @alterado="recarregar" />
               <q-btn
                 v-if="props.row.situacao !== 'pago'"
                 flat
@@ -177,7 +181,7 @@
                 @click="editarAlvo = props.row"
               />
               <q-btn
-                v-if="props.row.situacao === 'pago'"
+                v-if="props.row.situacao === 'pago' && !props.row.pagoPeloFinanceiro"
                 flat
                 dense
                 no-caps
@@ -187,7 +191,7 @@
                 @click="desfazerBaixa(props.row)"
               />
               <q-btn
-                v-if="ehAdmin && props.row.situacao !== 'pago'"
+                v-if="ehAdmin && props.row.situacao !== 'pago' && !financeiroAtivo(props.row)"
                 flat
                 dense
                 round
@@ -221,6 +225,12 @@
                       :color="corAluguelSituacao(props.row.situacao)"
                       :label="textoSituacao(props.row)"
                     />
+                    <q-badge
+                      v-if="seloFinanceiro(props.row)"
+                      outline
+                      color="primary"
+                      :label="seloFinanceiro(props.row)"
+                    />
                   </div>
                   <div v-if="textoPagamento(props.row)" class="text-caption text-grey-7 q-mt-xs">
                     {{ textoPagamento(props.row) }}
@@ -246,7 +256,7 @@
                     @click="editarAlvo = props.row"
                   />
                   <q-btn
-                    v-if="props.row.situacao === 'pago'"
+                    v-if="props.row.situacao === 'pago' && !props.row.pagoPeloFinanceiro"
                     flat
                     dense
                     no-caps
@@ -254,8 +264,9 @@
                     label="Desfazer baixa"
                     @click="desfazerBaixa(props.row)"
                   />
+                  <aluguel-financeiro-acoes :aluguel="props.row" @alterado="recarregar" />
                   <q-btn
-                    v-if="ehAdmin && props.row.situacao !== 'pago'"
+                    v-if="ehAdmin && props.row.situacao !== 'pago' && !financeiroAtivo(props.row)"
                     flat
                     dense
                     no-caps
@@ -318,16 +329,19 @@ import type {
 } from "src/@modules/imoveis/aluguel.http";
 import AluguelBaixaDialog from "./aluguelBaixaDialog.vue";
 import AluguelEditarDialog from "./aluguelEditarDialog.vue";
+import AluguelFinanceiroAcoes from "./aluguelFinanceiroAcoes.vue";
 import AluguelGerarDialog from "./aluguelGerarDialog.vue";
 import { criarBusca } from "./contratoForm.vue";
 import {
   ALUGUEL_SITUACOES,
   ImoveisService,
   corAluguelSituacao,
+  financeiroAtivo,
   formatarData,
   formatarMoeda,
   labelAluguelSituacao,
   labelCompetencia,
+  seloFinanceiro,
   textoPagamento,
 } from "./imoveis.service";
 
@@ -395,7 +409,12 @@ const texto = (v: unknown) => (typeof v === "string" && v ? v : null);
 
 export default defineComponent({
   name: "AluguelListar",
-  components: { AluguelBaixaDialog, AluguelEditarDialog, AluguelGerarDialog },
+  components: {
+    AluguelBaixaDialog,
+    AluguelEditarDialog,
+    AluguelFinanceiroAcoes,
+    AluguelGerarDialog,
+  },
   setup() {
     const $q = useQuasar();
     const $route = useRoute();
@@ -588,6 +607,8 @@ export default defineComponent({
       excluir,
       textoSituacao,
       textoPagamento,
+      seloFinanceiro,
+      financeiroAtivo,
       corAluguelSituacao,
       labelCompetencia,
       formatarData,

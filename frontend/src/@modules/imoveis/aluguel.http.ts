@@ -30,9 +30,21 @@ export type Aluguel = {
   /** Nome do banco ou "Em espécie". */
   localPagamento: string | null;
   observacoes: string | null;
+  /** A baixa veio do financeiro (desfaz-se lá). */
+  pagoPeloFinanceiro: boolean;
+  /** Pagamento mais recente da cobrança do aluguel no financeiro. */
+  financeiro: AluguelFinanceiro | null;
   situacao: AluguelSituacao;
   diasAtraso: number;
   valorAtualizado: number;
+};
+
+export type AluguelFinanceiro = {
+  cobrancaUuid: string;
+  pagamentoUuid: string;
+  status: string;
+  linkBoleto: string | null;
+  vencimento: string | null;
 };
 
 export type ListarAlugueisFiltro = {
@@ -139,6 +151,18 @@ export class AluguelHttp {
 
   async desfazerPagamento(uuid: string) {
     return this.http.delete(`imoveis/alugueis/${uuid}/pagamento`);
+  }
+
+  /** Cria a cobrança no financeiro e emite o boleto. */
+  async gerarFinanceiro(
+    uuid: string,
+  ): Promise<{ data: { cobrancaUuid: string; pagamentoUuid: string; linkBoleto: string | null } }> {
+    return this.http.post(`imoveis/alugueis/${uuid}/financeiro`);
+  }
+
+  /** Cancela o boleto e remove a cobrança do financeiro. */
+  async cancelarFinanceiro(uuid: string) {
+    return this.http.delete(`imoveis/alugueis/${uuid}/financeiro`);
   }
 
   async atrasados(filtro: AtrasadosFiltro = {}): Promise<{ data: AtrasadoPorInquilino[] }> {

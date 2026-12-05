@@ -1,5 +1,6 @@
 import { ConnectionHub } from "../shared/connections/connectionHub";
 import { calcularBaixa, situacaoAluguel } from "./alugueis/aluguel.entity";
+import { ORIGEM_ALUGUEL } from "./alugueis/financeiroAluguel/financeiroAluguelRepository";
 import { calcularMultaRescisoria, CalculoMultaRescisoria } from "./contratos/contrato.entity";
 import {
   AluguelSituacao,
@@ -310,9 +311,21 @@ export type AluguelItem = {
   formaPagamento: FormaPagamento | null;
   localPagamento: string | null;
   observacoes: string | null;
+  /** A baixa veio do financeiro (desfaz-se lá). */
+  pagoPeloFinanceiro: boolean;
+  /** Pagamento mais recente da cobrança do aluguel no financeiro. */
+  financeiro: AluguelFinanceiro | null;
   situacao: AluguelSituacao;
   diasAtraso: number;
   valorAtualizado: number;
+};
+
+export type AluguelFinanceiro = {
+  cobrancaUuid: string;
+  pagamentoUuid: string;
+  status: string;
+  linkBoleto: string | null;
+  vencimento: string | null;
 };
 
 export type ListarAlugueisFiltro = {
@@ -366,7 +379,15 @@ const COLUNAS_ALUGUEL = `
         a.desconto_valor::float8 AS "descontoValor",
         a.forma_pagamento AS "formaPagamento",
         a.local_pagamento AS "localPagamento",
-        a.observacoes
+        a.observacoes,
+        a.financeiro_pagamento_uuid IS NOT NULL AS "pagoPeloFinanceiro",
+        (SELECT json_build_object('cobrancaUuid', fc.uuid, 'pagamentoUuid', fp.uuid, 'status', fp.status,
+                  'linkBoleto', fp.link_boleto, 'vencimento', fp.vencimento)
+           FROM financeiro_cobrancas fc
+           JOIN financeiro_pagamentos fp ON fp.cobanca_uuid = fc.uuid AND fp.deleted_at IS NULL
+          WHERE fc.origem_tipo = '${ORIGEM_ALUGUEL}' AND fc.origem_uuid = a.uuid AND fc.company_uuid = a.company_uuid AND fc.deleted_at IS NULL
+          ORDER BY fp.created_at DESC
+          LIMIT 1) AS financeiro
 `;
 
 const FROM_ALUGUEL = `
