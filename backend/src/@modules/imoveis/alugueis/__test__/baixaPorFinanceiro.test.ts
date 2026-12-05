@@ -9,6 +9,7 @@ import { InformarPagamentoManualUsecase } from "src/@modules/financeiro/informar
 import { InformarPagamentoManualRepository } from "src/@modules/financeiro/informarPagamentoManual/informarPagamentoManualRepository";
 import { DesfazerPagamentoManualUsecase } from "src/@modules/financeiro/desfazerPagamentoManual/desfazerPagamentoManual.usecase";
 import { DesfazerPagamentoManualRepository } from "src/@modules/financeiro/desfazerPagamentoManual/desfazerPagamentoManualRepository";
+import { BaixaPorFinanceiro } from "../financeiroAluguel/baixaPorFinanceiro";
 import { fixturesFinanceiro } from "./financeiroFixtures";
 
 const companyUuid = "b0b33000-0000-4000-8000-000000000a01";
@@ -81,6 +82,17 @@ describe("Baixa do aluguel pelo financeiro", () => {
       observacoes: "Pago pelo financeiro",
       financeiro_pagamento_uuid: pagamentoUuid,
     });
+  });
+
+  test("observação que o aluguel já tinha é mantida; baixa do financeiro acrescenta uma linha, sem repetir ao refazer", async () => {
+    const { aluguelUuid, pagamentoUuid } = await aluguelComCobranca();
+    await dataSource.query(`UPDATE imovel_alugueis SET observacoes = 'Inquilino pediu recibo' WHERE uuid = $1`, [aluguelUuid]);
+    recebido("2026-11-05", 1425);
+    await verificar.execute({ companyUuid, pagamentoUuid });
+    expect((await aluguelRow(aluguelUuid)).observacoes).toBe("Inquilino pediu recibo\nPago pelo financeiro");
+    await new BaixaPorFinanceiro(hub).desfeito(companyUuid, pagamentoUuid);
+    await verificar.execute({ companyUuid, pagamentoUuid });
+    expect((await aluguelRow(aluguelUuid)).observacoes).toBe("Inquilino pediu recibo\nPago pelo financeiro");
   });
 
   test("verificar de novo não muda nada nem lança", async () => {

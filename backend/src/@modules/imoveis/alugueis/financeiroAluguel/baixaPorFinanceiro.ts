@@ -30,13 +30,14 @@ export class BaixaPorFinanceiro {
     const local = manual ? p.descricaoManual : await this.nomeContaAtiva(companyUuid);
     const pagoEm = p.pagoEm;
     const valorPago = p.valorPago;
+    const observacoes = await this.observacoesComBaixa(companyUuid, p.aluguelUuid);
     try {
       await new PagamentoAluguelRepository(this.hub).registrar(companyUuid, p.aluguelUuid, (regras) => ({
         ...componentesPorValorPago(regras, pagoEm, valorPago),
         pagoEm,
         formaPagamento: manual ? null : "boleto",
         localPagamento: local ? local.trim().slice(0, LIMITE_LOCAL) || null : null,
-        observacoes: OBSERVACAO_PAGO_PELO_FINANCEIRO,
+        observacoes,
         financeiroPagamentoUuid: pagamentoUuid,
       }));
     } catch (error) {
@@ -59,6 +60,17 @@ export class BaixaPorFinanceiro {
       [pagamentoUuid, companyUuid],
     );
     return r ?? null;
+  }
+
+  /** Mantém a observação que o aluguel já tinha e acrescenta "Pago pelo financeiro" (uma vez só). */
+  private async observacoesComBaixa(companyUuid: string, aluguelUuid: string): Promise<string> {
+    const [r] = await this.hub.database.query(`SELECT observacoes FROM imovel_alugueis WHERE uuid = $1 AND company_uuid = $2`, [
+      aluguelUuid,
+      companyUuid,
+    ]);
+    const atual: string = r?.observacoes?.trim() ?? "";
+    if (!atual) return OBSERVACAO_PAGO_PELO_FINANCEIRO;
+    return atual.includes(OBSERVACAO_PAGO_PELO_FINANCEIRO) ? atual : `${atual}\n${OBSERVACAO_PAGO_PELO_FINANCEIRO}`;
   }
 
   private async nomeContaAtiva(companyUuid: string): Promise<string | null> {
