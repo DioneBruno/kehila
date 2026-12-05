@@ -52,7 +52,7 @@ import { InformarPagamentoManualRepository } from "src/@modules/financeiro/infor
 import { NotificarVencimentoPagamentoUsecase } from "src/@modules/financeiro/notificarVencimentoPagamento/notificarVencimentoPagamento.usecase";
 import { NotificarVencimentoPagamentoRepository } from "src/@modules/financeiro/notificarVencimentoPagamento/notificarVencimentoPagamentoRepository";
 import { PagamentoService } from "./pagamento.service";
-import { ModuloIgrejaMiddleware } from "src/http/middleware/modulo.middleware";
+import { ModuloFinanceiroMiddleware, ModuloIgrejaMiddleware } from "src/http/middleware/modulo.middleware";
 
 function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: ConnectionHub) => T) {
   return {
@@ -94,10 +94,11 @@ function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: Connec
 })
 export class FinanceiroModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    // Cartão de crédito é usado pelo próprio usuário (portal de eventos); demais rotas são administrativas.
+    // Cartão de crédito é usado pelo próprio usuário (portal de eventos); demais rotas são administrativas
+    // e servem também ao módulo imóveis (cobrança do aluguel).
     consumer.apply(JwtAuthMiddleware, ModuloIgrejaMiddleware).forRoutes(CartaoCreditoController);
     consumer
-      .apply(JwtAuthMiddleware, AdminMiddleware, ModuloIgrejaMiddleware)
+      .apply(JwtAuthMiddleware, AdminMiddleware, ModuloFinanceiroMiddleware)
       .forRoutes(ContasBancariasController, CobrancasController, PagamentosController);
   }
 }

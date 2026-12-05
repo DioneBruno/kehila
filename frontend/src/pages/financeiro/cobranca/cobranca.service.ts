@@ -3,6 +3,16 @@ import type { CobrancaHttp } from "src/@modules/financeiro/cobranca.http";
 import type { PagamentoHttp } from "src/@modules/financeiro/pagamento.http";
 import { inject } from "vue";
 
+const ORIGENS: Record<string, string> = {
+  imovelAluguel: "Aluguel",
+  eventoPedido: "Evento",
+  eventoIngresso: "Ingresso",
+};
+
+/** De onde veio a cobrança: "Aluguel", "Evento", "Ingresso", o próprio texto ou "—". */
+export const labelOrigem = (origemTipo: string | null | undefined) =>
+  origemTipo ? (ORIGENS[origemTipo] ?? origemTipo) : "—";
+
 export const STATUS_LABELS: Record<string, string> = {
   pendente: "Pendente",
   pago: "Pago",

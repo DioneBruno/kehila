@@ -125,6 +125,7 @@
         <tr>
           <th></th>
           <th class="text-left">Pagador</th>
+          <th class="text-left">Origem</th>
           <th class="text-left">Documento</th>
           <th class="text-right">Valor</th>
           <th class="text-right">Pago</th>
@@ -136,12 +137,12 @@
       <tbody>
         <template v-if="carregando">
           <tr>
-            <td colspan="8" class="text-center text-grey-6 q-py-md">Carregando...</td>
+            <td colspan="9" class="text-center text-grey-6 q-py-md">Carregando...</td>
           </tr>
         </template>
         <template v-else-if="cobrancas.length === 0">
           <tr>
-            <td colspan="8" class="text-center text-grey-6 q-py-md">Nenhuma cobrança encontrada</td>
+            <td colspan="9" class="text-center text-grey-6 q-py-md">Nenhuma cobrança encontrada</td>
           </tr>
         </template>
         <template v-else>
@@ -160,6 +161,7 @@
                 </q-btn>
               </td>
               <td>{{ cobranca.pagadorNome || "-" }}</td>
+              <td>{{ labelOrigem(cobranca.origemTipo) }}</td>
               <td>{{ cobranca.pagadorDocumento || "-" }}</td>
               <td class="text-right">{{ formatarMoeda(cobranca.valor) }}</td>
               <td class="text-right">{{ formatarMoeda(cobranca.valorPago) }}</td>
@@ -178,7 +180,7 @@
               </td>
             </tr>
             <tr v-show="expandido[cobranca.uuid]">
-              <td colspan="8">
+              <td colspan="9">
                 <div
                   v-if="cobranca.pagamentos.length === 0"
                   class="text-grey-6 text-caption q-py-sm"
@@ -325,7 +327,7 @@
 <script lang="ts">
 import { computed, defineComponent, onMounted, reactive, ref, toRefs } from "vue";
 import { Notify } from "quasar";
-import { CobrancaService, STATUS_CORES, STATUS_LABELS } from "./cobranca.service";
+import { CobrancaService, STATUS_CORES, STATUS_LABELS, labelOrigem } from "./cobranca.service";
 import { ApiDate } from "src/shared/apiDate.service";
 import { PagamentoService } from "src/pages/financeiro/pagamento/pagamento.service";
 
@@ -492,6 +494,7 @@ export default defineComponent({
       alternarExpansao,
       buscar,
       statusLabel,
+      labelOrigem,
       statusCor,
       formatarMoeda,
       formatarData,

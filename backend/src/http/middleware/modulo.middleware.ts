@@ -82,6 +82,15 @@ export class ModuloBiMiddleware extends ModuloMiddleware {
   }
 }
 
+/** Contas bancárias, cobranças e pagamentos: igreja (eventos) ou imóveis (aluguel). */
+@Injectable()
+export class ModuloFinanceiroMiddleware extends ModuloMiddleware {
+  protected readonly modulos = ["igreja", "imoveis"] as const;
+  constructor(hub: ConnectionHub) {
+    super(hub);
+  }
+}
+
 @Injectable()
 export class ModuloAdminMiddleware extends ModuloMiddleware {
   protected readonly modulos = ["admin"] as const;

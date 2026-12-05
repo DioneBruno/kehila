@@ -6,6 +6,7 @@ import {
   exigirModulo,
   ModuloAdminMiddleware,
   ModuloBiMiddleware,
+  ModuloFinanceiroMiddleware,
   ModuloIgrejaMiddleware,
   ModuloImoveisMiddleware,
 } from "src/http/middleware/modulo.middleware";
@@ -13,6 +14,10 @@ import { ApriscoModule } from "src/http/aprisco/aprisco.module";
 import { MembresiaModule } from "src/http/membresia/membresia.module";
 import { BiModule } from "src/http/bi/bi.module";
 import { FinanceiroModule } from "src/http/financeiro/financeiro.module";
+import { ContasBancariasController } from "src/http/financeiro/contasBancarias.controller";
+import { CobrancasController } from "src/http/financeiro/cobrancas.controller";
+import { PagamentosController } from "src/http/financeiro/pagamentos.controller";
+import { CartaoCreditoController } from "src/http/financeiro/cartaoCredito.controller";
 import { PortalEventosModule } from "src/http/portalEventos/portalEventos.module";
 import { NotificacaoModule } from "src/http/notificacao/notificacao.module";
 import { UsuarioModule } from "src/http/usuario/usuario.module";
@@ -121,6 +126,18 @@ describe("middlewares de módulo", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
+  test.each([[["igreja"]], [["imoveis"]]])("Financeiro: libera empresa com %j", async (modulos) => {
+    const next = jest.fn();
+    await new ModuloFinanceiroMiddleware(hubCom(modulos)).use({ companyUuid: "c1" }, {}, next);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  test("Financeiro: bloqueia empresa só com admin", async () => {
+    const next = jest.fn();
+    await expect(new ModuloFinanceiroMiddleware(hubCom(["admin"])).use({ companyUuid: "c1" }, {}, next)).rejects.toMatchObject({ statusCode: 403 });
+    expect(next).not.toHaveBeenCalled();
+  });
+
   test("BI: bloqueia empresa sem nenhum módulo", async () => {
     const next = jest.fn();
     await expect(new ModuloBiMiddleware(hubCom([])).use({ companyUuid: "c1" }, {}, next)).rejects.toMatchObject({ statusCode: 403 });
@@ -156,11 +173,20 @@ describe("matriz de rotas", () => {
     expect(protegido(modulo, controller)).toBe(true);
   });
 
-  test("financeiro e portalEventos: todas as rotas de igreja exigem o módulo", () => {
+  test("financeiro: contas, cobranças e pagamentos só para admin com igreja ou imóveis; cartão continua igreja", () => {
+    const aplicados = configurar(FinanceiroModule);
+    const de = (controller: any) => aplicados.find((a) => a.rotas.includes(controller))?.middlewares;
+    for (const controller of [ContasBancariasController, CobrancasController, PagamentosController]) {
+      expect(de(controller)).toEqual([JwtAuthMiddleware, AdminMiddleware, ModuloFinanceiroMiddleware]);
+    }
+    expect(de(CartaoCreditoController)).toEqual([JwtAuthMiddleware, ModuloIgrejaMiddleware]);
+  });
+
+  test("financeiro e portalEventos: todas as rotas exigem módulo", () => {
     for (const modulo of [FinanceiroModule, PortalEventosModule]) {
       const aplicados = configurar(modulo);
       expect(aplicados.length).toBeGreaterThan(0);
-      for (const a of aplicados) expect(a.middlewares).toContain(ModuloIgrejaMiddleware);
+      for (const a of aplicados) expect(a.middlewares.some((m) => [ModuloIgrejaMiddleware, ModuloFinanceiroMiddleware].includes(m))).toBe(true);
     }
     expect(nomes(FinanceiroModule)).toEqual(
       expect.arrayContaining(["ContasBancariasController", "CobrancasController", "PagamentosController", "CartaoCreditoController"]),
@@ -173,7 +199,7 @@ describe("matriz de rotas", () => {
   test("módulo igreja vem depois de Dominio/JwtAuth", () => {
     for (const modulo of [FinanceiroModule, PortalEventosModule, ApriscoModule, MembresiaModule]) {
       for (const a of configurar(modulo)) {
-        const i = a.middlewares.indexOf(ModuloIgrejaMiddleware);
+        const i = a.middlewares.findIndex((m) => [ModuloIgrejaMiddleware, ModuloFinanceiroMiddleware].includes(m));
         expect(i).toBeGreaterThan(0);
         expect(a.middlewares[i - 1].name).toMatch(/Middleware$/);
       }
