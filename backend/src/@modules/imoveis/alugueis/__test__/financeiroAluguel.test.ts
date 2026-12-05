@@ -2,7 +2,26 @@ import axios from "axios";
 import { SinonStub, stub, useFakeTimers } from "sinon";
 import dataSource from "src/@infra/database/datasource";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
-import { MSG_ALUGUEL_COM_FINANCEIRO, MSG_ALUGUEL_SEM_FINANCEIRO, MSG_ALUGUEL_VENCIDO_FINANCEIRO } from "../aluguel.entity";
+import {
+  MSG_ALUGUEL_COM_FINANCEIRO,
+  MSG_ALUGUEL_SEM_FINANCEIRO,
+  MSG_ALUGUEL_VENCIDO_FINANCEIRO,
+  MSG_BAIXA_PELO_FINANCEIRO,
+  MSG_BOLETO_JA_PAGO,
+  MSG_CANCELE_FINANCEIRO,
+} from "../aluguel.entity";
+import { PagamentoAluguelUsecase } from "../pagamentoAluguel/pagamentoAluguel.usecase";
+import { PagamentoAluguelRepository } from "../pagamentoAluguel/pagamentoAluguelRepository";
+import { AlterarAluguelUsecase } from "../alterarAluguel/alterarAluguel.usecase";
+import { AlterarAluguelRepository } from "../alterarAluguel/alterarAluguelRepository";
+import { DeletarAluguelUsecase } from "../deletarAluguel/deletarAluguel.usecase";
+import { DeletarAluguelRepository } from "../deletarAluguel/deletarAluguelRepository";
+import { GerarAlugueisUsecase } from "../gerarAlugueis/gerarAlugueis.usecase";
+import { GerarAlugueisRepository } from "../gerarAlugueis/gerarAlugueisRepository";
+import { AplicarReajusteUsecase } from "../../contratos/aplicarReajuste/aplicarReajuste.usecase";
+import { AplicarReajusteRepository } from "../../contratos/aplicarReajuste/aplicarReajusteRepository";
+import { RegistrarEventoContratoUsecase } from "../../contratos/registrarEventoContrato/registrarEventoContrato.usecase";
+import { RegistrarEventoContratoRepository } from "../../contratos/registrarEventoContrato/registrarEventoContratoRepository";
 import { FinanceiroAluguelUsecase } from "../financeiroAluguel/financeiroAluguel.usecase";
 import { FinanceiroAluguelRepository } from "../financeiroAluguel/financeiroAluguelRepository";
 import { erro, fixturesFinanceiro } from "./financeiroFixtures";
@@ -138,6 +157,134 @@ describe("Gerar financeiro do aluguel", () => {
     expect(await erro(financeiro.cancelar({ companyUuid, uuid: aluguelUuid }))).toMatchObject({
       message: MSG_ALUGUEL_SEM_FINANCEIRO,
       statusCode: 404,
+    });
+  });
+
+  describe("com financeiro ativo", () => {
+    const aluguelRow = async (uuid: string) =>
+      (
+        await dataSource.query(
+          `SELECT pago_em::text AS pago_em, valor::float8 AS valor, vencimento::text AS vencimento, deleted_at, financeiro_pagamento_uuid
+           FROM imovel_alugueis WHERE uuid = $1`,
+          [uuid],
+        )
+      )[0];
+    const comFinanceiro = async (o: Parameters<typeof fx.aluguel>[0] = {}) => {
+      const a = await fx.aluguel(o);
+      await gerar(a.aluguelUuid);
+      return a;
+    };
+    const pagamentoAluguel = () => new PagamentoAluguelUsecase(new PagamentoAluguelRepository(hub));
+
+    test("baixa direta cancela o boleto e registra a baixa", async () => {
+      const { aluguelUuid } = await comFinanceiro();
+      await pagamentoAluguel().registrar({ companyUuid, uuid: aluguelUuid, hoje: HOJE, pagoEm: HOJE, formaPagamento: "dinheiro" });
+      expect(deleteStub.called).toBe(true);
+      const [linha] = await linhasDaOrigem(aluguelUuid);
+      expect(linha.cobranca_excluida).not.toBeNull();
+      expect(linha.pagamento_excluido).not.toBeNull();
+      expect(await aluguelRow(aluguelUuid)).toMatchObject({ pago_em: HOJE, financeiro_pagamento_uuid: null });
+    });
+
+    test("baixa direta com boleto já pago no Asaas -> erro e aluguel em aberto", async () => {
+      const { aluguelUuid } = await comFinanceiro();
+      getStub.callsFake((url: string) =>
+        Promise.resolve(url.includes("v3/customers") ? { data: { data: [{ id: "cus_1" }] } } : { data: { status: "RECEIVED" } }),
+      );
+      const e = await erro(pagamentoAluguel().registrar({ companyUuid, uuid: aluguelUuid, hoje: HOJE, pagoEm: HOJE, formaPagamento: "dinheiro" }));
+      expect(e).toMatchObject({ message: MSG_BOLETO_JA_PAGO, statusCode: 409 });
+      expect((await aluguelRow(aluguelUuid)).pago_em).toBeNull();
+      expect((await linhasDaOrigem(aluguelUuid))[0].cobranca_excluida).toBeNull();
+    });
+
+    test("desfazer pelo aluguel uma baixa do financeiro -> 409", async () => {
+      const { aluguelUuid } = await comFinanceiro();
+      const [linha] = await linhasDaOrigem(aluguelUuid);
+      await dataSource.query(`UPDATE imovel_alugueis SET pago_em = $2, valor_pago = 1500, financeiro_pagamento_uuid = $3 WHERE uuid = $1`, [
+        aluguelUuid,
+        HOJE,
+        linha.pagamento,
+      ]);
+      expect(await erro(pagamentoAluguel().desfazer({ companyUuid, uuid: aluguelUuid }))).toMatchObject({
+        message: MSG_BAIXA_PELO_FINANCEIRO,
+        statusCode: 409,
+      });
+    });
+
+    test("alterar valor ou vencimento -> 409; observações funciona", async () => {
+      const { aluguelUuid } = await comFinanceiro();
+      const alterar = new AlterarAluguelUsecase(new AlterarAluguelRepository(hub));
+      expect(await erro(alterar.execute({ companyUuid, uuid: aluguelUuid, valor: 1600 }))).toMatchObject({
+        message: MSG_CANCELE_FINANCEIRO,
+        statusCode: 409,
+      });
+      expect((await erro(alterar.execute({ companyUuid, uuid: aluguelUuid, vencimento: "2026-07-20" }))).message).toBe(MSG_CANCELE_FINANCEIRO);
+      await alterar.execute({ companyUuid, uuid: aluguelUuid, observacoes: "ok" });
+    });
+
+    test("excluir -> 409", async () => {
+      const { aluguelUuid } = await comFinanceiro();
+      const deletar = new DeletarAluguelUsecase(new DeletarAluguelRepository(hub));
+      expect(await erro(deletar.execute({ companyUuid, uuid: aluguelUuid }))).toMatchObject({ message: MSG_CANCELE_FINANCEIRO, statusCode: 409 });
+      expect((await aluguelRow(aluguelUuid)).deleted_at).toBeNull();
+    });
+
+    test("recalcular a vencer pula o aluguel com financeiro", async () => {
+      const { aluguelUuid, contratoUuid } = await comFinanceiro({ competencia: "2026-08-01", vencimento: "2026-08-10" });
+      await dataSource.query(`UPDATE imovel_contratos SET dia_vencimento = 20 WHERE uuid = $1`, [contratoUuid]);
+      const r = await new GerarAlugueisUsecase(new GerarAlugueisRepository(hub)).recalcularAVencer({ companyUuid, hoje: HOJE, contratoUuid });
+      expect(r).toEqual({ atualizados: 0, aVencer: 0, comFinanceiro: 1 });
+      expect((await aluguelRow(aluguelUuid)).vencimento).toBe("2026-08-10");
+    });
+
+    test("reajuste não muda o valor do aluguel com financeiro", async () => {
+      const { aluguelUuid, contratoUuid } = await comFinanceiro({
+        competencia: "2026-08-01",
+        vencimento: "2026-08-10",
+        contratoInicio: "2025-07-01",
+      });
+      await new AplicarReajusteUsecase(new AplicarReajusteRepository(hub)).execute({
+        companyUuid,
+        userUuid,
+        hoje: HOJE,
+        contratoUuid,
+        percentual: 10,
+        data: "2026-07-01",
+      });
+      expect((await aluguelRow(aluguelUuid)).valor).toBe(1500);
+    });
+
+    test("aditivo não muda o valor do aluguel com financeiro", async () => {
+      const { aluguelUuid, contratoUuid } = await comFinanceiro({ competencia: "2026-08-01", vencimento: "2026-08-10" });
+      await new RegistrarEventoContratoUsecase(new RegistrarEventoContratoRepository(hub)).execute({
+        companyUuid,
+        userUuid,
+        contratoUuid,
+        tipo: "aditivo",
+        data: "2026-07-05",
+        descricao: "Aditivo",
+        valorNovo: 1800,
+      });
+      expect((await aluguelRow(aluguelUuid)).valor).toBe(1500);
+    });
+
+    test("rescisão com aluguel futuro com financeiro -> 409 com a competência; nada excluído", async () => {
+      const { aluguelUuid, contratoUuid } = await comFinanceiro({ competencia: "2026-08-01", vencimento: "2026-08-10" });
+      const e = await erro(
+        new RegistrarEventoContratoUsecase(new RegistrarEventoContratoRepository(hub)).execute({
+          companyUuid,
+          userUuid,
+          contratoUuid,
+          tipo: "rescisao",
+          data: "2026-07-05",
+          descricao: "Rescisão",
+        }),
+      );
+      expect(e.statusCode).toBe(409);
+      expect(e.message).toContain("08/2026");
+      expect((await aluguelRow(aluguelUuid)).deleted_at).toBeNull();
+      const [c] = await dataSource.query(`SELECT status FROM imovel_contratos WHERE uuid = $1`, [contratoUuid]);
+      expect(c.status).toBe("vigente");
     });
   });
 });

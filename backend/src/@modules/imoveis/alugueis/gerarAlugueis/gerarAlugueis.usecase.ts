@@ -78,9 +78,10 @@ export class GerarAlugueisUsecase {
   /**
    * Reaplica as regras atuais do contrato vigente (dia/forma de vencimento, multa, juros e desconto de pontualidade)
    * aos lançamentos não pagos que ainda não venceram. Atrasados e pagos não mudam; o valor também não
-   * (ele acompanha reajuste, aditivo e renovação, e pode ter sido ajustado à mão).
+   * (ele acompanha reajuste, aditivo e renovação, e pode ter sido ajustado à mão). Lançamentos com boleto ativo
+   * ficam de fora e são contados em `comFinanceiro`.
    */
-  async recalcularAVencer(input: RecalcularInput): Promise<{ atualizados: number; aVencer: number }> {
+  async recalcularAVencer(input: RecalcularInput): Promise<{ atualizados: number; aVencer: number; comFinanceiro: number }> {
     const contratoUuid = garantirUuid(input.contratoUuid, MSG_CONTRATO_NAO_ENCONTRADO);
     return this.repo.transacao(async (manager) => {
       const contrato = await this.repo.travarContrato(manager, input.companyUuid, contratoUuid);
@@ -92,7 +93,8 @@ export class GerarAlugueisUsecase {
         const vencimento = vencimentoDaCompetencia(l.competencia, contrato.diaVencimento, contrato.vencimentoCompetencia);
         if (await this.repo.aplicarRegras(manager, input.companyUuid, l.uuid, contrato, vencimento)) atualizados++;
       }
-      return { atualizados, aVencer: lancamentos.length };
+      const comFinanceiro = await this.repo.aVencerComFinanceiro(manager, input.companyUuid, contratoUuid, input.hoje);
+      return { atualizados, aVencer: lancamentos.length, comFinanceiro };
     });
   }
 

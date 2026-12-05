@@ -174,7 +174,7 @@ export class ContratoHttp {
   /** Reaplica vencimento, multa, juros e desconto atuais aos lançamentos não pagos que ainda não venceram. */
   async recalcularAlugueis(
     uuid: string,
-  ): Promise<{ data: { atualizados: number; aVencer: number } }> {
+  ): Promise<{ data: { atualizados: number; aVencer: number; comFinanceiro: number } }> {
     return this.http.post(`imoveis/contratos/${uuid}/alugueis/recalcular`, {});
   }
 

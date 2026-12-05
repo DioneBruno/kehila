@@ -1,7 +1,14 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { FormaPagamento } from "../../shared/imoveis.tipos";
-import { CalculoBaixa, MSG_ALUGUEL_JA_PAGO, MSG_ALUGUEL_NAO_ENCONTRADO, MSG_ALUGUEL_NAO_PAGO, RegrasBaixa } from "../aluguel.entity";
+import {
+  CalculoBaixa,
+  MSG_ALUGUEL_JA_PAGO,
+  MSG_ALUGUEL_NAO_ENCONTRADO,
+  MSG_ALUGUEL_NAO_PAGO,
+  MSG_BAIXA_PELO_FINANCEIRO,
+  RegrasBaixa,
+} from "../aluguel.entity";
 
 const COLUNAS_REGRAS = `valor::float8 AS valor, vencimento::text AS vencimento, multa_atraso_pct::float8 AS multa_atraso_pct,
   juros_mes_pct::float8 AS juros_mes_pct, desconto_pontualidade_pct::float8 AS desconto_pontualidade_pct,
@@ -87,11 +94,13 @@ export class PagamentoAluguelRepository {
   async desfazer(companyUuid: string, uuid: string): Promise<void> {
     await this.connections.database.transaction(async (manager) => {
       const [r] = await manager.query(
-        `SELECT pago_em IS NOT NULL AS pago FROM imovel_alugueis WHERE deleted_at IS NULL AND company_uuid = $1 AND uuid = $2 FOR UPDATE`,
+        `SELECT pago_em IS NOT NULL AS pago, financeiro_pagamento_uuid IS NOT NULL AS pelo_financeiro
+         FROM imovel_alugueis WHERE deleted_at IS NULL AND company_uuid = $1 AND uuid = $2 FOR UPDATE`,
         [companyUuid, uuid],
       );
       if (!r) throw new ApiError(MSG_ALUGUEL_NAO_ENCONTRADO, 404);
       if (!r.pago) throw new ApiError(MSG_ALUGUEL_NAO_PAGO, 409);
+      if (r.pelo_financeiro) throw new ApiError(MSG_BAIXA_PELO_FINANCEIRO, 409);
       await manager.query(
         `UPDATE imovel_alugueis SET pago_em = NULL, valor_pago = NULL, multa_valor = NULL, juros_valor = NULL, desconto_valor = NULL,
            forma_pagamento = NULL, local_pagamento = NULL, financeiro_pagamento_uuid = NULL, updated_at = now()

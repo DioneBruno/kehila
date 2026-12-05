@@ -1,9 +1,10 @@
+import { SQL_FINANCEIRO_ATIVO } from "../../alugueis/financeiroAluguel/financeiroAluguelRepository";
 import { randomUUID } from "crypto";
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { ContratoEventoTipo, ContratoStatus, MultaRescisoriaTipo } from "../../shared/imoveis.tipos";
 import { MSG_CONTRATO_NAO_ENCONTRADO, MSG_CONTRATO_NAO_VIGENTE } from "../contrato.entity";
-import { competenciasDoContrato, somarMeses } from "../../alugueis/aluguel.entity";
+import { competenciasDoContrato, msgAlugueisComFinanceiro, somarMeses } from "../../alugueis/aluguel.entity";
 
 export type ContratoAtual = {
   uuid: string;
@@ -105,6 +106,14 @@ export class RegistrarEventoContratoRepository {
           ? somarMeses(competenciasDoContrato(atual.inicio, e.fimNovo).at(-1) ?? `${atual.inicio.slice(0, 7)}-01`, 1)
           : null;
       if (primeiraForaDoContrato) {
+        const comFinanceiro: { competencia: string }[] = await manager.query(
+          `SELECT a.competencia::text AS competencia FROM imovel_alugueis a
+           WHERE a.contrato_uuid = $1 AND a.company_uuid = $2 AND a.pago_em IS NULL AND a.deleted_at IS NULL AND a.competencia >= $3::date
+             AND ${SQL_FINANCEIRO_ATIVO}
+           ORDER BY a.competencia`,
+          [contratoUuid, companyUuid, primeiraForaDoContrato],
+        );
+        if (comFinanceiro.length) throw new ApiError(msgAlugueisComFinanceiro(comFinanceiro.map((l) => l.competencia)), 409);
         await manager.query(
           `UPDATE imovel_alugueis SET deleted_at = now(), updated_at = now()
            WHERE contrato_uuid = $1 AND company_uuid = $2 AND pago_em IS NULL AND deleted_at IS NULL AND competencia >= $3::date`,
@@ -113,8 +122,9 @@ export class RegistrarEventoContratoRepository {
       }
       if (e.valorNovo !== null) {
         await manager.query(
-          `UPDATE imovel_alugueis SET valor = $1, updated_at = now()
-           WHERE contrato_uuid = $2 AND company_uuid = $3 AND pago_em IS NULL AND deleted_at IS NULL AND competencia >= date_trunc('month', $4::date)`,
+          `UPDATE imovel_alugueis a SET valor = $1, updated_at = now()
+           WHERE a.contrato_uuid = $2 AND a.company_uuid = $3 AND a.pago_em IS NULL AND a.deleted_at IS NULL
+             AND a.competencia >= date_trunc('month', $4::date) AND NOT ${SQL_FINANCEIRO_ATIVO}`,
           [e.valorNovo, contratoUuid, companyUuid, e.data],
         );
       }

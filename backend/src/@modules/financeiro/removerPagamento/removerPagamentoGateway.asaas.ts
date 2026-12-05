@@ -7,6 +7,7 @@ const ASAAS_PROD_URL = "https://api.asaas.com";
 
 /** Status do Asaas em que a cobrança ainda não foi paga e pode ser removida. */
 const STATUS_EM_ABERTO = ["PENDING", "OVERDUE"];
+export const MSG_BOLETO_NAO_EM_ABERTO = "O boleto não está mais em aberto no Asaas. Verifique o pagamento antes de removê-lo.";
 
 export class RemoverPagamentoGatewayAsaas implements RemoverPagamentoGateway {
   constructor(readonly connectionHub: ConnectionHub) {}
@@ -29,7 +30,7 @@ export class RemoverPagamentoGatewayAsaas implements RemoverPagamentoGateway {
       const { data: cobranca } = await this.connectionHub.http.get(url, { headers });
       if (cobranca?.deleted) return;
       if (!STATUS_EM_ABERTO.includes(cobranca?.status)) {
-        throw new ApiError("O boleto não está mais em aberto no Asaas. Verifique o pagamento antes de removê-lo.", 400);
+        throw new ApiError(MSG_BOLETO_NAO_EM_ABERTO, 400);
       }
       const { data } = await this.connectionHub.http.delete(url, { headers });
       if (!data?.deleted) throw new ApiError("O Asaas não confirmou o cancelamento do boleto. O pagamento não foi removido.", 400);

@@ -45,6 +45,7 @@ export function fixturesFinanceiro(companyUuid: string, userUuid: string, tenant
     descontoTipo?: "percentual" | "valor";
     desconto?: number | null;
     contratoFim?: string;
+    contratoInicio?: string;
   };
 
   /** Contrato vigente (inquilino com e-mail/telefone) e um aluguel em aberto. */
@@ -73,8 +74,8 @@ export function fixturesFinanceiro(companyUuid: string, userUuid: string, tenant
     await dataSource.query(
       `INSERT INTO imovel_contratos (uuid, company_uuid, imovel_uuid, inquilino_uuid, inicio, fim, valor_aluguel, dia_vencimento, indice_reajuste, garantia_tipo,
          status, multa_atraso_pct, juros_mes_pct, desconto_pontualidade_pct)
-       VALUES ($1, $2, $3, $4, '2026-01-01', $5, $6, 10, 'IGPM', 'nenhuma', 'vigente', 2, 1, 5)`,
-      [contratoUuid, companyUuid, imovel, inquilino, o.contratoFim ?? "2027-12-31", o.valor ?? 1500],
+       VALUES ($1, $2, $3, $4, $7, $5, $6, 10, 'IGPM', 'nenhuma', 'vigente', 2, 1, 5)`,
+      [contratoUuid, companyUuid, imovel, inquilino, o.contratoFim ?? "2027-12-31", o.valor ?? 1500, o.contratoInicio ?? "2026-01-01"],
     );
     const aluguelUuid = randomUUID();
     const descontoTipo = o.descontoTipo ?? "percentual";

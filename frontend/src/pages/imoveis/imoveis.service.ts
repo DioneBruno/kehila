@@ -823,12 +823,17 @@ export class ImoveisService {
   async recalcularAlugueisDoContrato(uuid: string) {
     try {
       this.$q.loading.show();
-      const { atualizados } = (await this.$contratoHttp.recalcularAlugueis(uuid)).data;
+      const { atualizados, comFinanceiro } = (await this.$contratoHttp.recalcularAlugueis(uuid))
+        .data;
+      const pulados = comFinanceiro
+        ? ` ${comFinanceiro} com financeiro gerado não foi(ram) alterado(s): cancele o financeiro para recalcular.`
+        : "";
       this.$q.notify({
         type: atualizados ? "positive" : "info",
-        message: atualizados
-          ? `${atualizados} lançamento(s) atualizado(s)`
-          : "Os lançamentos a vencer já estavam com as regras do contrato",
+        message:
+          (atualizados
+            ? `${atualizados} lançamento(s) atualizado(s).`
+            : "Os lançamentos a vencer já estavam com as regras do contrato.") + pulados,
       });
       return { atualizados };
     } catch {

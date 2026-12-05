@@ -346,7 +346,7 @@ describe("Gerar lançamentos de aluguel", () => {
       );
 
       const r = await gerar.recalcularAVencer({ companyUuid, hoje: "2026-11-10", contratoUuid: c });
-      expect(r).toEqual({ atualizados: 4, aVencer: 4 });
+      expect(r).toEqual({ atualizados: 4, aVencer: 4, comFinanceiro: 0 });
       const porMes = Object.fromEntries((await alugueis()).map((a: any) => [a.competencia_txt.slice(0, 7), a]));
       expect(porMes["2026-09"]).toMatchObject({ vencimento_txt: "2026-09-10", multa: 3.5, desconto: 5 });
       expect(porMes["2026-10"]).toMatchObject({ vencimento_txt: "2026-10-10", multa: 3.5, desconto: 5 });
@@ -355,7 +355,7 @@ describe("Gerar lançamentos de aluguel", () => {
       expect(porMes["2027-02"]).toMatchObject({ vencimento_txt: "2027-02-28", desconto: null });
 
       // de novo: nada muda
-      expect(await gerar.recalcularAVencer({ companyUuid, hoje: "2026-11-10", contratoUuid: c })).toEqual({ atualizados: 0, aVencer: 4 });
+      expect(await gerar.recalcularAVencer({ companyUuid, hoje: "2026-11-10", contratoUuid: c })).toEqual({ atualizados: 0, aVencer: 4, comFinanceiro: 0 });
     });
 
     test("desconto de pontualidade em valor fixo vai para os lançamentos a vencer e entra na baixa em dia", async () => {

@@ -26,6 +26,11 @@ export const MSG_ALUGUEL_COM_FINANCEIRO = "Este aluguel já tem financeiro gerad
 export const MSG_ALUGUEL_SEM_FINANCEIRO = "Este aluguel não tem financeiro gerado";
 export const MSG_ALUGUEL_VENCIDO_FINANCEIRO = "Aluguel vencido: altere o vencimento antes de gerar o financeiro";
 export const MSG_CANCELE_FINANCEIRO = "Cancele o financeiro do aluguel antes";
+export const MSG_BAIXA_PELO_FINANCEIRO = "Baixa feita pelo financeiro: desfaça o pagamento no financeiro";
+export const MSG_BOLETO_JA_PAGO = "O boleto deste aluguel já foi pago: verifique o pagamento no financeiro";
+/** competencias em 'YYYY-MM-DD'. */
+export const msgAlugueisComFinanceiro = (competencias: string[]) =>
+  `Cancele o financeiro dos aluguéis de ${competencias.map((c) => `${c.slice(5, 7)}/${c.slice(0, 4)}`).join(", ")} antes`;
 export const MSG_PERCENTUAL_INVALIDO = "O percentual deve estar entre -20 e 100";
 export const MSG_DATA_REAJUSTE_INVALIDA = "Data do reajuste inválida";
 export const MSG_REAJUSTE_FUTURO = "A data do reajuste não pode passar do mês atual";

@@ -1,3 +1,4 @@
+import { SQL_FINANCEIRO_ATIVO } from "../../alugueis/financeiroAluguel/financeiroAluguelRepository";
 import { randomUUID } from "crypto";
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
@@ -64,8 +65,9 @@ export class AplicarReajusteRepository {
         [r.valorNovo, Number(r.data.slice(5, 7)), contratoUuid, companyUuid],
       );
       const [, atualizados] = await manager.query(
-        `UPDATE imovel_alugueis SET valor = ROUND(valor * (1 + $1::numeric / 100), 2), updated_at = now()
-         WHERE contrato_uuid = $2 AND company_uuid = $3 AND pago_em IS NULL AND deleted_at IS NULL AND competencia >= date_trunc('month', $4::date)`,
+        `UPDATE imovel_alugueis a SET valor = ROUND(a.valor * (1 + $1::numeric / 100), 2), updated_at = now()
+         WHERE a.contrato_uuid = $2 AND a.company_uuid = $3 AND a.pago_em IS NULL AND a.deleted_at IS NULL
+           AND a.competencia >= date_trunc('month', $4::date) AND NOT ${SQL_FINANCEIRO_ATIVO}`,
         [r.percentual, contratoUuid, companyUuid, r.data],
       );
       return { eventoUuid, valorAnterior: atual.valorAluguel, valorNovo: r.valorNovo, lancamentosAtualizados: atualizados };

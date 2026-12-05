@@ -6,6 +6,7 @@ import {
   calcularBaixa,
   CalculoBaixa,
   MSG_ALUGUEL_NAO_ENCONTRADO,
+  MSG_BOLETO_JA_PAGO,
   MSG_PAGO_EM_FUTURO,
   MSG_PAGO_EM_INVALIDO,
   RegrasBaixa,
@@ -14,6 +15,9 @@ import {
   validarLocalPagamento,
 } from "../aluguel.entity";
 import { PagamentoAluguelRepository } from "./pagamentoAluguelRepository";
+import { FinanceiroAluguelRepository } from "../financeiroAluguel/financeiroAluguelRepository";
+import { FinanceiroAluguelUsecase } from "../financeiroAluguel/financeiroAluguel.usecase";
+import { MSG_BOLETO_NAO_EM_ABERTO } from "src/@modules/financeiro/removerPagamento/removerPagamentoGateway.asaas";
 
 export type CalcularBaixaInput = { companyUuid: string; uuid: string; pagoEm: unknown; hoje: string };
 export type RegistrarBaixaInput = CalcularBaixaInput & {
@@ -54,6 +58,7 @@ export class PagamentoAluguelUsecase {
     const pagoEm = validarPagoEm(input.pagoEm, input.hoje);
     const formaPagamento = validarFormaPagamento(input.formaPagamento);
     const localPagamento = validarLocalPagamento(input.localPagamento);
+    await this.cancelarBoletoAtivo(input.companyUuid, uuid);
     return this.repo.registrar(input.companyUuid, uuid, (regras: RegrasBaixa) => ({
       ...validarComponentesBaixa(input, calcularBaixa(regras, pagoEm), regras.valor),
       pagoEm,
@@ -61,6 +66,19 @@ export class PagamentoAluguelUsecase {
       localPagamento,
       observacoes: input.observacoes === undefined ? undefined : textoOpcional(typeof input.observacoes === "string" ? input.observacoes : null),
     }));
+  }
+
+  /** Baixa direta com boleto ativo: o boleto é cancelado antes, para o inquilino não pagar duas vezes. */
+  private async cancelarBoletoAtivo(companyUuid: string, uuid: string): Promise<void> {
+    const financeiroRepo = new FinanceiroAluguelRepository(this.repo.connections);
+    const ativo = await financeiroRepo.transacao((manager) => financeiroRepo.financeiroAtivo(manager, companyUuid, uuid));
+    if (!ativo) return;
+    try {
+      await new FinanceiroAluguelUsecase(financeiroRepo).cancelar({ companyUuid, uuid });
+    } catch (error) {
+      if (error instanceof ApiError && error.message === MSG_BOLETO_NAO_EM_ABERTO) throw new ApiError(MSG_BOLETO_JA_PAGO, 409);
+      throw error;
+    }
   }
 
   /** "Em espécie" mais os locais já usados na empresa, sem repetir. */

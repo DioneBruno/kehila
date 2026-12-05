@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { EntityManager } from "typeorm";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
+import { SQL_FINANCEIRO_ATIVO } from "../financeiroAluguel/financeiroAluguelRepository";
 import { DescontoPontualidadeTipo, VencimentoCompetencia } from "../../shared/imoveis.tipos";
 
 export type ContratoParaGerar = {
@@ -103,11 +104,23 @@ export class GerarAlugueisRepository {
   /** Lançamentos não pagos que vencem em `hoje` ou depois, travados para o recálculo. */
   async aVencer(manager: EntityManager, companyUuid: string, contratoUuid: string, hoje: string): Promise<{ uuid: string; competencia: string }[]> {
     return manager.query(
-      `SELECT uuid, competencia::text AS competencia FROM imovel_alugueis
-       WHERE company_uuid = $1 AND contrato_uuid = $2 AND deleted_at IS NULL AND pago_em IS NULL AND vencimento >= $3::date
-       ORDER BY competencia FOR UPDATE`,
+      `SELECT a.uuid, a.competencia::text AS competencia FROM imovel_alugueis a
+       WHERE a.company_uuid = $1 AND a.contrato_uuid = $2 AND a.deleted_at IS NULL AND a.pago_em IS NULL AND a.vencimento >= $3::date
+         AND NOT ${SQL_FINANCEIRO_ATIVO}
+       ORDER BY a.competencia FOR UPDATE OF a`,
       [companyUuid, contratoUuid, hoje],
     );
+  }
+
+  /** Não pagos a vencer com boleto ativo: ficam fora do recálculo (o boleto já foi emitido com as regras antigas). */
+  async aVencerComFinanceiro(manager: EntityManager, companyUuid: string, contratoUuid: string, hoje: string): Promise<number> {
+    const [r] = await manager.query(
+      `SELECT count(*)::int AS total FROM imovel_alugueis a
+       WHERE a.company_uuid = $1 AND a.contrato_uuid = $2 AND a.deleted_at IS NULL AND a.pago_em IS NULL AND a.vencimento >= $3::date
+         AND ${SQL_FINANCEIRO_ATIVO}`,
+      [companyUuid, contratoUuid, hoje],
+    );
+    return r.total;
   }
 
   /** Aplica as regras atuais do contrato ao lançamento; devolve true se algo mudou. Valor não muda. */
