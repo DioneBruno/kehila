@@ -197,6 +197,17 @@
       />
     </div>
     <div class="col-12 col-md-3">
+      <q-select
+        v-model="form.descontoPontualidadeTipo"
+        label="Tipo do desconto de pontualidade"
+        filled
+        emit-value
+        map-options
+        :options="tiposDescontoPontualidade"
+        :readonly="readonly"
+      />
+    </div>
+    <div class="col-12 col-md-3">
       <q-input
         v-model="form.descontoPontualidade"
         :label="
@@ -213,21 +224,7 @@
         :rules="[validarDescontoPontualidade]"
         lazy-rules
         no-error-icon
-      >
-        <template #append>
-          <q-btn-toggle
-            v-model="form.descontoPontualidadeTipo"
-            :options="tiposDescontoPontualidade"
-            :disable="readonly"
-            dense
-            unelevated
-            no-caps
-            toggle-color="primary"
-            size="sm"
-            aria-label="Tipo do desconto de pontualidade"
-          />
-        </template>
-      </q-input>
+      />
     </div>
     <div class="col-12 col-md-3">
       <q-select
@@ -588,8 +585,8 @@ export default defineComponent({
       fiadores,
       validarDescontoPontualidade,
       tiposDescontoPontualidade: [
-        { label: "%", value: "percentual" },
-        { label: "R$", value: "valor" },
+        { label: "Percentual (%)", value: "percentual" },
+        { label: "Valor fixo (R$)", value: "valor" },
       ],
       indices: INDICES_REAJUSTE,
       vencimentos: VENCIMENTOS_COMPETENCIA,
