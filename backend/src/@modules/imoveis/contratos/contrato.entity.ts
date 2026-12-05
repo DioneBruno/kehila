@@ -3,6 +3,8 @@ import { ApiError } from "src/@modules/shared/apiError";
 import { textoOpcional } from "../pessoas/pessoa.entity";
 import { garantirUuid } from "../shared/garantirUuid";
 import {
+  DESCONTO_PONTUALIDADE_TIPOS,
+  DescontoPontualidadeTipo,
   GARANTIA_TIPOS,
   GarantiaTipo,
   INDICES_REAJUSTE,
@@ -74,6 +76,32 @@ export function validarDescontoPontualidade(valor: unknown): number | null {
   if (pct !== null && pct > 100) throw new ApiError(MSG_DESCONTO_PONTUALIDADE_INVALIDO);
   return pct;
 }
+export const MSG_DESCONTO_PONTUALIDADE_TIPO_INVALIDO = "Tipo de desconto de pontualidade inválido";
+export const MSG_DESCONTO_PONTUALIDADE_VALOR_INVALIDO = "Valor do desconto de pontualidade inválido";
+export const MSG_DESCONTO_PONTUALIDADE_MAIOR_ALUGUEL = "Desconto de pontualidade não pode ser maior que o valor do aluguel";
+
+export type DescontoPontualidade = { tipo: DescontoPontualidadeTipo; pct: number | null; valor: number | null };
+
+/**
+ * Normaliza tipo + valor do desconto de pontualidade: só o campo do tipo escolhido fica preenchido (o outro vira null).
+ * Sem tipo informado, infere 'valor' quando vier valor e 'percentual' nos demais casos (clientes antigos).
+ * O valor fixo não pode passar do valor do aluguel.
+ */
+export function resolverDescontoPontualidade(tipo: unknown, pct: unknown, valor: unknown, valorAluguel: number): DescontoPontualidade {
+  let tipoFinal: DescontoPontualidadeTipo;
+  if (!vazio(tipo)) {
+    if (!DESCONTO_PONTUALIDADE_TIPOS.includes(tipo as DescontoPontualidadeTipo)) throw new ApiError(MSG_DESCONTO_PONTUALIDADE_TIPO_INVALIDO);
+    tipoFinal = tipo as DescontoPontualidadeTipo;
+  } else tipoFinal = !vazio(valor) && vazio(pct) ? "valor" : "percentual";
+
+  if (tipoFinal === "valor") {
+    const v = numeroOpcional(valor, MSG_DESCONTO_PONTUALIDADE_VALOR_INVALIDO, 1e10, 2);
+    if (v !== null && v > valorAluguel) throw new ApiError(MSG_DESCONTO_PONTUALIDADE_MAIOR_ALUGUEL);
+    return { tipo: "valor", pct: null, valor: v };
+  }
+  return { tipo: "percentual", pct: validarDescontoPontualidade(pct), valor: null };
+}
+
 export const validarMultaRescisoria = (valor: unknown) => numeroOpcional(valor, "Multa rescisória inválida", 1000, 1);
 
 export type MultaRescisoria = { tipo: MultaRescisoriaTipo | null; meses: number | null; pct: number | null };
@@ -244,7 +272,9 @@ export type ContratoProps = {
   mesReajuste: number | null;
   multaAtrasoPct: number;
   jurosMesPct: number;
+  descontoPontualidadeTipo: DescontoPontualidadeTipo;
   descontoPontualidadePct: number | null;
+  descontoPontualidadeValor: number | null;
   multaRescisoriaTipo: MultaRescisoriaTipo | null;
   multaRescisoriaMeses: number | null;
   multaRescisoriaPct: number | null;
@@ -267,7 +297,9 @@ export type CriarContratoProps = {
   mesReajuste?: number | null;
   multaAtrasoPct?: number | null;
   jurosMesPct?: number | null;
+  descontoPontualidadeTipo?: DescontoPontualidadeTipo | null;
   descontoPontualidadePct?: number | null;
+  descontoPontualidadeValor?: number | null;
   multaRescisoriaTipo?: MultaRescisoriaTipo | null;
   multaRescisoriaMeses?: number | null;
   multaRescisoriaPct?: number | null;
@@ -292,6 +324,13 @@ export class ContratoEntity {
     const mesInformado = validarMesReajuste(input.mesReajuste);
     const garantiaTipo = validarGarantiaTipo(input.garantiaTipo);
     const multaRescisoria = resolverMultaRescisoria(input.multaRescisoriaTipo, input.multaRescisoriaMeses, input.multaRescisoriaPct);
+    const valorAluguel = validarValorAluguel(input.valorAluguel);
+    const desconto = resolverDescontoPontualidade(
+      input.descontoPontualidadeTipo,
+      input.descontoPontualidadePct,
+      input.descontoPontualidadeValor,
+      valorAluguel,
+    );
 
     return new ContratoEntity({
       uuid: randomUUID(),
@@ -301,7 +340,7 @@ export class ContratoEntity {
       numero: textoOpcional(input.numero),
       inicio,
       fim,
-      valorAluguel: validarValorAluguel(input.valorAluguel),
+      valorAluguel,
       diaVencimento: validarDiaVencimento(input.diaVencimento),
       vencimentoCompetencia:
         input.vencimentoCompetencia === undefined || input.vencimentoCompetencia === null
@@ -311,7 +350,9 @@ export class ContratoEntity {
       mesReajuste: mesInformado ?? (indiceReajuste !== "nenhum" ? mesDoInicio(inicio) : null),
       multaAtrasoPct: input.multaAtrasoPct === undefined || input.multaAtrasoPct === null ? 2 : validarMultaAtraso(input.multaAtrasoPct),
       jurosMesPct: input.jurosMesPct === undefined || input.jurosMesPct === null ? 1 : validarJurosMes(input.jurosMesPct),
-      descontoPontualidadePct: validarDescontoPontualidade(input.descontoPontualidadePct),
+      descontoPontualidadeTipo: desconto.tipo,
+      descontoPontualidadePct: desconto.pct,
+      descontoPontualidadeValor: desconto.valor,
       multaRescisoriaTipo: multaRescisoria.tipo,
       multaRescisoriaMeses: multaRescisoria.meses,
       multaRescisoriaPct: multaRescisoria.pct,

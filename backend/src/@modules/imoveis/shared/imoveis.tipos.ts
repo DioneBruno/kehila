@@ -50,6 +50,9 @@ export const CATEGORIAS_POR_TIPO: Record<ContaTipo, string[]> = {
 export type MultaRescisoriaTipo = "meses" | "percentual";
 export const MULTA_RESCISORIA_TIPOS: MultaRescisoriaTipo[] = ["meses", "percentual"];
 
+export type DescontoPontualidadeTipo = "percentual" | "valor";
+export const DESCONTO_PONTUALIDADE_TIPOS: DescontoPontualidadeTipo[] = ["percentual", "valor"];
+
 export type VencimentoCompetencia = "mesmo_mes" | "mes_seguinte";
 export const VENCIMENTOS_COMPETENCIA: VencimentoCompetencia[] = ["mesmo_mes", "mes_seguinte"];
 

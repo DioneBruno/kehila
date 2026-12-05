@@ -1,6 +1,10 @@
 import {
   calcularMultaRescisoria,
   MSG_DESCONTO_PONTUALIDADE_INVALIDO,
+  MSG_DESCONTO_PONTUALIDADE_MAIOR_ALUGUEL,
+  MSG_DESCONTO_PONTUALIDADE_TIPO_INVALIDO,
+  MSG_DESCONTO_PONTUALIDADE_VALOR_INVALIDO,
+  resolverDescontoPontualidade,
   validarDescontoPontualidade,
   mesesRestantes,
   MSG_INFORME_MULTA_RESCISORIA_MESES,
@@ -126,5 +130,32 @@ describe("validarDescontoPontualidade", () => {
   });
   it.each([100.01, 101, 500, -1, "abc"])("%p é rejeitado", (v) => {
     expect(() => validarDescontoPontualidade(v)).toThrow(MSG_DESCONTO_PONTUALIDADE_INVALIDO);
+  });
+});
+
+describe("resolverDescontoPontualidade", () => {
+  it("percentual: guarda só o percentual", () => {
+    expect(resolverDescontoPontualidade("percentual", 5, 300, 2000)).toEqual({ tipo: "percentual", pct: 5, valor: null });
+  });
+  it("valor: guarda só o valor em reais", () => {
+    expect(resolverDescontoPontualidade("valor", 5, "150.5", 2000)).toEqual({ tipo: "valor", pct: null, valor: 150.5 });
+  });
+  it("sem tipo: infere pelo campo informado (clientes antigos mandam só o percentual)", () => {
+    expect(resolverDescontoPontualidade(undefined, 5, undefined, 2000)).toEqual({ tipo: "percentual", pct: 5, valor: null });
+    expect(resolverDescontoPontualidade(undefined, null, 100, 2000)).toEqual({ tipo: "valor", pct: null, valor: 100 });
+    expect(resolverDescontoPontualidade(undefined, undefined, undefined, 2000)).toEqual({ tipo: "percentual", pct: null, valor: null });
+  });
+  it("vazio = sem desconto, em qualquer tipo", () => {
+    expect(resolverDescontoPontualidade("valor", null, "", 2000)).toEqual({ tipo: "valor", pct: null, valor: null });
+  });
+  it("valor até o aluguel é aceito; acima, negativo ou inválido é rejeitado", () => {
+    expect(resolverDescontoPontualidade("valor", null, 2000, 2000).valor).toBe(2000);
+    expect(() => resolverDescontoPontualidade("valor", null, 2000.01, 2000)).toThrow(MSG_DESCONTO_PONTUALIDADE_MAIOR_ALUGUEL);
+    expect(() => resolverDescontoPontualidade("valor", null, -1, 2000)).toThrow(MSG_DESCONTO_PONTUALIDADE_VALOR_INVALIDO);
+    expect(() => resolverDescontoPontualidade("valor", null, "abc", 2000)).toThrow(MSG_DESCONTO_PONTUALIDADE_VALOR_INVALIDO);
+  });
+  it("percentual continua limitado a 100; tipo desconhecido é rejeitado", () => {
+    expect(() => resolverDescontoPontualidade("percentual", 101, null, 2000)).toThrow(MSG_DESCONTO_PONTUALIDADE_INVALIDO);
+    expect(() => resolverDescontoPontualidade("fixo", 5, null, 2000)).toThrow(MSG_DESCONTO_PONTUALIDADE_TIPO_INVALIDO);
   });
 });

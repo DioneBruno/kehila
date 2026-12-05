@@ -483,7 +483,9 @@ export default defineComponent({
         depois.vencimentoCompetencia !== antes.vencimentoCompetencia ||
         depois.multaAtrasoPct !== antes.multaAtrasoPct ||
         depois.jurosMesPct !== antes.jurosMesPct ||
-        (depois.descontoPontualidadePct ?? null) !== antes.descontoPontualidadePct
+        depois.descontoPontualidadeTipo !== antes.descontoPontualidadeTipo ||
+        (depois.descontoPontualidadePct ?? null) !== antes.descontoPontualidadePct ||
+        (depois.descontoPontualidadeValor ?? null) !== antes.descontoPontualidadeValor
       );
     }
 

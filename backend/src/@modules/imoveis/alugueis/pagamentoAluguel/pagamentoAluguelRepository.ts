@@ -4,7 +4,8 @@ import { FormaPagamento } from "../../shared/imoveis.tipos";
 import { CalculoBaixa, MSG_ALUGUEL_JA_PAGO, MSG_ALUGUEL_NAO_ENCONTRADO, MSG_ALUGUEL_NAO_PAGO, RegrasBaixa } from "../aluguel.entity";
 
 const COLUNAS_REGRAS = `valor::float8 AS valor, vencimento::text AS vencimento, multa_atraso_pct::float8 AS multa_atraso_pct,
-  juros_mes_pct::float8 AS juros_mes_pct, desconto_pontualidade_pct::float8 AS desconto_pontualidade_pct, pago_em IS NOT NULL AS pago`;
+  juros_mes_pct::float8 AS juros_mes_pct, desconto_pontualidade_pct::float8 AS desconto_pontualidade_pct,
+  desconto_pontualidade_tipo, desconto_pontualidade_valor::float8 AS desconto_pontualidade_valor, pago_em IS NOT NULL AS pago`;
 
 const paraRegras = (r: any): RegrasBaixa => ({
   valor: r.valor,
@@ -12,6 +13,8 @@ const paraRegras = (r: any): RegrasBaixa => ({
   multaAtrasoPct: r.multa_atraso_pct,
   jurosMesPct: r.juros_mes_pct,
   descontoPontualidadePct: r.desconto_pontualidade_pct,
+  descontoPontualidadeTipo: r.desconto_pontualidade_tipo,
+  descontoPontualidadeValor: r.desconto_pontualidade_valor,
 });
 
 export type BaixaGravar = CalculoBaixa & {

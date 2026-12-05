@@ -18,6 +18,7 @@ import { AlterarContratoRepository } from "../alterarContrato/alterarContratoRep
 import { RegistrarEventoContratoUsecase } from "../registrarEventoContrato/registrarEventoContrato.usecase";
 import {
   MSG_DESCONTO_PONTUALIDADE_INVALIDO,
+  MSG_DESCONTO_PONTUALIDADE_MAIOR_ALUGUEL,
   MSG_INFORME_MULTA_RESCISORIA_PCT,
   MSG_MULTA_RESCISORIA_PCT_INVALIDO,
   MSG_MULTA_RESCISORIA_VALOR_INVALIDO,
@@ -551,6 +552,44 @@ describe("Contratos do módulo imóveis", () => {
       });
       const [{ d }] = await dataSource.query(`SELECT desconto_pontualidade_pct::float8 AS d FROM imovel_contratos WHERE uuid = $1`, [uuid]);
       expect(d).toBe(100);
+    });
+
+    test("Desconto de pontualidade em valor fixo: inclui, troca de tipo e limita ao aluguel", async () => {
+      const ler = async (uuid: string) =>
+        (
+          await dataSource.query(
+            `SELECT desconto_pontualidade_tipo AS tipo, desconto_pontualidade_pct::float8 AS pct, desconto_pontualidade_valor::float8 AS valor
+             FROM imovel_contratos WHERE uuid = $1`,
+            [uuid],
+          )
+        )[0];
+      await expect(incluir.execute(base({ descontoPontualidadeTipo: "valor", descontoPontualidadeValor: 2500 }))).rejects.toMatchObject({
+        message: MSG_DESCONTO_PONTUALIDADE_MAIOR_ALUGUEL,
+        statusCode: 400,
+      });
+
+      const { uuid } = await incluir.execute(base({ descontoPontualidadeTipo: "valor", descontoPontualidadeValor: 150 }));
+      expect(await ler(uuid)).toEqual({ tipo: "valor", pct: null, valor: 150 });
+
+      // alterar outro campo não mexe no desconto
+      await alterar.execute({ companyUuid, uuid, observacoes: "x" });
+      expect(await ler(uuid)).toEqual({ tipo: "valor", pct: null, valor: 150 });
+
+      await alterar.execute({
+        companyUuid,
+        uuid,
+        descontoPontualidadeTipo: "percentual",
+        descontoPontualidadePct: 5,
+        descontoPontualidadeValor: null,
+      });
+      expect(await ler(uuid)).toEqual({ tipo: "percentual", pct: 5, valor: null });
+
+      await alterar.execute({ companyUuid, uuid, descontoPontualidadeValor: 80 });
+      expect(await ler(uuid)).toEqual({ tipo: "valor", pct: null, valor: 80 });
+
+      await expect(alterar.execute({ companyUuid, uuid, descontoPontualidadeValor: 2000.5 })).rejects.toMatchObject({
+        message: MSG_DESCONTO_PONTUALIDADE_MAIOR_ALUGUEL,
+      });
     });
 
     test("Alterar observações funciona; fim/valorAluguel são rejeitados", async () => {

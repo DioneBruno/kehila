@@ -1,14 +1,14 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { textoOpcional } from "../../pessoas/pessoa.entity";
 import { garantirUuid } from "../../shared/garantirUuid";
-import { GarantiaTipo, IndiceReajuste, MultaRescisoriaTipo, VencimentoCompetencia } from "../../shared/imoveis.tipos";
+import { DescontoPontualidadeTipo, GarantiaTipo, IndiceReajuste, MultaRescisoriaTipo, VencimentoCompetencia } from "../../shared/imoveis.tipos";
 import {
   mesDoInicio,
   MSG_CONTRATO_NAO_ENCONTRADO,
+  resolverDescontoPontualidade,
   resolverFiador,
   resolverMultaRescisoria,
   validarData,
-  validarDescontoPontualidade,
   validarDiaVencimento,
   validarFimPosteriorInicio,
   validarGarantiaTipo,
@@ -36,7 +36,9 @@ export type AlterarContratoInput = {
   mesReajuste?: number | null;
   multaAtrasoPct?: number;
   jurosMesPct?: number;
+  descontoPontualidadeTipo?: DescontoPontualidadeTipo;
   descontoPontualidadePct?: number | null;
+  descontoPontualidadeValor?: number | null;
   multaRescisoriaTipo?: MultaRescisoriaTipo | null;
   multaRescisoriaMeses?: number | null;
   multaRescisoriaPct?: number | null;
@@ -76,7 +78,6 @@ export class AlterarContratoUsecase {
       mes_reajuste: mesReajuste,
       multa_atraso_pct: input.multaAtrasoPct === undefined ? undefined : validarMultaAtraso(input.multaAtrasoPct),
       juros_mes_pct: input.jurosMesPct === undefined ? undefined : validarJurosMes(input.jurosMesPct),
-      desconto_pontualidade_pct: input.descontoPontualidadePct === undefined ? undefined : validarDescontoPontualidade(input.descontoPontualidadePct),
       garantia_tipo: garantiaTipo,
       garantia_valor: input.garantiaValor === undefined ? undefined : validarGarantiaValor(input.garantiaValor),
       observacoes: opcional(input.observacoes),
@@ -117,6 +118,26 @@ export class AlterarContratoUsecase {
         colunas.multa_rescisoria_tipo = multa.tipo;
         colunas.multa_rescisoria_meses = multa.meses;
         colunas.multa_rescisoria_pct = multa.pct;
+      }
+
+      // Desconto de pontualidade: o que não veio mantém o atual; sem tipo, o campo informado define o tipo.
+      const { descontoPontualidadeTipo: dTipo, descontoPontualidadePct: dPct, descontoPontualidadeValor: dValor } = input;
+      if (dTipo !== undefined || dPct !== undefined || dValor !== undefined) {
+        let tipoInferido: unknown = dTipo;
+        if (dTipo === undefined || dTipo === null) {
+          if (dValor !== undefined && dValor !== null) tipoInferido = "valor";
+          else if (dPct !== undefined && dPct !== null) tipoInferido = "percentual";
+          else tipoInferido = atual.descontoPontualidadeTipo;
+        }
+        const desconto = resolverDescontoPontualidade(
+          tipoInferido,
+          dPct !== undefined ? dPct : atual.descontoPontualidadePct,
+          dValor !== undefined ? dValor : atual.descontoPontualidadeValor,
+          atual.valorAluguel,
+        );
+        colunas.desconto_pontualidade_tipo = desconto.tipo;
+        colunas.desconto_pontualidade_pct = desconto.pct;
+        colunas.desconto_pontualidade_valor = desconto.valor;
       }
       return colunas;
     };

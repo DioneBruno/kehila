@@ -358,6 +358,43 @@ describe("Gerar lançamentos de aluguel", () => {
       expect(await gerar.recalcularAVencer({ companyUuid, hoje: "2026-11-10", contratoUuid: c })).toEqual({ atualizados: 0, aVencer: 4 });
     });
 
+    test("desconto de pontualidade em valor fixo vai para os lançamentos a vencer e entra na baixa em dia", async () => {
+      const c = await contrato(companyUuid, { inicio: "2026-09-01", fim: "2027-02-28", dia: 10 });
+      await gerar.ateFimDoContrato({ companyUuid, contratoUuid: c });
+      await dataSource.query(
+        `UPDATE imovel_contratos SET desconto_pontualidade_tipo = 'valor', desconto_pontualidade_pct = NULL, desconto_pontualidade_valor = 120 WHERE uuid = $1`,
+        [c],
+      );
+      await gerar.recalcularAVencer({ companyUuid, hoje: "2026-11-10", contratoUuid: c });
+      const [dez] = await dataSource.query(
+        `SELECT uuid, desconto_pontualidade_tipo AS tipo, desconto_pontualidade_pct::float8 AS pct, desconto_pontualidade_valor::float8 AS valor
+         FROM imovel_alugueis WHERE contrato_uuid = $1 AND competencia = '2026-12-01'`,
+        [c],
+      );
+      expect(dez).toMatchObject({ tipo: "valor", pct: null, valor: 120 });
+      const [out] = await dataSource.query(
+        `SELECT desconto_pontualidade_tipo AS tipo FROM imovel_alugueis WHERE contrato_uuid = $1 AND competencia = '2026-10-01'`,
+        [c],
+      );
+      expect(out.tipo).toBe("percentual"); // já vencido: mantém a regra antiga
+
+      const r = await pagamento.registrar({ companyUuid, uuid: dez.uuid, hoje: HOJE, pagoEm: "2026-11-30" });
+      expect(r).toMatchObject({ diasAtraso: 0, descontoValor: 120, valorPago: 1380 });
+
+      // gerado depois da mudança já nasce com o valor fixo
+      const c2 = await contrato(companyUuid, { valor: 1500, dia: 5 });
+      await dataSource.query(
+        `UPDATE imovel_contratos SET desconto_pontualidade_tipo = 'valor', desconto_pontualidade_pct = NULL, desconto_pontualidade_valor = 50 WHERE uuid = $1`,
+        [c2],
+      );
+      const { uuid: id } = await gerar.porContrato({ companyUuid, hoje: HOJE, contratoUuid: c2, competencia: "2026-12" });
+      const [novo] = await dataSource.query(
+        `SELECT desconto_pontualidade_tipo AS tipo, desconto_pontualidade_valor::float8 AS valor FROM imovel_alugueis WHERE uuid = $1`,
+        [id],
+      );
+      expect(novo).toEqual({ tipo: "valor", valor: 50 });
+    });
+
     test("só contrato vigente (409); outra empresa -> 404", async () => {
       const encerrado = await contrato(companyUuid, { status: "encerrado", encerradoEm: "2026-09-15" });
       expect((await erro(gerar.recalcularAVencer({ companyUuid, hoje: HOJE, contratoUuid: encerrado }))).statusCode).toBe(409);

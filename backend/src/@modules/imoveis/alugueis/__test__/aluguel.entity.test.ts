@@ -74,6 +74,15 @@ describe("calcularBaixa", () => {
     expect(c.descontoValor).toBe(0);
     expect(c.valorPago).toBe(1500);
   });
+  it("desconto em valor fixo: R$ 100 em dia, nada com atraso", () => {
+    const fixo = { ...r, descontoPontualidadePct: null, descontoPontualidadeTipo: "valor" as const, descontoPontualidadeValor: 100 };
+    expect(calcularBaixa(fixo, "2026-11-05")).toMatchObject({ descontoValor: 100, valorPago: 1400 });
+    expect(calcularBaixa(fixo, "2026-11-06")).toMatchObject({ descontoValor: 0, valorPago: 1530.5 });
+  });
+  it("desconto fixo maior que o aluguel fica limitado ao aluguel", () => {
+    const fixo = { ...r, descontoPontualidadePct: null, descontoPontualidadeTipo: "valor" as const, descontoPontualidadeValor: 2000 };
+    expect(calcularBaixa(fixo, "2026-11-05")).toMatchObject({ descontoValor: 1500, valorPago: 0 });
+  });
 });
 
 describe("validarComponentesBaixa", () => {

@@ -18,7 +18,9 @@ export type Aluguel = {
   valor: number;
   multaAtrasoPct: number;
   jurosMesPct: number;
+  descontoPontualidadeTipo: "percentual" | "valor";
   descontoPontualidadePct: number | null;
+  descontoPontualidadeValor: number | null;
   pagoEm: string | null;
   valorPago: number | null;
   multaValor: number | null;

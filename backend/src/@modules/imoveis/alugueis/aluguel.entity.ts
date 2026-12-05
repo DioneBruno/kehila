@@ -1,7 +1,7 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { validarData } from "../contratos/contrato.entity";
 import { MSG_COMPETENCIA_INVALIDA, validarDinheiro } from "../contas/conta.entity";
-import { AluguelSituacao, FORMAS_PAGAMENTO, FormaPagamento, VencimentoCompetencia } from "../shared/imoveis.tipos";
+import { AluguelSituacao, DescontoPontualidadeTipo, FORMAS_PAGAMENTO, FormaPagamento, VencimentoCompetencia } from "../shared/imoveis.tipos";
 
 export {
   MSG_COMPETENCIA_INVALIDA,
@@ -85,6 +85,9 @@ export type RegrasBaixa = {
   multaAtrasoPct: number;
   jurosMesPct: number;
   descontoPontualidadePct: number | null;
+  /** Ausente = 'percentual' (lançamentos antigos). */
+  descontoPontualidadeTipo?: DescontoPontualidadeTipo | null;
+  descontoPontualidadeValor?: number | null;
 };
 
 export type CalculoBaixa = { diasAtraso: number; multaValor: number; jurosValor: number; descontoValor: number; valorPago: number };
@@ -101,7 +104,10 @@ export function calcularBaixa(r: RegrasBaixa, pagoEm: string): CalculoBaixa {
     multaValor = arredondar((r.valor * r.multaAtrasoPct) / 100);
     jurosValor = arredondar(((r.valor * r.jurosMesPct) / 100 / 30) * diasAtraso);
   } else {
-    descontoValor = arredondar((r.valor * (r.descontoPontualidadePct ?? 0)) / 100);
+    descontoValor =
+      r.descontoPontualidadeTipo === "valor"
+        ? Math.min(r.valor, r.descontoPontualidadeValor ?? 0) // valor fixo, nunca maior que o aluguel
+        : arredondar((r.valor * (r.descontoPontualidadePct ?? 0)) / 100);
   }
   return { diasAtraso, multaValor, jurosValor, descontoValor, valorPago: arredondar(r.valor + multaValor + jurosValor - descontoValor) };
 }

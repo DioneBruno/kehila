@@ -198,23 +198,36 @@
     </div>
     <div class="col-12 col-md-3">
       <q-input
-        v-model="form.descontoPontualidadePct"
-        label="Desconto de pontualidade (%)"
+        v-model="form.descontoPontualidade"
+        :label="
+          form.descontoPontualidadeTipo === 'valor'
+            ? 'Desconto de pontualidade (R$)'
+            : 'Desconto de pontualidade (%)'
+        "
         type="number"
         min="0"
-        max="100"
+        :max="form.descontoPontualidadeTipo === 'valor' ? undefined : 100"
         step="0.01"
         filled
         :readonly="readonly"
-        :rules="[
-          (v) =>
-            String(v ?? '').trim() === '' ||
-            (Number(v) >= 0 && Number(v) <= 100) ||
-            'Informe um percentual de 0 a 100',
-        ]"
+        :rules="[validarDescontoPontualidade]"
         lazy-rules
         no-error-icon
-      />
+      >
+        <template #append>
+          <q-btn-toggle
+            v-model="form.descontoPontualidadeTipo"
+            :options="tiposDescontoPontualidade"
+            :disable="readonly"
+            dense
+            unelevated
+            no-caps
+            toggle-color="primary"
+            size="sm"
+            aria-label="Tipo do desconto de pontualidade"
+          />
+        </template>
+      </q-input>
     </div>
     <div class="col-12 col-md-3">
       <q-select
@@ -342,6 +355,7 @@ import { computed, defineComponent, ref, watch, type PropType, type Ref } from "
 import type {
   Contrato,
   ContratoEditavelInput,
+  DescontoPontualidadeTipo,
   ContratoInput,
   GarantiaTipo,
   IndiceReajuste,
@@ -374,7 +388,9 @@ export type ContratoFormModel = {
   mesReajuste: number | null;
   multaAtrasoPct: string;
   jurosMesPct: string;
-  descontoPontualidadePct: string;
+  descontoPontualidadeTipo: DescontoPontualidadeTipo;
+  /** Percentual ou valor em reais, conforme o tipo. */
+  descontoPontualidade: string;
   multaRescisoriaTipo: MultaRescisoriaTipo | "nenhuma";
   multaRescisoriaMeses: string;
   multaRescisoriaPct: string;
@@ -405,7 +421,12 @@ export function novoContratoForm(contrato?: Contrato | null): ContratoFormModel 
     mesReajuste: contrato?.mesReajuste ?? null,
     multaAtrasoPct: contrato ? texto(contrato.multaAtrasoPct) : "2",
     jurosMesPct: contrato ? texto(contrato.jurosMesPct) : "1",
-    descontoPontualidadePct: texto(contrato?.descontoPontualidadePct),
+    descontoPontualidadeTipo: contrato?.descontoPontualidadeTipo ?? "percentual",
+    descontoPontualidade: texto(
+      contrato?.descontoPontualidadeTipo === "valor"
+        ? contrato.descontoPontualidadeValor
+        : contrato?.descontoPontualidadePct,
+    ),
     multaRescisoriaTipo: contrato?.multaRescisoriaTipo ?? "nenhuma",
     multaRescisoriaMeses: texto(contrato?.multaRescisoriaMeses),
     multaRescisoriaPct: texto(contrato?.multaRescisoriaPct),
@@ -430,7 +451,14 @@ export function contratoFormParaEdicao(form: ContratoFormModel): ContratoEditave
     mesReajuste: form.indiceReajuste === "nenhum" ? null : form.mesReajuste,
     multaAtrasoPct: Number(form.multaAtrasoPct || 0),
     jurosMesPct: Number(form.jurosMesPct || 0),
-    descontoPontualidadePct: numeroOuNulo(form.descontoPontualidadePct),
+    // Só o campo do tipo escolhido vai preenchido; o outro é limpo.
+    descontoPontualidadeTipo: form.descontoPontualidadeTipo,
+    descontoPontualidadePct:
+      form.descontoPontualidadeTipo === "percentual"
+        ? numeroOuNulo(form.descontoPontualidade)
+        : null,
+    descontoPontualidadeValor:
+      form.descontoPontualidadeTipo === "valor" ? numeroOuNulo(form.descontoPontualidade) : null,
     // Só o valor do tipo escolhido vai preenchido; o outro é limpo.
     multaRescisoriaTipo: form.multaRescisoriaTipo === "nenhuma" ? null : form.multaRescisoriaTipo,
     multaRescisoriaMeses:
@@ -540,10 +568,29 @@ export default defineComponent({
       },
     );
 
+    /** Vazio = sem desconto; percentual de 0 a 100; valor fixo de 0 até o valor do aluguel. */
+    function validarDescontoPontualidade(v: string | number | null) {
+      if (String(v ?? "").trim() === "") return true;
+      const n = Number(v);
+      if (props.form.descontoPontualidadeTipo === "percentual") {
+        return (n >= 0 && n <= 100) || "Informe um percentual de 0 a 100";
+      }
+      if (!(n >= 0)) return "Informe um valor válido";
+      const aluguel = Number(props.form.valorAluguel);
+      return (
+        !(aluguel > 0) || n <= aluguel || "O desconto não pode ser maior que o valor do aluguel"
+      );
+    }
+
     return {
       imoveis,
       inquilinos,
       fiadores,
+      validarDescontoPontualidade,
+      tiposDescontoPontualidade: [
+        { label: "%", value: "percentual" },
+        { label: "R$", value: "valor" },
+      ],
       indices: INDICES_REAJUSTE,
       vencimentos: VENCIMENTOS_COMPETENCIA,
       garantias: GARANTIA_TIPOS,

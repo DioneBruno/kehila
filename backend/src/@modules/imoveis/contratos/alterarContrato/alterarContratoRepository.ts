@@ -1,6 +1,13 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
-import { ContratoStatus, GarantiaTipo, IndiceReajuste, MultaRescisoriaTipo, VencimentoCompetencia } from "../../shared/imoveis.tipos";
+import {
+  ContratoStatus,
+  DescontoPontualidadeTipo,
+  GarantiaTipo,
+  IndiceReajuste,
+  MultaRescisoriaTipo,
+  VencimentoCompetencia,
+} from "../../shared/imoveis.tipos";
 import { MSG_CONTRATO_NAO_ENCONTRADO, MSG_CONTRATO_NAO_VIGENTE, MSG_FIADOR_NAO_ENCONTRADO } from "../contrato.entity";
 
 export type ContratoParaAlterar = {
@@ -15,6 +22,10 @@ export type ContratoParaAlterar = {
   multaRescisoriaTipo: MultaRescisoriaTipo | null;
   multaRescisoriaMeses: number | null;
   multaRescisoriaPct: number | null;
+  valorAluguel: number;
+  descontoPontualidadeTipo: DescontoPontualidadeTipo;
+  descontoPontualidadePct: number | null;
+  descontoPontualidadeValor: number | null;
 };
 
 /** Chaves já são nomes de coluna; valores undefined são ignorados. fim, valor_aluguel, status, imóvel e inquilino ficam de fora. */
@@ -27,7 +38,9 @@ export type AlterarContratoColunas = Partial<{
   mes_reajuste: number | null;
   multa_atraso_pct: number;
   juros_mes_pct: number;
+  desconto_pontualidade_tipo: DescontoPontualidadeTipo;
   desconto_pontualidade_pct: number | null;
+  desconto_pontualidade_valor: number | null;
   multa_rescisoria_tipo: MultaRescisoriaTipo | null;
   multa_rescisoria_meses: number | null;
   multa_rescisoria_pct: number | null;
@@ -46,7 +59,9 @@ const COLUNAS_PERMITIDAS = [
   "mes_reajuste",
   "multa_atraso_pct",
   "juros_mes_pct",
+  "desconto_pontualidade_tipo",
   "desconto_pontualidade_pct",
+  "desconto_pontualidade_valor",
   "multa_rescisoria_tipo",
   "multa_rescisoria_meses",
   "multa_rescisoria_pct",
@@ -66,7 +81,9 @@ export class AlterarContratoRepository {
         `SELECT status, inquilino_uuid AS "inquilinoUuid", TO_CHAR(inicio, 'YYYY-MM-DD') AS inicio, TO_CHAR(fim, 'YYYY-MM-DD') AS fim,
                 indice_reajuste AS "indiceReajuste", mes_reajuste AS "mesReajuste", garantia_tipo AS "garantiaTipo", fiador_uuid AS "fiadorUuid",
                 COALESCE(multa_rescisoria_tipo, CASE WHEN multa_rescisoria_meses IS NOT NULL THEN 'meses' END) AS "multaRescisoriaTipo", multa_rescisoria_meses::float8 AS "multaRescisoriaMeses",
-                multa_rescisoria_pct::float8 AS "multaRescisoriaPct"
+                multa_rescisoria_pct::float8 AS "multaRescisoriaPct", valor_aluguel::float8 AS "valorAluguel",
+                desconto_pontualidade_tipo AS "descontoPontualidadeTipo", desconto_pontualidade_pct::float8 AS "descontoPontualidadePct",
+                desconto_pontualidade_valor::float8 AS "descontoPontualidadeValor"
          FROM imovel_contratos WHERE uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL FOR UPDATE`,
         [uuid, companyUuid],
       );

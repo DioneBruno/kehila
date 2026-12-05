@@ -10,6 +10,7 @@ import {
   ContaTipo,
   ContratoEventoTipo,
   ContratoStatus,
+  DescontoPontualidadeTipo,
   DocumentoSituacao,
   FormaPagamento,
   GarantiaTipo,
@@ -170,7 +171,9 @@ export type ContratoItem = {
   mesReajuste: number | null;
   multaAtrasoPct: number;
   jurosMesPct: number;
+  descontoPontualidadeTipo: DescontoPontualidadeTipo;
   descontoPontualidadePct: number | null;
+  descontoPontualidadeValor: number | null;
   multaRescisoriaTipo: MultaRescisoriaTipo | null;
   multaRescisoriaMeses: number | null;
   multaRescisoriaPct: number | null;
@@ -230,7 +233,9 @@ const COLUNAS_CONTRATO = `
         c.mes_reajuste AS "mesReajuste",
         c.multa_atraso_pct::float8 AS "multaAtrasoPct",
         c.juros_mes_pct::float8 AS "jurosMesPct",
+        c.desconto_pontualidade_tipo AS "descontoPontualidadeTipo",
         c.desconto_pontualidade_pct::float8 AS "descontoPontualidadePct",
+        c.desconto_pontualidade_valor::float8 AS "descontoPontualidadeValor",
         COALESCE(c.multa_rescisoria_tipo, CASE WHEN c.multa_rescisoria_meses IS NOT NULL THEN 'meses' END) AS "multaRescisoriaTipo",
         c.multa_rescisoria_meses::float8 AS "multaRescisoriaMeses",
         c.multa_rescisoria_pct::float8 AS "multaRescisoriaPct",
@@ -294,7 +299,9 @@ export type AluguelItem = {
   valor: number;
   multaAtrasoPct: number;
   jurosMesPct: number;
+  descontoPontualidadeTipo: DescontoPontualidadeTipo;
   descontoPontualidadePct: number | null;
+  descontoPontualidadeValor: number | null;
   pagoEm: string | null;
   valorPago: number | null;
   multaValor: number | null;
@@ -349,7 +356,9 @@ const COLUNAS_ALUGUEL = `
         a.valor::float8 AS valor,
         a.multa_atraso_pct::float8 AS "multaAtrasoPct",
         a.juros_mes_pct::float8 AS "jurosMesPct",
+        a.desconto_pontualidade_tipo AS "descontoPontualidadeTipo",
         a.desconto_pontualidade_pct::float8 AS "descontoPontualidadePct",
+        a.desconto_pontualidade_valor::float8 AS "descontoPontualidadeValor",
         TO_CHAR(a.pago_em, 'YYYY-MM-DD') AS "pagoEm",
         a.valor_pago::float8 AS "valorPago",
         a.multa_valor::float8 AS "multaValor",
@@ -883,7 +892,8 @@ export class ImoveisQuery {
     );
     const abertos: AluguelBruto[] = await this.connections.database.query(
       `SELECT a.valor::float8 AS valor, TO_CHAR(a.vencimento, 'YYYY-MM-DD') AS vencimento, a.multa_atraso_pct::float8 AS "multaAtrasoPct",
-              a.juros_mes_pct::float8 AS "jurosMesPct", a.desconto_pontualidade_pct::float8 AS "descontoPontualidadePct"
+              a.juros_mes_pct::float8 AS "jurosMesPct", a.desconto_pontualidade_pct::float8 AS "descontoPontualidadePct",
+              a.desconto_pontualidade_tipo AS "descontoPontualidadeTipo", a.desconto_pontualidade_valor::float8 AS "descontoPontualidadeValor"
        ${FROM_ALUGUEL} WHERE ${where} AND a.pago_em IS NULL`,
       valores,
     );

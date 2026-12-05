@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { EntityManager } from "typeorm";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
-import { VencimentoCompetencia } from "../../shared/imoveis.tipos";
+import { DescontoPontualidadeTipo, VencimentoCompetencia } from "../../shared/imoveis.tipos";
 
 export type ContratoParaGerar = {
   uuid: string;
@@ -14,7 +14,9 @@ export type ContratoParaGerar = {
   vencimentoCompetencia: VencimentoCompetencia;
   multaAtrasoPct: number;
   jurosMesPct: number;
+  descontoPontualidadeTipo: DescontoPontualidadeTipo;
   descontoPontualidadePct: number | null;
+  descontoPontualidadeValor: number | null;
 };
 
 export type AluguelNovo = { contratoUuid: string; competencia: string; vencimento: string; valor: number };
@@ -22,7 +24,8 @@ export type AluguelNovo = { contratoUuid: string; competencia: string; venciment
 const COLUNAS_CONTRATO = `
   uuid, inicio::text AS inicio, fim::text AS fim, status, encerrado_em::text AS encerrado_em, valor_aluguel::float8 AS valor_aluguel,
   dia_vencimento, vencimento_competencia, multa_atraso_pct::float8 AS multa_atraso_pct,
-  juros_mes_pct::float8 AS juros_mes_pct, desconto_pontualidade_pct::float8 AS desconto_pontualidade_pct`;
+  juros_mes_pct::float8 AS juros_mes_pct, desconto_pontualidade_pct::float8 AS desconto_pontualidade_pct,
+  desconto_pontualidade_tipo, desconto_pontualidade_valor::float8 AS desconto_pontualidade_valor`;
 
 const paraContrato = (r: any): ContratoParaGerar => ({
   uuid: r.uuid,
@@ -35,7 +38,9 @@ const paraContrato = (r: any): ContratoParaGerar => ({
   vencimentoCompetencia: r.vencimento_competencia,
   multaAtrasoPct: r.multa_atraso_pct,
   jurosMesPct: r.juros_mes_pct,
+  descontoPontualidadeTipo: r.desconto_pontualidade_tipo,
   descontoPontualidadePct: r.desconto_pontualidade_pct,
+  descontoPontualidadeValor: r.desconto_pontualidade_valor,
 });
 
 export class GerarAlugueisRepository {
@@ -72,8 +77,9 @@ export class GerarAlugueisRepository {
     novo: AluguelNovo,
   ): Promise<string | null> {
     const rows = await manager.query(
-      `INSERT INTO imovel_alugueis (uuid, company_uuid, contrato_uuid, competencia, vencimento, valor, multa_atraso_pct, juros_mes_pct, desconto_pontualidade_pct, criado_por_uuid)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `INSERT INTO imovel_alugueis (uuid, company_uuid, contrato_uuid, competencia, vencimento, valor, multa_atraso_pct, juros_mes_pct, desconto_pontualidade_pct, criado_por_uuid,
+                                    desconto_pontualidade_tipo, desconto_pontualidade_valor)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        ON CONFLICT (contrato_uuid, competencia) WHERE deleted_at IS NULL DO NOTHING
        RETURNING uuid`,
       [
@@ -87,6 +93,8 @@ export class GerarAlugueisRepository {
         contrato.jurosMesPct,
         contrato.descontoPontualidadePct,
         userUuid,
+        contrato.descontoPontualidadeTipo,
+        contrato.descontoPontualidadeValor,
       ],
     );
     return rows[0]?.uuid ?? null;
@@ -105,10 +113,21 @@ export class GerarAlugueisRepository {
   /** Aplica as regras atuais do contrato ao lançamento; devolve true se algo mudou. Valor não muda. */
   async aplicarRegras(manager: EntityManager, companyUuid: string, uuid: string, contrato: ContratoParaGerar, vencimento: string): Promise<boolean> {
     const [, alterados] = await manager.query(
-      `UPDATE imovel_alugueis SET vencimento = $3, multa_atraso_pct = $4, juros_mes_pct = $5, desconto_pontualidade_pct = $6, updated_at = now()
+      `UPDATE imovel_alugueis SET vencimento = $3, multa_atraso_pct = $4, juros_mes_pct = $5, desconto_pontualidade_pct = $6,
+              desconto_pontualidade_tipo = $7, desconto_pontualidade_valor = $8, updated_at = now()
        WHERE company_uuid = $1 AND uuid = $2
-         AND (vencimento, multa_atraso_pct, juros_mes_pct, desconto_pontualidade_pct) IS DISTINCT FROM ($3::date, $4::numeric, $5::numeric, $6::numeric)`,
-      [companyUuid, uuid, vencimento, contrato.multaAtrasoPct, contrato.jurosMesPct, contrato.descontoPontualidadePct],
+         AND (vencimento, multa_atraso_pct, juros_mes_pct, desconto_pontualidade_pct, desconto_pontualidade_tipo, desconto_pontualidade_valor)
+             IS DISTINCT FROM ($3::date, $4::numeric, $5::numeric, $6::numeric, $7::varchar, $8::numeric)`,
+      [
+        companyUuid,
+        uuid,
+        vencimento,
+        contrato.multaAtrasoPct,
+        contrato.jurosMesPct,
+        contrato.descontoPontualidadePct,
+        contrato.descontoPontualidadeTipo,
+        contrato.descontoPontualidadeValor,
+      ],
     );
     return alterados > 0;
   }

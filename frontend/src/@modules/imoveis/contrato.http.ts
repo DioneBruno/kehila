@@ -12,6 +12,7 @@ export type ContratoStatus = "vigente" | "encerrado" | "rescindido";
 export type VencimentoCompetencia = "mesmo_mes" | "mes_seguinte";
 /** "meses": N meses de aluguel; "percentual": % sobre os aluguéis que ainda faltam até o fim do contrato. */
 export type MultaRescisoriaTipo = "meses" | "percentual";
+export type DescontoPontualidadeTipo = "percentual" | "valor";
 /** Eventos que o usuário registra pelo diálogo genérico; "reajuste" tem fluxo próprio. */
 export type ContratoEventoManualTipo = "renovacao" | "aditivo" | "encerramento" | "rescisao";
 export type ContratoEventoTipo = ContratoEventoManualTipo | "reajuste";
@@ -36,7 +37,9 @@ export type Contrato = {
   mesReajuste: number | null;
   multaAtrasoPct: number;
   jurosMesPct: number;
+  descontoPontualidadeTipo: DescontoPontualidadeTipo;
   descontoPontualidadePct: number | null;
+  descontoPontualidadeValor: number | null;
   multaRescisoriaTipo: MultaRescisoriaTipo | null;
   multaRescisoriaMeses: number | null;
   multaRescisoriaPct: number | null;
@@ -77,7 +80,9 @@ export type ContratoEditavelInput = {
   mesReajuste?: number | null;
   multaAtrasoPct?: number;
   jurosMesPct?: number;
+  descontoPontualidadeTipo?: DescontoPontualidadeTipo;
   descontoPontualidadePct?: number | null;
+  descontoPontualidadeValor?: number | null;
   multaRescisoriaTipo?: MultaRescisoriaTipo | null;
   multaRescisoriaMeses?: number | null;
   multaRescisoriaPct?: number | null;
