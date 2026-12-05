@@ -61,8 +61,9 @@ export class GerarBoletoPagamentoGatewayAsaas implements GerarBoletoPagamentoGat
       customer: cliente.id,
       value: pagamento.valor(),
       dueDate: pagamento.vencimento(),
-      description: `Breve descrição para a cobrança`,
+      description: pagamento.encargos()?.descricao ?? `Breve descrição para a cobrança`,
       totalValue: pagamento.valor(),
+      ...this.encargosAsaas(pagamento),
     };
 
     const responseCobranca = await this.connectionHub.http?.post(url, body, { headers });
@@ -75,6 +76,19 @@ export class GerarBoletoPagamentoGatewayAsaas implements GerarBoletoPagamentoGat
       valorComDescGateway: responseCobranca?.data?.netValue,
       status: "pendente",
     });
+  }
+
+  /** https://docs.asaas.com/reference/criar-nova-cobranca — discount/fine/interest só quando houver valor. */
+  private encargosAsaas(pagamento: PagamentoEntity) {
+    const e = pagamento.encargos();
+    if (!e) return {};
+    return {
+      ...(e.desconto && e.desconto > 0
+        ? { discount: { value: e.desconto, dueDateLimitDays: 0, type: e.descontoTipo === "valor" ? "FIXED" : "PERCENTAGE" } }
+        : {}),
+      ...(e.multaPct > 0 ? { fine: { value: e.multaPct, type: "PERCENTAGE" } } : {}),
+      ...(e.jurosMesPct > 0 ? { interest: { value: e.jurosMesPct } } : {}),
+    };
   }
 
   private async buscarCliente(pagamento: PagamentoEntity): Promise<{ id: string }> {

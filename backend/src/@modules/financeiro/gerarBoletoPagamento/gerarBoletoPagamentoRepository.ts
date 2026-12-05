@@ -1,6 +1,6 @@
 /* eslint-disable no-unsafe-optional-chaining */
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
-import { PagamentoEntity } from "./pagamento.entity";
+import { EncargosBoleto, PagamentoEntity } from "./pagamento.entity";
 import { GerarBoletoPagamentoGatewayAsaas } from "./gerarBoletoPagamentoGateway.asaas";
 import { GerarBoletoPagamentoGateway } from "./gerarBoletoPagamentoGateway.interface";
 
@@ -27,6 +27,8 @@ export class GerarBoletoPagamentoRepository {
         cobrancas.pagador_documento,
         cobrancas.pagador_email,
         cobrancas.pagador_telefone,
+        cobrancas.origem_tipo,
+        cobrancas.origem_uuid,
         pagamentos.status
       FROM financeiro_pagamentos pagamentos
         INNER JOIN financeiro_cobrancas cobrancas
@@ -52,8 +54,28 @@ export class GerarBoletoPagamentoRepository {
       bancoRef: pagamentoModel.banco_ref,
       nossoNumero: pagamentoModel.nosso_numero,
       linkBoleto: pagamentoModel.link_boleto,
+      encargos: await this.buscarEncargos(companyUuid, pagamentoModel.origem_tipo, pagamentoModel.origem_uuid),
     });
     return pagamento;
+  }
+
+  /** Cobrança de aluguel: o boleto leva desconto de pontualidade, multa e juros do lançamento. */
+  private async buscarEncargos(companyUuid: string, origemTipo: string | null, origemUuid: string | null): Promise<EncargosBoleto | null> {
+    if (origemTipo !== "imovelAluguel" || !origemUuid) return null;
+    const [a] = await this.connectionHub.database!.query(
+      `SELECT multa_atraso_pct::float8 AS multa, juros_mes_pct::float8 AS juros, desconto_pontualidade_tipo AS tipo,
+              desconto_pontualidade_pct::float8 AS pct, desconto_pontualidade_valor::float8 AS valor, TO_CHAR(competencia, 'MM/YYYY') AS competencia
+       FROM imovel_alugueis WHERE uuid = $1 AND company_uuid = $2`,
+      [origemUuid, companyUuid],
+    );
+    if (!a) return null;
+    return {
+      descontoTipo: a.tipo === "valor" ? "valor" : "percentual",
+      desconto: a.tipo === "valor" ? a.valor : a.pct,
+      multaPct: a.multa,
+      jurosMesPct: a.juros,
+      descricao: `Aluguel ${a.competencia}`,
+    };
   }
 
   async salvarPagamento(pagamento: PagamentoEntity) {

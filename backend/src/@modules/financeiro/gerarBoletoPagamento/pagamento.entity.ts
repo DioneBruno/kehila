@@ -1,5 +1,14 @@
 import { ApiError } from "src/@modules/shared/apiError";
 
+/** Regras de uma origem (hoje só aluguel) levadas ao boleto: desconto até o vencimento, multa e juros depois. */
+export type EncargosBoleto = {
+  descontoTipo: "percentual" | "valor";
+  desconto: number | null;
+  multaPct: number;
+  jurosMesPct: number;
+  descricao: string;
+};
+
 export type PagamentoProps = {
   uuid: string;
   companyUuid: string;
@@ -14,6 +23,7 @@ export type PagamentoProps = {
   bancoRef?: string | null;
   nossoNumero?: string | null;
   linkBoleto?: string | null;
+  encargos?: EncargosBoleto | null;
 };
 
 /** Status em aberto no vocabulário interno e no do gateway. */
@@ -63,6 +73,10 @@ export class PagamentoEntity {
   }
   linkBoleto(): string | null {
     return this.props.linkBoleto ?? null;
+  }
+
+  encargos(): EncargosBoleto | null {
+    return this.props.encargos ?? null;
   }
 
   validarEmAberto() {
