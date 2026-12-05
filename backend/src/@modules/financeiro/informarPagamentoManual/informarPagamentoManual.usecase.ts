@@ -1,5 +1,6 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { InformarPagamentoManualRepository } from "./informarPagamentoManualRepository";
+import { BaixaPorFinanceiro } from "src/@modules/imoveis/alugueis/financeiroAluguel/baixaPorFinanceiro";
 
 export type InformarPagamentoManualInput = {
   companyUuid: string;
@@ -26,6 +27,7 @@ export class InformarPagamentoManualUsecase {
     };
     pagamento.informarPagamentoManual(pagamentoInput);
     await this.repo.salvarPagamento(pagamento);
+    await new BaixaPorFinanceiro(this.repo.connectionHub).pago(input.companyUuid, input.pagamentoUuid);
     return pagamento;
   }
 }

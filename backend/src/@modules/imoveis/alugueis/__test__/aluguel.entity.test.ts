@@ -2,6 +2,7 @@ import {
   aplicarPercentual,
   calcularBaixa,
   competenciaDoMesVencimento,
+  componentesPorValorPago,
   competenciasDoContrato,
   mesMinimoReajuste,
   MSG_COMPONENTE_INVALIDO,
@@ -82,6 +83,40 @@ describe("calcularBaixa", () => {
   it("desconto fixo maior que o aluguel fica limitado ao aluguel", () => {
     const fixo = { ...r, descontoPontualidadePct: null, descontoPontualidadeTipo: "valor" as const, descontoPontualidadeValor: 2000 };
     expect(calcularBaixa(fixo, "2026-11-05")).toMatchObject({ descontoValor: 1500, valorPago: 0 });
+  });
+});
+
+describe("componentesPorValorPago", () => {
+  const r = { valor: 1500, vencimento: "2026-11-05", multaAtrasoPct: 2, jurosMesPct: 1, descontoPontualidadePct: 5 };
+  const fecha = (c: any) => expect(Math.round((1500 + c.multaValor + c.jurosValor - c.descontoValor) * 100) / 100).toBe(c.valorPago);
+  it("pago em dia com 1425: desconto 75", () => {
+    const c = componentesPorValorPago(r, "2026-11-05", 1425);
+    expect(c).toEqual({ diasAtraso: 0, descontoValor: 75, multaValor: 0, jurosValor: 0, valorPago: 1425 });
+  });
+  it("25 dias depois com 1542.5: multa 30 e juros 12.5", () => {
+    const c = componentesPorValorPago(r, "2026-11-30", 1542.5);
+    expect(c).toMatchObject({ diasAtraso: 25, multaValor: 30, jurosValor: 12.5, descontoValor: 0 });
+    fecha(c);
+  });
+  it("atrasado com 1510: multa até a sugerida, sem juros", () => {
+    const c = componentesPorValorPago(r, "2026-11-10", 1510);
+    expect(c).toMatchObject({ multaValor: 10, jurosValor: 0, descontoValor: 0 });
+    fecha(c);
+  });
+  it("atrasado com 1600: multa 30 e o resto juros", () => {
+    const c = componentesPorValorPago(r, "2026-11-10", 1600);
+    expect(c).toMatchObject({ multaValor: 30, jurosValor: 70 });
+    fecha(c);
+  });
+  it("pago com 1000: desconto 500", () => {
+    const c = componentesPorValorPago(r, "2026-11-10", 1000);
+    expect(c).toMatchObject({ descontoValor: 500, multaValor: 0, jurosValor: 0 });
+    fecha(c);
+  });
+  it("centavos: 1500.1 atrasado vira multa 0.1", () => {
+    const c = componentesPorValorPago(r, "2026-11-10", 1500.1);
+    expect(c).toMatchObject({ multaValor: 0.1, jurosValor: 0 });
+    fecha(c);
   });
 });
 

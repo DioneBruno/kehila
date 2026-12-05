@@ -1,5 +1,6 @@
 import { VerificarPagamentoGateway } from "./verificarPagamentoGateway";
 import { VerificarPagamentoRepostiory } from "./verificarPagamentoRepository";
+import { BaixaPorFinanceiro } from "src/@modules/imoveis/alugueis/financeiroAluguel/baixaPorFinanceiro";
 
 export type VerificarPagamentoInput = {
   companyUuid: string;
@@ -21,6 +22,7 @@ export class VerificarPagamentoUsecase {
 
     pagamento.receber(resultado.dataPagamento, resultado.valorPago);
     await this.verificarPagamentoRepository.atualizarPagamento(pagamento);
+    await new BaixaPorFinanceiro(this.verificarPagamentoRepository.connectionHub).pago(input.companyUuid, pagamento.uuid());
     await this.verificarPagamentoRepository.enviarEmail(pagamento);
   }
 }

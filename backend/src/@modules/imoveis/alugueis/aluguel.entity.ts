@@ -116,6 +116,18 @@ export function calcularBaixa(r: RegrasBaixa, pagoEm: string): CalculoBaixa {
   return { diasAtraso, multaValor, jurosValor, descontoValor, valorPago: arredondar(r.valor + multaValor + jurosValor - descontoValor) };
 }
 
+/**
+ * Componentes de um pagamento recebido pelo financeiro com `valorPago` (o gateway só informa o total).
+ * Diferença negativa vira desconto; positiva vira multa até a sugerida para `pagoEm` e o resto, juros.
+ */
+export function componentesPorValorPago(r: RegrasBaixa, pagoEm: string, valorPago: number): CalculoBaixa {
+  const { diasAtraso, multaValor: multaSugerida } = calcularBaixa(r, pagoEm);
+  const diferenca = arredondar(valorPago - r.valor);
+  if (diferenca <= 0) return { diasAtraso, multaValor: 0, jurosValor: 0, descontoValor: -diferenca || 0, valorPago };
+  const multaValor = Math.min(multaSugerida, diferenca);
+  return { diasAtraso, multaValor, jurosValor: arredondar(diferenca - multaValor), descontoValor: 0, valorPago };
+}
+
 /** Componentes informados substituem os sugeridos (ausente/null = sugerido); recalcula `valorPago`. */
 export function validarComponentesBaixa(
   input: { multaValor?: unknown; jurosValor?: unknown; descontoValor?: unknown },

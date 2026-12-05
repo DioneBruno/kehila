@@ -5,6 +5,7 @@
 import { ApiDate } from "src/@modules/shared/apiDate";
 import { ApiError } from "src/@modules/shared/apiError";
 import { DesfazerPagamentoManualRepository } from "./desfazerPagamentoManualRepository";
+import { BaixaPorFinanceiro } from "src/@modules/imoveis/alugueis/financeiroAluguel/baixaPorFinanceiro";
 
 export type DesfazerPagamentoManualInput = {
   companyUuid: string;
@@ -26,5 +27,6 @@ export class DesfazerPagamentoManualUsecase {
     const formaPagamento = (await this.repo.buscarFormaDaCobranca(input.companyUuid, pagamento.cobrancaUuid)) ?? "boleto";
     const status = pagamento.vencimento && pagamento.vencimento < ApiDate.now("YYYY-MM-DD") ? "vencido" : "pendente";
     await this.repo.desfazer(input.companyUuid, input.pagamentoUuid, { formaPagamento, status });
+    await new BaixaPorFinanceiro(this.repo.connectionHub).desfeito(input.companyUuid, input.pagamentoUuid);
   }
 }

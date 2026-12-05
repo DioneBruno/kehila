@@ -22,6 +22,8 @@ export type BaixaGravar = CalculoBaixa & {
   formaPagamento: FormaPagamento | null;
   localPagamento: string | null;
   observacoes?: string | null;
+  /** Pagamento do financeiro que originou a baixa (baixa automática). */
+  financeiroPagamentoUuid?: string | null;
 };
 
 export class PagamentoAluguelRepository {
@@ -49,7 +51,8 @@ export class PagamentoAluguelRepository {
       const b = calcular(paraRegras(r));
       await manager.query(
         `UPDATE imovel_alugueis SET pago_em = $3, valor_pago = $4, multa_valor = $5, juros_valor = $6, desconto_valor = $7,
-           observacoes = CASE WHEN $9 THEN $8 ELSE observacoes END, forma_pagamento = $10, local_pagamento = $11, updated_at = now()
+           observacoes = CASE WHEN $9 THEN $8 ELSE observacoes END, forma_pagamento = $10, local_pagamento = $11,
+           financeiro_pagamento_uuid = $12, updated_at = now()
          WHERE deleted_at IS NULL AND company_uuid = $1 AND uuid = $2`,
         [
           companyUuid,
@@ -63,6 +66,7 @@ export class PagamentoAluguelRepository {
           b.observacoes !== undefined,
           b.formaPagamento,
           b.localPagamento,
+          b.financeiroPagamentoUuid ?? null,
         ],
       );
       return { diasAtraso: b.diasAtraso, multaValor: b.multaValor, jurosValor: b.jurosValor, descontoValor: b.descontoValor, valorPago: b.valorPago };
@@ -90,10 +94,20 @@ export class PagamentoAluguelRepository {
       if (!r.pago) throw new ApiError(MSG_ALUGUEL_NAO_PAGO, 409);
       await manager.query(
         `UPDATE imovel_alugueis SET pago_em = NULL, valor_pago = NULL, multa_valor = NULL, juros_valor = NULL, desconto_valor = NULL,
-           forma_pagamento = NULL, local_pagamento = NULL, updated_at = now()
+           forma_pagamento = NULL, local_pagamento = NULL, financeiro_pagamento_uuid = NULL, updated_at = now()
          WHERE deleted_at IS NULL AND company_uuid = $1 AND uuid = $2`,
         [companyUuid, uuid],
       );
     });
+  }
+
+  /** Desfaz a baixa que veio deste pagamento do financeiro; outra baixa (ou nenhuma) fica como está. */
+  async desfazerDoFinanceiro(companyUuid: string, pagamentoUuid: string): Promise<void> {
+    await this.connections.database.query(
+      `UPDATE imovel_alugueis SET pago_em = NULL, valor_pago = NULL, multa_valor = NULL, juros_valor = NULL, desconto_valor = NULL,
+         forma_pagamento = NULL, local_pagamento = NULL, financeiro_pagamento_uuid = NULL, updated_at = now()
+       WHERE company_uuid = $1 AND financeiro_pagamento_uuid = $2 AND deleted_at IS NULL`,
+      [companyUuid, pagamentoUuid],
+    );
   }
 }
