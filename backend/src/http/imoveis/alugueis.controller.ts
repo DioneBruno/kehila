@@ -17,6 +17,7 @@ import { GerarAlugueisUsecase } from "src/@modules/imoveis/alugueis/gerarAluguei
 import { PagamentoAluguelUsecase } from "src/@modules/imoveis/alugueis/pagamentoAluguel/pagamentoAluguel.usecase";
 import { AlterarAluguelUsecase } from "src/@modules/imoveis/alugueis/alterarAluguel/alterarAluguel.usecase";
 import { DeletarAluguelUsecase } from "src/@modules/imoveis/alugueis/deletarAluguel/deletarAluguel.usecase";
+import { FinanceiroAluguelUsecase } from "src/@modules/imoveis/alugueis/financeiroAluguel/financeiroAluguel.usecase";
 import { exigirAdmin } from "../middleware/perfil.middleware";
 
 const MSG_SITUACAO_INVALIDA = "Situação inválida";
@@ -57,6 +58,7 @@ export class AlugueisController {
     readonly pagamentoAluguelUsecase: PagamentoAluguelUsecase,
     readonly alterarAluguelUsecase: AlterarAluguelUsecase,
     readonly deletarAluguelUsecase: DeletarAluguelUsecase,
+    readonly financeiroAluguelUsecase: FinanceiroAluguelUsecase,
   ) {}
 
   @Get()
@@ -169,6 +171,18 @@ export class AlugueisController {
   @Delete(":uuid/pagamento")
   async desfazerPagamento(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
     await this.pagamentoAluguelUsecase.desfazer({ companyUuid: req.companyUuid, uuid });
+    return res.status(200).json({ success: true });
+  }
+
+  @Post(":uuid/financeiro")
+  async gerarFinanceiro(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
+    const data = await this.financeiroAluguelUsecase.gerar({ companyUuid: req.companyUuid, userUuid: req.userUuid, uuid, hoje: hojeAtual() });
+    return res.status(201).json({ success: true, data });
+  }
+
+  @Delete(":uuid/financeiro")
+  async cancelarFinanceiro(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
+    await this.financeiroAluguelUsecase.cancelar({ companyUuid: req.companyUuid, uuid });
     return res.status(200).json({ success: true });
   }
 }

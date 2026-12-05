@@ -69,6 +69,8 @@ import {
   UrlVersaoDocumentoUsecase,
 } from "src/@modules/imoveis/documentos/documentos.usecases";
 
+import { FinanceiroAluguelUsecase } from "src/@modules/imoveis/alugueis/financeiroAluguel/financeiroAluguel.usecase";
+import { FinanceiroAluguelRepository } from "src/@modules/imoveis/alugueis/financeiroAluguel/financeiroAluguelRepository";
 import { GerarAlugueisUsecase } from "src/@modules/imoveis/alugueis/gerarAlugueis/gerarAlugueis.usecase";
 import { GerarAlugueisRepository } from "src/@modules/imoveis/alugueis/gerarAlugueis/gerarAlugueisRepository";
 import { PagamentoAluguelUsecase } from "src/@modules/imoveis/alugueis/pagamentoAluguel/pagamentoAluguel.usecase";
@@ -127,6 +129,7 @@ function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: Connec
     makeProvider(PagamentoAluguelUsecase, (hub) => new PagamentoAluguelUsecase(new PagamentoAluguelRepository(hub))),
     makeProvider(AlterarAluguelUsecase, (hub) => new AlterarAluguelUsecase(new AlterarAluguelRepository(hub))),
     makeProvider(DeletarAluguelUsecase, (hub) => new DeletarAluguelUsecase(new DeletarAluguelRepository(hub))),
+    makeProvider(FinanceiroAluguelUsecase, (hub) => new FinanceiroAluguelUsecase(new FinanceiroAluguelRepository(hub))),
     makeProvider(AplicarReajusteUsecase, (hub) => new AplicarReajusteUsecase(new AplicarReajusteRepository(hub))),
   ],
 })

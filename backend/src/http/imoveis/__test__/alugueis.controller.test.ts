@@ -19,16 +19,26 @@ function montar() {
   const pagamento = { calcular: jest.fn().mockResolvedValue({}), registrar: jest.fn().mockResolvedValue({}), desfazer: jest.fn() };
   const alterar = { execute: jest.fn() };
   const deletar = { execute: jest.fn() };
-  const ctrl = new AlugueisController(q as any, gerar as any, pagamento as any, alterar as any, deletar as any);
+  const financeiro = { gerar: jest.fn().mockResolvedValue({ linkBoleto: "l" }), cancelar: jest.fn() };
+  const ctrl = new AlugueisController(q as any, gerar as any, pagamento as any, alterar as any, deletar as any, financeiro as any);
   const reajuste = { execute: jest.fn().mockResolvedValue({ eventoUuid: "e" }) };
   const contratos = new ContratosController(q as any, {} as any, {} as any, {} as any, gerar as any, reajuste as any);
   const res: any = { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis() };
-  return { ctrl, contratos, q, gerar, pagamento, alterar, deletar, reajuste, res };
+  return { ctrl, contratos, q, gerar, pagamento, alterar, deletar, reajuste, financeiro, res };
 }
 
 const req = { companyUuid: EMPRESA, userUuid: USUARIO };
 
 describe("AlugueisController: tenant e uuid vêm de req/params, nunca do corpo", () => {
+  test("gerar e cancelar financeiro usam empresa e usuário do req", async () => {
+    const { ctrl, financeiro, res } = montar();
+    await ctrl.gerarFinanceiro(req, ALUGUEL, res);
+    expect(financeiro.gerar.mock.calls[0][0]).toMatchObject({ companyUuid: EMPRESA, userUuid: USUARIO, uuid: ALUGUEL });
+    expect(res.status).toHaveBeenCalledWith(201);
+    await ctrl.cancelarFinanceiro(req, ALUGUEL, res);
+    expect(financeiro.cancelar.mock.calls[0][0]).toEqual({ companyUuid: EMPRESA, uuid: ALUGUEL });
+  });
+
   test("gerar ignora companyUuid e hoje do corpo", async () => {
     const { ctrl, gerar, res } = montar();
     await ctrl.gerar(req, { mesVencimento: "2026-11", companyUuid: OUTRA, hoje: "2000-01-01" }, res);
@@ -78,7 +88,12 @@ describe("AlugueisController: tenant e uuid vêm de req/params, nunca do corpo",
   test("POST contrato/alugueis: 201 se criou, 200 se já existia", async () => {
     const { contratos, gerar, res } = montar();
     await contratos.gerarAluguel(req, ALUGUEL, { competencia: "2026-11" }, res);
-    expect(gerar.porContrato.mock.calls[0][0]).toMatchObject({ companyUuid: EMPRESA, userUuid: USUARIO, contratoUuid: ALUGUEL, competencia: "2026-11" });
+    expect(gerar.porContrato.mock.calls[0][0]).toMatchObject({
+      companyUuid: EMPRESA,
+      userUuid: USUARIO,
+      contratoUuid: ALUGUEL,
+      competencia: "2026-11",
+    });
     expect(res.status).toHaveBeenLastCalledWith(201);
     gerar.porContrato.mockResolvedValue({ uuid: "x", criado: false });
     await contratos.gerarAluguel(req, ALUGUEL, { competencia: "2026-11" }, res);
