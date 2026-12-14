@@ -23,6 +23,8 @@ export type PagamentoProps = {
   bancoRef?: string | null;
   nossoNumero?: string | null;
   linkBoleto?: string | null;
+  /** Pix copia e cola do boleto (boleto híbrido). */
+  pix?: string | null;
   encargos?: EncargosBoleto | null;
 };
 
@@ -75,6 +77,10 @@ export class PagamentoEntity {
     return this.props.linkBoleto ?? null;
   }
 
+  pix(): string | null {
+    return this.props.pix ?? null;
+  }
+
   encargos(): EncargosBoleto | null {
     return this.props.encargos ?? null;
   }
@@ -88,12 +94,23 @@ export class PagamentoEntity {
     this.props.bancoRef = null;
     this.props.nossoNumero = null;
     this.props.linkBoleto = null;
+    this.props.pix = null;
   }
 
-  setDadosBanco(input: { bancoRef: string; nossoNumero?: string; linkBoleto: string; valor: number; valorComDescGateway: number; status: string }) {
+  setDadosBanco(input: {
+    bancoRef: string;
+    nossoNumero?: string;
+    linkBoleto: string;
+    pix?: string | null;
+    valor: number;
+    valorComDescGateway: number;
+    status: string;
+  }) {
     this.props.bancoRef = input.bancoRef;
     this.props.nossoNumero = input.nossoNumero;
     this.props.linkBoleto = input.linkBoleto;
+    // O Pix do boleto anterior deixa de valer junto com ele.
+    this.props.pix = input.pix ?? null;
     this.props.valor = input.valor;
     this.props.valorComDescGateway = input.valorComDescGateway;
     this.props.status = input.status;

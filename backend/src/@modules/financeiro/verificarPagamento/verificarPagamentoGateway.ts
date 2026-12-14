@@ -1,6 +1,8 @@
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { ApiError } from "src/@modules/shared/apiError";
 import { PagamentoEntity } from "./pagamento.entity";
+import { emitidoPeloSicoob } from "../shared/sicoobClient";
+import { VerificarPagamentoGatewaySicoob } from "./verificarPagamentoGateway.sicoob";
 
 const ASAAS_SANDBOX_URL = "https://api-sandbox.asaas.com";
 const ASAAS_PROD_URL = "https://api.asaas.com";
@@ -16,6 +18,7 @@ export class VerificarPagamentoGateway {
   constructor(readonly connectionHub: ConnectionHub) {}
 
   async verificarPagamento(pagamento: PagamentoEntity): Promise<VerificarPagamentoOutput> {
+    if (emitidoPeloSicoob(pagamento.bancoRef())) return new VerificarPagamentoGatewaySicoob(this.connectionHub).verificarPagamento(pagamento);
     const { token, baseUrl } = await this.buscarToken(pagamento);
     const url = `${baseUrl}/v3/lean/payments/${pagamento.bancoRef()}`;
     const headers = {
@@ -40,7 +43,7 @@ export class VerificarPagamentoGateway {
 
   private async buscarToken(pagamento: PagamentoEntity): Promise<{ token: string; baseUrl: string }> {
     const [contaBancariaModel] = await this.connectionHub?.database?.query(
-      `SELECT chave_api, ambiente FROM financeiro_contas_bancarias WHERE deleted_at IS NULL AND company_uuid = $1 AND status = 'ativo'`,
+      `SELECT chave_api, ambiente FROM financeiro_contas_bancarias WHERE deleted_at IS NULL AND company_uuid = $1 AND status = 'ativo' AND COALESCE(TRIM(banco_numero), '') <> '756'`,
       [pagamento.companyUuid()],
     );
     if (!contaBancariaModel) throw new ApiError("Conta bancária não encontrada", 400);

@@ -89,7 +89,7 @@ export class IncluirCartaoCreditoGatewayAsaas {
 
   private async buscarToken(cartaoCredito: CartaoEntity): Promise<{ token: string; baseUrl: string }> {
     const [contaBancariaModel] = await this.connectionHub.database?.query(
-      `SELECT chave_api, ambiente FROM financeiro_contas_bancarias WHERE deleted_at IS NULL AND company_uuid = $1 AND status = 'ativo'`,
+      `SELECT chave_api, ambiente FROM financeiro_contas_bancarias WHERE deleted_at IS NULL AND company_uuid = $1 AND status = 'ativo' AND COALESCE(TRIM(banco_numero), '') <> '756'`,
       [cartaoCredito.companyUuid()],
     );
     if (!contaBancariaModel) throw new ApiError("Conta bancária não encontrada", 400);

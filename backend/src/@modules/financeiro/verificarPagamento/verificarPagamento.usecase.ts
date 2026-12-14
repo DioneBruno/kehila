@@ -10,7 +10,7 @@ export type VerificarPagamentoInput = {
 export class VerificarPagamentoUsecase {
   constructor(
     readonly verificarPagamentoRepository: VerificarPagamentoRepostiory,
-    readonly verificarPagamentoGateway: VerificarPagamentoGateway,
+    readonly verificarPagamentoGateway: Pick<VerificarPagamentoGateway, "verificarPagamento">,
   ) {}
 
   async execute(input: VerificarPagamentoInput): Promise<void> {

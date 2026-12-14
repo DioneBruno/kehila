@@ -42,7 +42,8 @@ export class EditarPagamentoGatewayAsaas implements EditarPagamentoGateway {
       FROM financeiro_contas_bancarias
       WHERE deleted_at IS NULL
         AND company_uuid = $1
-        AND status = 'ativo'`,
+        AND status = 'ativo'
+        AND COALESCE(TRIM(banco_numero), '') <> '756'`,
       [pagamento.companyUuid()],
     );
     if (!contaBancariaModel) throw new ApiError("Conta bancária não encontrada", 400);

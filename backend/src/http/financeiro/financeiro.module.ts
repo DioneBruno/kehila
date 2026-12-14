@@ -45,6 +45,9 @@ import { VerificarPagamentoGateway } from "src/@modules/financeiro/verificarPaga
 import { FinanceiroQuery } from "src/@modules/financeiro/financeiro.query";
 import { IncluirCartaoCreditoUsecase } from "src/@modules/financeiro/incluirCartaoCredito/incluirCartaoCredito.usecase";
 import { IncluirCartaoCreditoRepository } from "src/@modules/financeiro/incluirCartaoCredito/incluirCartaoCreditoRepository";
+import { BoletosController } from "./boletos.controller";
+import { AbrirBoletoUsecase } from "src/@modules/financeiro/abrirBoleto/abrirBoleto.usecase";
+import { GerarBoletoPagamentoGatewaySicoob } from "src/@modules/financeiro/gerarBoletoPagamento/gerarBoletoPagamentoGateway.sicoob";
 import { GerarBoletoPagamentoUsecase } from "src/@modules/financeiro/gerarBoletoPagamento/gerarBoletoPagamento.usecase";
 import { GerarBoletoPagamentoRepository } from "src/@modules/financeiro/gerarBoletoPagamento/gerarBoletoPagamentoRepository";
 import { InformarPagamentoManualUsecase } from "src/@modules/financeiro/informarPagamentoManual/informarPagamentoManual.usecase";
@@ -63,7 +66,7 @@ function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: Connec
 }
 
 @Module({
-  controllers: [ContasBancariasController, CobrancasController, PagamentosController, CartaoCreditoController],
+  controllers: [ContasBancariasController, CobrancasController, PagamentosController, CartaoCreditoController, BoletosController],
   providers: [
     PagamentoService,
     makeProvider(FinanceiroQuery, (hub) => new FinanceiroQuery(hub)),
@@ -81,6 +84,10 @@ function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: Connec
     makeProvider(RemoverPagamentoUsecase, (hub) => new RemoverPagamentoUsecase(new RemoverPagamentoRepository(hub))),
     makeProvider(DesfazerPagamentoManualUsecase, (hub) => new DesfazerPagamentoManualUsecase(new DesfazerPagamentoManualRepository(hub))),
     makeProvider(ListaPagamentoUsecase, (hub) => new ListaPagamentoUsecase(new ListaPagamentoRepository(hub))),
+    makeProvider(
+      AbrirBoletoUsecase,
+      (hub) => new AbrirBoletoUsecase(new GerarBoletoPagamentoRepository(hub), new GerarBoletoPagamentoGatewaySicoob(hub)),
+    ),
     makeProvider(GerarBoletoPagamentoUsecase, (hub) => new GerarBoletoPagamentoUsecase(new GerarBoletoPagamentoRepository(hub))),
     makeProvider(
       NotificarVencimentoPagamentoUsecase,
@@ -95,7 +102,7 @@ function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: Connec
 export class FinanceiroModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     // Cartão de crédito é usado pelo próprio usuário (portal de eventos); demais rotas são administrativas
-    // e servem também ao módulo imóveis (cobrança do aluguel).
+    // e servem também ao módulo imóveis (cobrança do aluguel). BoletosController é público: o link vai para o pagador.
     consumer.apply(JwtAuthMiddleware, ModuloIgrejaMiddleware).forRoutes(CartaoCreditoController);
     consumer
       .apply(JwtAuthMiddleware, AdminMiddleware, ModuloFinanceiroMiddleware)

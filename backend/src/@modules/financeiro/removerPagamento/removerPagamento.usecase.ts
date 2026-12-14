@@ -23,7 +23,7 @@ export class RemoverPagamentoUsecase {
     if (STATUS_PAGOS.includes(pagamento.status)) throw new ApiError("Não é possível remover um pagamento já pago", 400);
 
     if (pagamento.formaPagamento === "boleto" && pagamento.bancoRef) {
-      await this.repo.buscarGateway().cancelarBoleto({ companyUuid: input.companyUuid, bancoRef: pagamento.bancoRef });
+      await this.repo.buscarGateway(pagamento.bancoRef).cancelarBoleto({ companyUuid: input.companyUuid, bancoRef: pagamento.bancoRef });
     }
     await this.repo.removerPagamento(input.companyUuid, input.pagamentoUuid);
   }

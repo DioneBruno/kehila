@@ -46,7 +46,12 @@ export class FinanceiroQuery {
       const repo = new VerificarPagamentoPeriodoRepository(this.connectionHub);
       const gateway = new VerificarPagamentoPeriodoGateway(this.connectionHub);
       const usecase = new VerificarPagamentoPeriodoUsecase(repo, gateway);
-      await usecase.execute({ companyUuid: company.uuid, dataInicial, dataFinal: hoje });
+      try {
+        await usecase.execute({ companyUuid: company.uuid, dataInicial, dataFinal: hoje });
+      } catch (error: any) {
+        // A falha de uma empresa (ex.: credencial vencida) não impede a verificação das outras.
+        console.log(`Falha ao verificar pagamentos da empresa ${company.uuid}:`, error.response?.data ?? error.message);
+      }
     }
     console.log("Verificando pagamento FIM: ", ApiDate.now());
   }

@@ -1,12 +1,15 @@
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { RemoverPagamentoGatewayAsaas } from "./removerPagamentoGateway.asaas";
+import { RemoverPagamentoGatewaySicoob } from "./removerPagamentoGateway.sicoob";
+import { emitidoPeloSicoob } from "../shared/sicoobClient";
 import { RemoverPagamentoGateway } from "./removerPagamentoGateway.interface";
 
 export class RemoverPagamentoRepository {
   constructor(readonly connectionHub: ConnectionHub) {}
 
-  /** Ponto único de escolha do gateway: novos gateways entram aqui. */
-  buscarGateway(): RemoverPagamentoGateway {
+  /** Ponto único de escolha do gateway: o boleto é cancelado em quem o emitiu, mesmo que a empresa tenha trocado de conta. */
+  buscarGateway(bancoRef: string): RemoverPagamentoGateway {
+    if (emitidoPeloSicoob(bancoRef)) return new RemoverPagamentoGatewaySicoob(this.connectionHub);
     return new RemoverPagamentoGatewayAsaas(this.connectionHub);
   }
 

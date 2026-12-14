@@ -25,7 +25,7 @@ export class GerarBoletoPagamentoUsecase {
     const dias = ApiDate.diff(ApiDate.now(), pagamento.vencimento(), "days");
     if (dias < 0) throw new ApiError("Data de vencimento deve ser maior que hoje.", 400);
 
-    const gateway = this.repo.buscarGateway();
+    const gateway = await this.repo.buscarGateway(input.companyUuid);
     const temBoletoAtual = !!pagamento.bancoRef();
     if (temBoletoAtual) {
       await gateway.cancelarBoleto(pagamento);
@@ -38,6 +38,7 @@ export class GerarBoletoPagamentoUsecase {
       await gateway.gerarBoleto(pagamento);
     } catch (error: any) {
       if (!temBoletoAtual) throw error;
+      if (error instanceof ApiError) throw new ApiError(`O boleto anterior foi cancelado, mas o novo não foi gerado. ${error.message}`, 400);
       console.log(error.response?.data ?? error);
       const motivo = error.response?.data?.errors?.[0]?.description ?? "falha na comunicação com o gateway";
       throw new ApiError(`O boleto anterior foi cancelado, mas o novo não foi gerado: ${motivo}. Gere o boleto novamente.`, 400);

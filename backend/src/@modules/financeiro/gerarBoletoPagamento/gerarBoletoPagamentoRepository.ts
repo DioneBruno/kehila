@@ -2,14 +2,30 @@
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { EncargosBoleto, PagamentoEntity } from "./pagamento.entity";
 import { GerarBoletoPagamentoGatewayAsaas } from "./gerarBoletoPagamentoGateway.asaas";
+import { GerarBoletoPagamentoGatewaySicoob } from "./gerarBoletoPagamentoGateway.sicoob";
 import { GerarBoletoPagamentoGateway } from "./gerarBoletoPagamentoGateway.interface";
 
 export class GerarBoletoPagamentoRepository {
   constructor(readonly connectionHub: ConnectionHub) {}
 
-  /** Ponto único de escolha do gateway: novos gateways entram aqui. */
-  buscarGateway(): GerarBoletoPagamentoGateway {
+  /** Ponto único de escolha do gateway: com conta do Sicoob (756) ativa o boleto sai por ela; senão, pelo Asaas (461). */
+  async buscarGateway(companyUuid: string): Promise<GerarBoletoPagamentoGateway> {
+    const [sicoob] = await this.connectionHub.database!.query(
+      `SELECT 1 FROM financeiro_contas_bancarias
+        WHERE deleted_at IS NULL AND company_uuid = $1 AND status = 'ativo' AND TRIM(banco_numero) = '756' LIMIT 1`,
+      [companyUuid],
+    );
+    if (sicoob) return new GerarBoletoPagamentoGatewaySicoob(this.connectionHub);
     return new GerarBoletoPagamentoGatewayAsaas(this.connectionHub);
+  }
+
+  /** Pagamento dono do link público do boleto atual; links de boletos substituídos deixam de valer. */
+  async buscarPagamentoPeloLink(pagamentoUuid: string, chave: string) {
+    const [dono] = await this.connectionHub.database!.query(
+      `SELECT company_uuid FROM financeiro_pagamentos WHERE deleted_at IS NULL AND uuid = $1 AND link_boleto LIKE $2`,
+      [pagamentoUuid, `%/boletos/${pagamentoUuid}/${chave}`],
+    );
+    return dono ? this.buscarPagamento(dono.company_uuid, pagamentoUuid) : null;
   }
 
   async buscarPagamento(companyUuid: string, pagamentoUuid: string) {
@@ -23,6 +39,7 @@ export class GerarBoletoPagamentoRepository {
         pagamentos.valor_com_desc_gateway,
         pagamentos.vencimento,
         pagamentos.link_boleto,
+        pagamentos.pix,
         cobrancas.pagador_nome,
         cobrancas.pagador_documento,
         cobrancas.pagador_email,
@@ -54,6 +71,7 @@ export class GerarBoletoPagamentoRepository {
       bancoRef: pagamentoModel.banco_ref,
       nossoNumero: pagamentoModel.nosso_numero,
       linkBoleto: pagamentoModel.link_boleto,
+      pix: pagamentoModel.pix,
       encargos: await this.buscarEncargos(companyUuid, pagamentoModel.origem_tipo, pagamentoModel.origem_uuid),
     });
     return pagamento;
@@ -86,7 +104,8 @@ export class GerarBoletoPagamentoRepository {
         valor = $4,
         valor_com_desc_gateway = $5,
         vencimento = $6,
-        nosso_numero = $7
+        nosso_numero = $7,
+        pix = $8
       WHERE uuid = $1`,
       [
         pagamento.uuid(),
@@ -96,6 +115,7 @@ export class GerarBoletoPagamentoRepository {
         pagamento.valorComDescGateway(),
         pagamento.vencimento(),
         pagamento.nossoNumero(),
+        pagamento.pix(),
       ],
     );
   }

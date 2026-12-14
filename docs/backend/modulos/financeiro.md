@@ -7,13 +7,14 @@
 - Código: `backend/src/@modules/financeiro/`
 - HTTP: `backend/src/http/financeiro/` — `ContasBancariasController` (`/contas-bancarias`),
   `CobrancasController` (`/cobrancas`), `PagamentosController` (`/pagamentos`),
-  `CartaoCreditoController` (`/cartao-credito`) e `PagamentoService` (cron)
+  `CartaoCreditoController` (`/cartao-credito`), `BoletosController` (`/boletos`) e `PagamentoService` (cron)
 - Migrations: `backend/src/@infra/database/migrations/financeiro/`
 - Frontend: [frontend › financeiro](../../frontend/modulos/financeiro.md)
 
 ## Acesso
 
 - `/cartao-credito`: só `JwtAuthMiddleware` (o próprio usuário, ex.: comprador no portal de eventos).
+- `GET /boletos/:pagamentoUuid/:chave`: **pública** (o pagador abre o boleto do Sicoob pelo link); a chave é aleatória e muda a cada boleto.
 - Demais rotas: `JwtAuthMiddleware` + `AdminMiddleware`.
 
 ## Modelo de dados
@@ -46,6 +47,39 @@ Todas as chamadas seguem o mesmo padrão (duplicado em cada `*Gateway.asaas.ts`)
 HTTP via `connectionHub.http` (instância axios). Erros do Asaas são logados em
 `error.response.data`.
 
+As consultas de conta do Asaas ignoram contas do banco `756`, para a credencial do Sicoob nunca ser enviada a ele.
+
+## Gateway Sicoob (756)
+
+Gera, remove e verifica boletos (API Cobrança Bancária V3). Se a empresa tem conta
+ativa com `banco_numero = 756`, o boleto sai por ela; senão, pelo Asaas.
+
+Cadastro da conta: `conta` + `digito` são a conta corrente e `chave_api` é um JSON:
+
+```json
+{ "clientId": "...", "numeroCliente": 123, "accessToken": "..." }
+```
+
+Esse é o formato de `HOMOLOG` (token fixo do sandbox). Em `PROD`, troque `accessToken` por `certificado` e
+`chavePrivada` (A1 em PEM, com as quebras de linha como `\n`); o token é obtido a cada operação, com mTLS.
+Com `"pix": true` o boleto sai **híbrido** (QR Code Pix no PDF e o copia e cola em `financeiro_pagamentos.pix`). Exige
+liberação da cooperativa; se o Sicoob recusar o QR Code, o boleto sai sem Pix e o motivo vai para o log. Pago por Pix,
+o boleto fica `Liquidado` e é verificado como qualquer outro.
+O IP de saída do servidor precisa estar cadastrado no aplicativo, no Portal Developers.
+
+- O **endereço do pagador é obrigatório**: vem de `imovel_pessoas`, `auth_pessoas` ou `auth_users` da empresa, pelo
+  documento. Sem endereço completo, dá 400 e nada é baixado nem emitido.
+- Gerar de novo limpa o `pix` da parcela (também no Asaas): o Pix do boleto anterior deixa de valer.
+- `banco_ref` = nosso número. `link_boleto` aponta para `SYSTEM_URL_API/boletos/...`, que busca o PDF (2ª via) no Sicoob.
+- O boleto aceita pagamento até 60 dias após o vencimento, sem protesto nem negativação automáticos.
+- **Remover e verificar** seguem quem emitiu o boleto, pela `banco_ref`: só números = Sicoob, `pay_...` = Asaas.
+- **Verificar pagamento**: a consulta do boleto só informa `Liquidado`. Valor e data vêm do arquivo de movimentações
+  (solicitar → aguardar até ~30 s → baixar ZIP), casado pelo `seuNumero` (18 primeiros caracteres do uuid do pagamento).
+  Sem esses dados, dá 400 e nada é gravado. O cron de 2h pede as liquidações de ontem e hoje.
+- O ZIP do sandbox vem corrompido: lá, a leitura das movimentações sempre falha.
+- **Ainda só no Asaas**: gerar cobrança (portal de eventos) e editar pagamento.
+- Código comum em `financeiro/shared/sicoobClient.ts`.
+
 ## Casos de uso
 
 | Use case | Disparo | Resumo |
@@ -60,6 +94,7 @@ HTTP via `connectionHub.http` (instância axios). Erros do Asaas são logados em
 | `DesfazerPagamentoManualUsecase` | `POST /pagamentos/:uuid/desfazerPagamentoManual` | Só parcela com `forma_pagamento = manual` e `status = pago`. Volta para `pendente` (ou `vencido`, se o vencimento passou), zera `valor_pago` e limpa `pago_em` e `pago_manual_*`. Como o pagamento manual sobrescreve a forma, ela volta a ser a das outras parcelas da cobrança, ou `boleto` se não houver outra. Não consulta o gateway |
 | `ListaPagamentoUsecase` | `GET /pagamentos` | Paginado; busca pelo nome do pagador |
 | `GerarBoletoPagamentoUsecase` | `POST /pagamentos/:uuid/gerarBoleto` | (Re)gera boleto de parcela em aberto com novo `vencimento` (≥ hoje). Se já houver boleto, consulta e cancela o atual antes (`DELETE /v3/payments/:id`); se ele já foi pago ou o cancelamento falhar, nada é gerado. Se a geração falhar após o cancelamento, a parcela fica sem boleto e pode ser gerada de novo. Gateway escolhido em `GerarBoletoPagamentoRepository.buscarGateway` |
+| `AbrirBoletoUsecase` | `GET /boletos/:pagamentoUuid/:chave` | Devolve o PDF do boleto do Sicoob; link de boleto substituído dá 404 |
 | `InformarPagamentoManualUsecase` | `POST /pagamentos/:uuid/informarPagamentoManual` | Baixa manual: exige descrição; `valorPago ≥ valor`; grava `forma_pagamento = 'manual'` e `pago_manual_*` |
 | `VerificarPagamentoUsecase` | `POST /pagamentos/:uuid/verificarPagamento` | Consulta `GET /v3/lean/payments/:id`; se `RECEIVED`, marca `pago` e envia e-mail de confirmação |
 | `VerificarPagamentoPeriodoUsecase` | cron (2h) | Lista no Asaas os `RECEIVED` de ontem→hoje (paginado de 100) e verifica cada um |

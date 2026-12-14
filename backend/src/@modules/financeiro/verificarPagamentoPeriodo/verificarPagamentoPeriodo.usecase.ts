@@ -22,5 +22,10 @@ export class VerificarPagamentoPeriodoUsecase {
         await this.repo.verificarPagamento(input.companyUuid, pagamento.id);
       }
     }
+
+    const liquidacoes = await this.repo.listarLiquidacoesSicoob(input.companyUuid, input.dataInicial, input.dataFinal);
+    for (const liquidacao of liquidacoes) {
+      await this.repo.receberLiquidacaoSicoob(input.companyUuid, liquidacao);
+    }
   }
 }
