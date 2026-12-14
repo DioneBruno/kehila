@@ -69,9 +69,11 @@ export class GerarCobrancaRepository {
           codigo_barras,
           linha_digitavel,
           pix,
-          status
+          status,
+          conta_bancaria_uuid
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+          (SELECT uuid FROM financeiro_contas_bancarias WHERE company_uuid = $2 AND status = 'ativo' AND deleted_at IS NULL LIMIT 1))`,
         [
           randomUUID(),
           cobranca.companyUuid(),

@@ -47,8 +47,9 @@ async function pagamento(bancoRef: string | null = null) {
     [cobrancaUuid, companyUuid, documento],
   );
   await transacao.query(
-    `INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, status, banco_ref, nosso_numero, link_boleto)
-     VALUES ($1, $2, $2, $3, 'boleto', $4, 100, 'pendente', $5, $5, 'link-antigo')`,
+    `INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, status, banco_ref, nosso_numero, link_boleto, conta_bancaria_uuid)
+     VALUES ($1, $2, $2, $3, 'boleto', $4, 100, 'pendente', $5, $5, 'link-antigo',
+       (SELECT uuid FROM financeiro_contas_bancarias WHERE company_uuid = $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1))`,
     [uuid, companyUuid, cobrancaUuid, vencimento, bancoRef],
   );
   return uuid;
@@ -218,8 +219,8 @@ describe("Boleto pelo Sicoob (756)", () => {
 
   test("credenciais incompletas são apontadas sem chamar o Sicoob", async () => {
     await endereco();
-    const uuid = await pagamento();
     await conta("chave-solta");
+    const uuid = await pagamento();
     await expect(gerar(uuid)).rejects.toThrow("deve ser um JSON");
     await transacao.query(`UPDATE financeiro_contas_bancarias SET chave_api = '{"clientId":"x"}', ambiente = 'PROD' WHERE company_uuid = $1`, [
       companyUuid,

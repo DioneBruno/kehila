@@ -21,6 +21,8 @@ import { EditarContaBancariaRepository } from "src/@modules/financeiro/contaBanc
 import { DeletarContaBancariaUsecase } from "src/@modules/financeiro/contaBancaria/deletarContaBancaria/deletarContaBancaria.usecase";
 import { DeletarContaBancariaRepository } from "src/@modules/financeiro/contaBancaria/deletarContaBancaria/deletarContaBancariaRepository";
 
+import { ContaBancariaQuery } from "src/@modules/financeiro/contaBancaria/contabancaria.query";
+
 import { ListarCobrancaUsecase } from "src/@modules/financeiro/listarCobranca/listarCobranca.usecase";
 import { ListarCobrancaRepository } from "src/@modules/financeiro/listarCobranca/listarCobrancaRepository";
 import { EditarPagadorUsecase } from "src/@modules/financeiro/editarPagador/editarPagador.usecase";
@@ -70,6 +72,7 @@ function makeProvider<T>(token: new (...args: any[]) => T, factory: (hub: Connec
   providers: [
     PagamentoService,
     makeProvider(FinanceiroQuery, (hub) => new FinanceiroQuery(hub)),
+    makeProvider(ContaBancariaQuery, (hub) => new ContaBancariaQuery(hub)),
     makeProvider(InformarPagamentoManualUsecase, (hub) => new InformarPagamentoManualUsecase(new InformarPagamentoManualRepository(hub))),
     makeProvider(IncluirCartaoCreditoUsecase, (hub) => new IncluirCartaoCreditoUsecase(new IncluirCartaoCreditoRepository(hub))),
     makeProvider(CriarContaBancariaUsecase, (hub) => new CriarContaBancariaUsecase(new CriarContaBancariaRepository(hub))),

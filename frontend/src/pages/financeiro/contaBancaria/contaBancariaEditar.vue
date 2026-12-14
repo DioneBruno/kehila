@@ -111,12 +111,25 @@
                   </p>
                 </div>
                 <div class="col-12 col-sm-4">
-                  <q-input
+                  <q-select
                     v-model="form.bancoNumero"
-                    label="Número do Banco"
+                    label="Banco"
                     filled
+                    use-input
+                    input-debounce="0"
+                    emit-value
+                    map-options
+                    :options="opcoesBancos"
                     :readonly="!editando"
-                  />
+                    :disable="!editando"
+                    @filter="filtrarBancos"
+                  >
+                    <template #no-option>
+                      <q-item>
+                        <q-item-section class="text-grey">Nenhum banco encontrado</q-item-section>
+                      </q-item>
+                    </template>
+                  </q-select>
                 </div>
                 <div class="col-12 col-sm-4">
                   <q-input v-model="form.agencia" label="Agência" filled :readonly="!editando" />
@@ -207,6 +220,7 @@
 import { defineComponent, onMounted, reactive, toRefs } from "vue";
 import { useRoute } from "vue-router";
 import { ContaBancariaService, STATUS_CORES, STATUS_LABELS } from "./contaBancaria.service";
+import { useBancos } from "./useBancos";
 
 const OPCOES_STATUS = Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
@@ -215,6 +229,7 @@ export default defineComponent({
   setup() {
     const $route = useRoute();
     const $service = new ContaBancariaService();
+    const { opcoesBancos, filtrarBancos } = useBancos($service);
 
     const data = reactive({
       conta: null as any,
@@ -222,7 +237,7 @@ export default defineComponent({
       opcoesStatus: OPCOES_STATUS,
       form: {
         nome: "",
-        bancoNumero: "",
+        bancoNumero: null as string | null,
         agencia: "",
         conta: "",
         digito: "",
@@ -234,7 +249,7 @@ export default defineComponent({
 
     function carregarForm(conta: any) {
       data.form.nome = conta.nome ?? "";
-      data.form.bancoNumero = conta.bancoNumero ?? "";
+      data.form.bancoNumero = conta.bancoNumero || null;
       data.form.agencia = conta.agencia ?? "";
       data.form.conta = conta.conta ?? "";
       data.form.digito = conta.digito ?? "";
@@ -303,6 +318,8 @@ export default defineComponent({
 
     return {
       ...toRefs(data),
+      opcoesBancos,
+      filtrarBancos,
       salvar,
       cancelarEdicao,
       excluir,

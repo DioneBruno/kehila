@@ -14,6 +14,7 @@ let repo: GerarBoletoPagamentoRepository;
 let clock: any;
 let getStub: SinonStub;
 let postStub: SinonStub;
+let contaBancariaUuid: string;
 
 async function gerarBoleto(pagamentoUuid: string) {
   await new GerarBoletoPagamentoUsecase(repo).execute({ companyUuid, pagamentoUuid });
@@ -29,7 +30,7 @@ describe("Boleto de aluguel leva as regras do aluguel", () => {
   });
   beforeEach(async () => {
     await fx.limpar();
-    await fx.contaBancaria();
+    contaBancariaUuid = await fx.contaBancaria();
     const http = repo.connectionHub.http as any;
     getStub = stub(http, "get").resolves({ data: { data: [{ id: "cus_1" }] } });
     postStub = stub(http, "post").resolves({
@@ -48,7 +49,7 @@ describe("Boleto de aluguel leva as regras do aluguel", () => {
 
   test("boleto de aluguel envia desconto fixo, multa e juros", async () => {
     const { aluguelUuid } = await fx.aluguel({ descontoTipo: "valor", desconto: 100 });
-    const { pagamentoUuid } = await fx.cobranca(aluguelUuid);
+    const { pagamentoUuid } = await fx.cobranca(aluguelUuid, { contaBancariaUuid });
     const corpo = await gerarBoleto(pagamentoUuid);
     expect(postStub.firstCall.args[0]).toContain("v3/payments");
     expect(corpo.discount).toEqual({ value: 100, dueDateLimitDays: 0, type: "FIXED" });
@@ -60,14 +61,14 @@ describe("Boleto de aluguel leva as regras do aluguel", () => {
 
   test("desconto percentual vai como PERCENTAGE", async () => {
     const { aluguelUuid } = await fx.aluguel({ descontoTipo: "percentual", desconto: 5 });
-    const { pagamentoUuid } = await fx.cobranca(aluguelUuid);
+    const { pagamentoUuid } = await fx.cobranca(aluguelUuid, { contaBancariaUuid });
     const corpo = await gerarBoleto(pagamentoUuid);
     expect(corpo.discount).toEqual({ value: 5, dueDateLimitDays: 0, type: "PERCENTAGE" });
   });
 
   test("sem desconto não envia discount", async () => {
     const { aluguelUuid } = await fx.aluguel({ desconto: null });
-    const { pagamentoUuid } = await fx.cobranca(aluguelUuid);
+    const { pagamentoUuid } = await fx.cobranca(aluguelUuid, { contaBancariaUuid });
     const corpo = await gerarBoleto(pagamentoUuid);
     expect(corpo).not.toHaveProperty("discount");
     expect(corpo.fine).toEqual({ value: 2, type: "PERCENTAGE" });
@@ -75,7 +76,7 @@ describe("Boleto de aluguel leva as regras do aluguel", () => {
 
   test("pagamento de evento não recebe encargos", async () => {
     const { aluguelUuid } = await fx.aluguel();
-    const { pagamentoUuid } = await fx.cobranca(aluguelUuid, { origemTipo: "eventoPedido" });
+    const { pagamentoUuid } = await fx.cobranca(aluguelUuid, { origemTipo: "eventoPedido", contaBancariaUuid });
     const corpo = await gerarBoleto(pagamentoUuid);
     expect(corpo).not.toHaveProperty("discount");
     expect(corpo).not.toHaveProperty("fine");

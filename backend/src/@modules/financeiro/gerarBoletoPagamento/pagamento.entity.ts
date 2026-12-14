@@ -25,6 +25,7 @@ export type PagamentoProps = {
   linkBoleto?: string | null;
   /** Pix copia e cola do boleto (boleto híbrido). */
   pix?: string | null;
+  bancoNumero?: string | null;
   encargos?: EncargosBoleto | null;
 };
 
@@ -79,6 +80,10 @@ export class PagamentoEntity {
 
   pix(): string | null {
     return this.props.pix ?? null;
+  }
+
+  bancoNumero(): string | null {
+    return this.props.bancoNumero ?? null;
   }
 
   encargos(): EncargosBoleto | null {

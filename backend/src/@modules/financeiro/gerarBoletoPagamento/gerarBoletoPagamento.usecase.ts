@@ -25,7 +25,7 @@ export class GerarBoletoPagamentoUsecase {
     const dias = ApiDate.diff(ApiDate.now(), pagamento.vencimento(), "days");
     if (dias < 0) throw new ApiError("Data de vencimento deve ser maior que hoje.", 400);
 
-    const gateway = await this.repo.buscarGateway(input.companyUuid);
+    const gateway = this.repo.buscarGateway(pagamento);
     const temBoletoAtual = !!pagamento.bancoRef();
     if (temBoletoAtual) {
       await gateway.cancelarBoleto(pagamento);

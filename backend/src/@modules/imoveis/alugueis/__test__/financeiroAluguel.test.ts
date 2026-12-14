@@ -50,6 +50,8 @@ const linhasDaOrigem = async (aluguelUuid: string) =>
 
 const gerar = (uuid: string, company = companyUuid) => financeiro.gerar({ companyUuid: company, userUuid, uuid, hoje: HOJE });
 
+let contaBancariaUuid: string;
+
 describe("Gerar financeiro do aluguel", () => {
   beforeAll(async () => {
     clock = useFakeTimers({ now: new Date("2026-07-05 01:00:00"), toFake: ["Date"] });
@@ -60,7 +62,7 @@ describe("Gerar financeiro do aluguel", () => {
   });
   beforeEach(async () => {
     await fx.limpar();
-    await fx.contaBancaria();
+    contaBancariaUuid = await fx.contaBancaria();
     const http = hub.http as any;
     getStub = stub(http, "get").callsFake((url: string) => {
       if (url.includes("v3/customers")) return Promise.resolve({ data: { data: [{ id: "cus_1" }] } });
@@ -98,6 +100,8 @@ describe("Gerar financeiro do aluguel", () => {
       cobranca_excluida: null,
     });
     expect(r).toMatchObject({ cobrancaUuid: linha.cobranca, pagamentoUuid: linha.pagamento });
+    const [pagamento] = await dataSource.query(`SELECT conta_bancaria_uuid FROM financeiro_pagamentos WHERE uuid = $1`, [linha.pagamento]);
+    expect(pagamento.conta_bancaria_uuid).toBe(contaBancariaUuid);
   });
 
   test("segunda geração -> 409", async () => {

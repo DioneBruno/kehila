@@ -94,8 +94,9 @@ export class FinanceiroAluguelRepository {
       ],
     );
     await manager.query(
-      `INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, status)
-       VALUES ($1, $2, $3, $4, 'boleto', $5, $6, 'pendente')`,
+      `INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, status, conta_bancaria_uuid)
+       VALUES ($1, $2, $3, $4, 'boleto', $5, $6, 'pendente',
+         (SELECT uuid FROM financeiro_contas_bancarias WHERE company_uuid = $2 AND status = 'ativo' AND deleted_at IS NULL LIMIT 1))`,
       [pagamentoUuid, input.companyUuid, input.userUuid, cobrancaUuid, a.vencimento, a.valor],
     );
     return { cobrancaUuid, pagamentoUuid };
