@@ -1,5 +1,5 @@
 import { useQuasar } from "quasar";
-import type { ContaBancariaHttp } from "src/@modules/financeiro/contaBancaria.http";
+import type { Banco, ContaBancariaHttp } from "src/@modules/financeiro/contaBancaria.http";
 import { inject } from "vue";
 import { useRouter } from "vue-router";
 
@@ -27,6 +27,15 @@ export class ContaBancariaService {
       return null;
     } finally {
       this.$q.loading.hide();
+    }
+  }
+
+  async listarBancos(): Promise<Banco[]> {
+    try {
+      const response = await this.$http.listarBancos();
+      return response.data;
+    } catch {
+      return [];
     }
   }
 

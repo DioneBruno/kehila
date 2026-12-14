@@ -56,12 +56,25 @@
               <p class="text-subtitle1 text-weight-bold q-ma-none q-mb-md">Dados Bancários</p>
               <div class="row q-col-gutter-md">
                 <div class="col-12 col-sm-4">
-                  <q-input
+                  <q-select
                     v-model="form.bancoNumero"
-                    label="Número do Banco"
+                    label="Banco"
                     filled
-                    hint="Ex: 001, 033, 341"
-                  />
+                    use-input
+                    input-debounce="0"
+                    emit-value
+                    map-options
+                    :options="opcoesBancos"
+                    clearable
+                    hint="Busque pelo código ou nome"
+                    @filter="filtrarBancos"
+                  >
+                    <template #no-option>
+                      <q-item>
+                        <q-item-section class="text-grey">Nenhum banco encontrado</q-item-section>
+                      </q-item>
+                    </template>
+                  </q-select>
                 </div>
                 <div class="col-12 col-sm-4">
                   <q-input v-model="form.agencia" label="Agência" filled />
@@ -113,6 +126,7 @@
 <script lang="ts">
 import { defineComponent, reactive, toRefs } from "vue";
 import { ContaBancariaService, STATUS_LABELS } from "./contaBancaria.service";
+import { useBancos } from "./useBancos";
 
 const OPCOES_STATUS = Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
@@ -120,12 +134,13 @@ export default defineComponent({
   name: "FinanceiroContasBancariasIncluir",
   setup() {
     const $service = new ContaBancariaService();
+    const { opcoesBancos, filtrarBancos } = useBancos($service);
 
     const data = reactive({
       opcoesStatus: OPCOES_STATUS,
       form: {
         nome: "",
-        bancoNumero: "",
+        bancoNumero: null as string | null,
         agencia: "",
         conta: "",
         digito: "",
@@ -148,6 +163,8 @@ export default defineComponent({
 
     return {
       ...toRefs(data),
+      opcoesBancos,
+      filtrarBancos,
       salvar,
     };
   },

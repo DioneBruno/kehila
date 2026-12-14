@@ -10,6 +10,12 @@ export type CriarContaBancariaInput = {
   status?: string;
 };
 
+export type Banco = {
+  codigo: string;
+  nome: string;
+  nomeExtenso: string;
+};
+
 export class ContaBancariaHttp {
   constructor(readonly http: HttpClient) {}
 
@@ -21,6 +27,10 @@ export class ContaBancariaHttp {
     if (params?.porPagina) query.set("porPagina", String(params.porPagina));
     const qs = query.toString();
     return this.http.get(`contas-bancarias${qs ? `?${qs}` : ""}`);
+  }
+
+  async listarBancos() {
+    return this.http.get("contas-bancarias/bancos");
   }
 
   async buscarPorUuid(uuid: string) {

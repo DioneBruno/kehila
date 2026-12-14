@@ -5,6 +5,7 @@ import { ListarContasBancariasUsecase } from "src/@modules/financeiro/contaBanca
 import { DetalharContaBancariaUsecase } from "src/@modules/financeiro/contaBancaria/detalharContaBancaria/detalharContaBancaria.usecase";
 import { EditarContaBancariaUsecase } from "src/@modules/financeiro/contaBancaria/editarContaBancaria/editarContaBancaria.usecase";
 import { DeletarContaBancariaUsecase } from "src/@modules/financeiro/contaBancaria/deletarContaBancaria/deletarContaBancaria.usecase";
+import { ContaBancariaQuery } from "src/@modules/financeiro/contaBancaria/contabancaria.query";
 
 @Controller("contas-bancarias")
 export class ContasBancariasController {
@@ -14,6 +15,7 @@ export class ContasBancariasController {
     readonly detalharContaBancariaUsecase: DetalharContaBancariaUsecase,
     readonly editarContaBancariaUsecase: EditarContaBancariaUsecase,
     readonly deletarContaBancariaUsecase: DeletarContaBancariaUsecase,
+    readonly contaBancariaQuery: ContaBancariaQuery,
   ) {}
 
   @Post()
@@ -45,6 +47,21 @@ export class ContasBancariasController {
       data: resultado.dados,
       meta: { total: resultado.total },
     });
+  }
+
+  // Precisa vir antes de ":uuid", senão "bancos" é tratado como uuid.
+  @Get("bancos")
+  listarBancos(@Res() res: Response) {
+    const bancos = this.contaBancariaQuery
+      .listaDeBancos()
+      .map((banco) => ({
+        codigo: banco.NúmeroCódigo,
+        nome: banco["Nome Reduzido"],
+        nomeExtenso: banco["Nome Extenso"],
+      }))
+      // Instituições sem código de compensação vêm como "n/a" ou "0" e não identificam um banco.
+      .filter((banco) => /^\d{3}$/.test(banco.codigo));
+    return res.status(200).json({ success: true, data: bancos });
   }
 
   @Get(":uuid")
