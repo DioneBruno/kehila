@@ -4,6 +4,7 @@ import { EncargosBoleto, PagamentoEntity } from "./pagamento.entity";
 import { GerarBoletoPagamentoGatewayAsaas } from "./gerarBoletoPagamentoGateway.asaas";
 import { GerarBoletoPagamentoGateway } from "./gerarBoletoPagamentoGateway.interface";
 import { ApiError } from "src/@modules/shared/apiError";
+import { GerarBoletoPagamentoGatewaySicoob } from "./gerarBoletoPagamentoGateway.sicoob";
 
 export class GerarBoletoPagamentoRepository {
   constructor(readonly connectionHub: ConnectionHub) {}
@@ -12,6 +13,7 @@ export class GerarBoletoPagamentoRepository {
   buscarGateway(pagamento: PagamentoEntity): GerarBoletoPagamentoGateway {
     if (!pagamento.bancoNumero()) throw new ApiError("Conta bancária não encontrada", 400);
     if (pagamento.bancoNumero() == "461") return new GerarBoletoPagamentoGatewayAsaas(this.connectionHub);
+    if (pagamento.bancoNumero() == "756") return new GerarBoletoPagamentoGatewaySicoob(this.connectionHub);
     throw new ApiError("Nenhum gateway de boleto para o banco da conta bancária do pagamento", 400);
   }
 
