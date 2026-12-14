@@ -8,6 +8,7 @@ import { GerarBoletoPagamentoRepository } from "../gerarBoletoPagamentoRepositor
 import { GerarBoletoPagamentoUsecase } from "../gerarBoletoPagamento.usecase";
 
 const companyUuid = randomUUID();
+const contaBancariaUuid = randomUUID();
 const vencimento = ApiDate.addDay(ApiDate.now(), 10, "YYYY-MM-DD");
 const urlAtual = "https://api-sandbox.asaas.com/v3/payments/pay_antigo";
 
@@ -24,9 +25,9 @@ async function inserir(input: { status?: string; bancoRef?: string | null } = {}
     [cobrancaUuid, companyUuid],
   );
   await transacao.query(
-    `INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, status, banco_ref, nosso_numero, link_boleto)
-     VALUES ($1, $2, $2, $3, 'boleto', '2026-01-10', 100, $4, $5, '111', 'link-antigo')`,
-    [pagamentoUuid, companyUuid, cobrancaUuid, input.status ?? "PENDING", input.bancoRef === undefined ? "pay_antigo" : input.bancoRef],
+    `INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, status, banco_ref, nosso_numero, link_boleto, conta_bancaria_uuid)
+     VALUES ($1, $2, $2, $3, 'boleto', '2026-01-10', 100, $4, $5, '111', 'link-antigo', $6)`,
+    [pagamentoUuid, companyUuid, cobrancaUuid, input.status ?? "PENDING", input.bancoRef === undefined ? "pay_antigo" : input.bancoRef, contaBancariaUuid],
   );
   return pagamentoUuid;
 }
@@ -50,8 +51,8 @@ describe("Deve cancelar o boleto atual ao gerar um novo", () => {
     const database = { query: (sql: string, valores?: unknown[]) => transacao.query(sql, valores as any[]) } as any;
     usecase = new GerarBoletoPagamentoUsecase(new GerarBoletoPagamentoRepository(new ConnectionHub({ database, http: http as any })));
     await transacao.query(
-      `INSERT INTO financeiro_contas_bancarias (company_uuid, chave_api, status, ambiente) VALUES ($1, 'CHAVE_TESTE', 'ativo', 'HOMOLOG')`,
-      [companyUuid],
+      `INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, banco_numero, chave_api, status, ambiente) VALUES ($1, $2, '461', 'CHAVE_TESTE', 'ativo', 'HOMOLOG')`,
+      [contaBancariaUuid, companyUuid],
     );
     Object.values(http).forEach((metodo) => metodo.reset());
     http.get.resolves({ data: { data: [{ id: "cus_1" }] } });

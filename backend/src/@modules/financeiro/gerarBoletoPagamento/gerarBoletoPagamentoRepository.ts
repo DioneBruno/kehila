@@ -3,13 +3,16 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { EncargosBoleto, PagamentoEntity } from "./pagamento.entity";
 import { GerarBoletoPagamentoGatewayAsaas } from "./gerarBoletoPagamentoGateway.asaas";
 import { GerarBoletoPagamentoGateway } from "./gerarBoletoPagamentoGateway.interface";
+import { ApiError } from "src/@modules/shared/apiError";
 
 export class GerarBoletoPagamentoRepository {
   constructor(readonly connectionHub: ConnectionHub) {}
 
-  /** Ponto único de escolha do gateway: novos gateways entram aqui. */
-  buscarGateway(): GerarBoletoPagamentoGateway {
-    return new GerarBoletoPagamentoGatewayAsaas(this.connectionHub);
+  /** Ponto único de escolha do gateway, pelo banco da conta bancária do pagamento: novos gateways entram aqui. */
+  buscarGateway(pagamento: PagamentoEntity): GerarBoletoPagamentoGateway {
+    if (!pagamento.bancoNumero()) throw new ApiError("Conta bancária não encontrada", 400);
+    if (pagamento.bancoNumero() == "461") return new GerarBoletoPagamentoGatewayAsaas(this.connectionHub);
+    throw new ApiError("Nenhum gateway de boleto para o banco da conta bancária do pagamento", 400);
   }
 
   async buscarPagamento(companyUuid: string, pagamentoUuid: string) {
@@ -29,10 +32,13 @@ export class GerarBoletoPagamentoRepository {
         cobrancas.pagador_telefone,
         cobrancas.origem_tipo,
         cobrancas.origem_uuid,
-        pagamentos.status
+        pagamentos.status,
+        contas.banco_numero
       FROM financeiro_pagamentos pagamentos
         INNER JOIN financeiro_cobrancas cobrancas
           ON (pagamentos.cobanca_uuid = cobrancas.uuid)
+        LEFT JOIN financeiro_contas_bancarias contas
+          ON (pagamentos.conta_bancaria_uuid = contas.uuid)
       WHERE pagamentos.deleted_at IS NULL
         AND pagamentos.uuid = $1
         AND pagamentos.company_uuid = $2`,
@@ -54,6 +60,7 @@ export class GerarBoletoPagamentoRepository {
       bancoRef: pagamentoModel.banco_ref,
       nossoNumero: pagamentoModel.nosso_numero,
       linkBoleto: pagamentoModel.link_boleto,
+      bancoNumero: pagamentoModel.banco_numero,
       encargos: await this.buscarEncargos(companyUuid, pagamentoModel.origem_tipo, pagamentoModel.origem_uuid),
     });
     return pagamento;

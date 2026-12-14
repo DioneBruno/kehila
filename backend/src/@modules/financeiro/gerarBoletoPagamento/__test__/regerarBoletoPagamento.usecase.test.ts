@@ -21,6 +21,7 @@ describe("Deve testar RegerarBoletoPagamentoUsecase", () => {
   beforeEach(async () => {
     await dataSource.query(`DELETE FROM financeiro_pagamentos WHERE company_uuid = '${companyUuid}'`);
     await dataSource.query(`DELETE FROM financeiro_cobrancas WHERE company_uuid = '${companyUuid}'`);
+    await dataSource.query(`DELETE FROM financeiro_contas_bancarias WHERE company_uuid = '${companyUuid}'`);
   });
   afterAll(async () => {
     await dataSource.query(`DELETE FROM financeiro_pagamentos WHERE company_uuid = '${companyUuid}'`);
@@ -60,12 +61,13 @@ describe("Deve testar RegerarBoletoPagamentoUsecase", () => {
       data: { id: "pay_001", nossoNumero: "001", bankSlipUrl: "url1", dueDate: "2026-07-12", value: 145.78, netValue: 144.18, pixTransaction: null },
     });
 
-    await dataSource.query(`INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, chave_api, status)
-    VALUES ('${randomUUID()}', '${companyUuid}', 'FINANCEIRO_CHAVE_API', 'ativo')`);
+    const contaBancariaUuid = randomUUID();
+    await dataSource.query(`INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, banco_numero, chave_api, status)
+    VALUES ('${contaBancariaUuid}', '${companyUuid}', '461', 'FINANCEIRO_CHAVE_API', 'ativo')`);
     await dataSource.query(`INSERT INTO financeiro_cobrancas (uuid, company_uuid, user_uuid, pagador_nome, pagador_documento, pagador_email, pagador_telefone)
       VALUES ('${cobrancaUuid}', '${companyUuid}', '${companyUuid}', 'Pagador de teste 001', '88247744317', 'EMAIL_ADDRESS', '65985455877')`);
-    await dataSource.query(`INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor)
-      VALUES ('${pagamentoUuid}', '${companyUuid}', '${companyUuid}', '${cobrancaUuid}', 'boleto', '2026-07-15', 145.78)`);
+    await dataSource.query(`INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, conta_bancaria_uuid)
+      VALUES ('${pagamentoUuid}', '${companyUuid}', '${companyUuid}', '${cobrancaUuid}', 'boleto', '2026-07-15', 145.78, '${contaBancariaUuid}')`);
 
     const usecase = new GerarBoletoPagamentoUsecase(repo);
     const input = {
@@ -123,12 +125,13 @@ describe("Deve testar RegerarBoletoPagamentoUsecase", () => {
       data: { id: "pay_001", nossoNumero: "001", bankSlipUrl: "url1", dueDate: "2026-07-15", value: 145.78, netValue: 144.18, pixTransaction: null },
     });
 
-    await dataSource.query(`INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, chave_api, status)
-    VALUES ('${randomUUID()}', '${companyUuid}', 'FINANCEIRO_CHAVE_API', 'ativo')`);
+    const contaBancariaUuid = randomUUID();
+    await dataSource.query(`INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, banco_numero, chave_api, status)
+    VALUES ('${contaBancariaUuid}', '${companyUuid}', '461', 'FINANCEIRO_CHAVE_API', 'ativo')`);
     await dataSource.query(`INSERT INTO financeiro_cobrancas (uuid, company_uuid, user_uuid, pagador_nome, pagador_documento, pagador_email, pagador_telefone)
       VALUES ('${cobrancaUuid}', '${companyUuid}', '${companyUuid}', 'Pagador de teste 001', '88247744317', 'EMAIL_ADDRESS', '65985455877')`);
-    await dataSource.query(`INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor)
-      VALUES ('${pagamentoUuid}', '${companyUuid}', '${companyUuid}', '${cobrancaUuid}', 'boleto', '2026-05-01', 145.78)`);
+    await dataSource.query(`INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, conta_bancaria_uuid)
+      VALUES ('${pagamentoUuid}', '${companyUuid}', '${companyUuid}', '${cobrancaUuid}', 'boleto', '2026-05-01', 145.78, '${contaBancariaUuid}')`);
 
     const usecase = new GerarBoletoPagamentoUsecase(repo);
     const input = {
@@ -187,12 +190,13 @@ describe("Deve testar RegerarBoletoPagamentoUsecase", () => {
       data: { id: "pay_001", nossoNumero: "001", bankSlipUrl: "url1", dueDate: "2026-07-12", value: 145.78, netValue: 144.18, pixTransaction: null },
     });
 
-    await dataSource.query(`INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, chave_api, status)
-    VALUES ('${randomUUID()}', '${companyUuid}', 'FINANCEIRO_CHAVE_API', 'ativo')`);
+    const contaBancariaUuid = randomUUID();
+    await dataSource.query(`INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, banco_numero, chave_api, status)
+    VALUES ('${contaBancariaUuid}', '${companyUuid}', '461', 'FINANCEIRO_CHAVE_API', 'ativo')`);
     await dataSource.query(`INSERT INTO financeiro_cobrancas (uuid, company_uuid, user_uuid, pagador_nome, pagador_documento, pagador_email, pagador_telefone)
       VALUES ('${cobrancaUuid}', '${companyUuid}', '${companyUuid}', 'Pagador de teste 001', '88247744317', 'EMAIL_ADDRESS', '65985455877')`);
-    await dataSource.query(`INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor)
-      VALUES ('${pagamentoUuid}', '${companyUuid}', '${companyUuid}', '${cobrancaUuid}', 'boleto', '2026-05-04', 145.78)`);
+    await dataSource.query(`INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, conta_bancaria_uuid)
+      VALUES ('${pagamentoUuid}', '${companyUuid}', '${companyUuid}', '${cobrancaUuid}', 'boleto', '2026-05-04', 145.78, '${contaBancariaUuid}')`);
 
     const usecase = new GerarBoletoPagamentoUsecase(repo);
     const input = {
@@ -200,6 +204,29 @@ describe("Deve testar RegerarBoletoPagamentoUsecase", () => {
       pagamentoUuid,
     };
     await expect(usecase.execute(input)).rejects.toThrow("Data de vencimento deve ser maior que hoje.");
+
+    getStub.restore();
+    postStub.restore();
+  });
+
+  test("Não deve solicitar boleto quando o banco da conta bancária do pagamento não tem gateway", async () => {
+    const cobrancaUuid = "0ae69e90-f876-490b-8509-660604a52e57";
+    const pagamentoUuid = "f6681aa7-5abc-4d2d-a135-37a19ab6f6e0";
+    const http = repo.connectionHub.http as any;
+    const getStub = stub(http, "get");
+    const postStub = stub(http, "post");
+
+    const contaBancariaUuid = randomUUID();
+    await dataSource.query(`INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, banco_numero, chave_api, status)
+    VALUES ('${contaBancariaUuid}', '${companyUuid}', '001', 'FINANCEIRO_CHAVE_API', 'ativo')`);
+    await dataSource.query(`INSERT INTO financeiro_cobrancas (uuid, company_uuid, user_uuid, pagador_nome, pagador_documento, pagador_email, pagador_telefone)
+      VALUES ('${cobrancaUuid}', '${companyUuid}', '${companyUuid}', 'Pagador de teste 001', '88247744317', 'EMAIL_ADDRESS', '65985455877')`);
+    await dataSource.query(`INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, conta_bancaria_uuid)
+      VALUES ('${pagamentoUuid}', '${companyUuid}', '${companyUuid}', '${cobrancaUuid}', 'boleto', '2026-07-15', 145.78, '${contaBancariaUuid}')`);
+
+    const usecase = new GerarBoletoPagamentoUsecase(repo);
+    await expect(usecase.execute({ companyUuid, pagamentoUuid })).rejects.toThrow("Nenhum gateway de boleto");
+    expect(postStub.called).toBe(false);
 
     getStub.restore();
     postStub.restore();

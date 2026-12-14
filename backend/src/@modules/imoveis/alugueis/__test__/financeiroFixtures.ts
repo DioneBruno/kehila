@@ -29,11 +29,13 @@ export function fixturesFinanceiro(companyUuid: string, userUuid: string, tenant
     await dataSource.query(`DELETE FROM auth_users WHERE uuid = $1`, [userUuid]);
   }
 
-  async function contaBancaria(nome = "Asaas Teste") {
+  async function contaBancaria(nome = "Asaas Teste"): Promise<string> {
+    const uuid = randomUUID();
     await dataSource.query(
-      `INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, nome, chave_api, status) VALUES ($1, $2, $3, 'CHAVE_TESTE', 'ativo')`,
-      [randomUUID(), companyUuid, nome],
+      `INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, nome, banco_numero, chave_api, status) VALUES ($1, $2, $3, '461', 'CHAVE_TESTE', 'ativo')`,
+      [uuid, companyUuid, nome],
     );
+    return uuid;
   }
 
   type OpcoesAluguel = {
@@ -104,7 +106,7 @@ export function fixturesFinanceiro(companyUuid: string, userUuid: string, tenant
   /** Cobrança + pagamento de boleto ligados a uma origem (sem passar pelo gateway). */
   async function cobranca(
     origemUuid: string | null,
-    o: { origemTipo?: string; valor?: number; vencimento?: string; bancoRef?: string | null; status?: string } = {},
+    o: { origemTipo?: string; valor?: number; vencimento?: string; bancoRef?: string | null; status?: string; contaBancariaUuid?: string } = {},
   ): Promise<{ cobrancaUuid: string; pagamentoUuid: string }> {
     const cobrancaUuid = randomUUID();
     const pagamentoUuid = randomUUID();
@@ -114,9 +116,19 @@ export function fixturesFinanceiro(companyUuid: string, userUuid: string, tenant
       [cobrancaUuid, companyUuid, userUuid, o.origemTipo ?? "imovelAluguel", origemUuid, o.valor ?? 1500],
     );
     await dataSource.query(
-      `INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, banco_ref, status)
-       VALUES ($1, $2, $3, $4, 'boleto', $5, $6, $7, $8)`,
-      [pagamentoUuid, companyUuid, userUuid, cobrancaUuid, o.vencimento ?? "2026-07-10", o.valor ?? 1500, o.bancoRef ?? null, o.status ?? "pendente"],
+      `INSERT INTO financeiro_pagamentos (uuid, company_uuid, user_uuid, cobanca_uuid, forma_pagamento, vencimento, valor, banco_ref, status, conta_bancaria_uuid)
+       VALUES ($1, $2, $3, $4, 'boleto', $5, $6, $7, $8, $9)`,
+      [
+        pagamentoUuid,
+        companyUuid,
+        userUuid,
+        cobrancaUuid,
+        o.vencimento ?? "2026-07-10",
+        o.valor ?? 1500,
+        o.bancoRef ?? null,
+        o.status ?? "pendente",
+        o.contaBancariaUuid ?? null,
+      ],
     );
     return { cobrancaUuid, pagamentoUuid };
   }

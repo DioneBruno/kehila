@@ -56,8 +56,9 @@ describe("Deve testar GerarCobrancaUsecase com Gateway Asaas", () => {
   });
 
   test("Deve buscar cliente existente e criar cobrança", async () => {
+    const contaBancariaUuid = randomUUID();
     await dataSource.query(`INSERT INTO financeiro_contas_bancarias (uuid, company_uuid, chave_api, status)
-    VALUES ('${randomUUID()}', '${companyUuid}', 'FINANCEIRO_CHAVE_API', 'ativo')`);
+    VALUES ('${contaBancariaUuid}', '${companyUuid}', 'FINANCEIRO_CHAVE_API', 'ativo')`);
 
     const clienteId = "cus_000005113026";
     const installmentId = "ins_000001234567";
@@ -117,6 +118,7 @@ describe("Deve testar GerarCobrancaUsecase com Gateway Asaas", () => {
     expect(pagamentos[0].link_boleto).toBe("https://boleto.url");
     expect(pagamentos[0].valor).toBe(154.36);
     expect(pagamentos[0].valor_com_desc_gateway).toBe(152.0);
+    expect(pagamentos[0].conta_bancaria_uuid).toBe(contaBancariaUuid);
 
     expect(getStub.args[0][1].headers.access_token).toBe("FINANCEIRO_CHAVE_API");
 

@@ -23,6 +23,7 @@ export type PagamentoProps = {
   bancoRef?: string | null;
   nossoNumero?: string | null;
   linkBoleto?: string | null;
+  bancoNumero?: string | null;
   encargos?: EncargosBoleto | null;
 };
 
@@ -73,6 +74,10 @@ export class PagamentoEntity {
   }
   linkBoleto(): string | null {
     return this.props.linkBoleto ?? null;
+  }
+
+  bancoNumero(): string | null {
+    return this.props.bancoNumero ?? null;
   }
 
   encargos(): EncargosBoleto | null {
