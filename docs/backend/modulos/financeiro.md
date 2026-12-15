@@ -62,7 +62,7 @@ Cadastro da conta: `conta` + `digito` são a conta corrente e `chave_api` é um 
 
 Esse é o formato de `HOMOLOG` (token fixo do sandbox). Em `PROD`, troque `accessToken` por `certificado` e
 `chavePrivada` (A1 em PEM, com as quebras de linha como `\n`); o token é obtido a cada operação, com mTLS.
-Com `"pix": true` o boleto sai **híbrido** (QR Code Pix no PDF e o copia e cola em `financeiro_pagamentos.pix`). Exige
+Com **Gerar Pix no boleto** marcado na conta (`financeiro_contas_bancarias.gerar_pix`, aparece só para o banco 756) o boleto sai **híbrido** (QR Code Pix no PDF e o copia e cola em `financeiro_pagamentos.pix`). Exige
 liberação da cooperativa; se o Sicoob recusar o QR Code, o boleto sai sem Pix e o motivo vai para o log. Pago por Pix,
 o boleto fica `Liquidado` e é verificado como qualquer outro.
 O IP de saída do servidor precisa estar cadastrado no aplicativo, no Portal Developers.

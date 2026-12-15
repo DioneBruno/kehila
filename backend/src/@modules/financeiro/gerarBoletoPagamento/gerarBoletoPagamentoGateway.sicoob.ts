@@ -88,7 +88,7 @@ export class GerarBoletoPagamentoGatewaySicoob implements GerarBoletoPagamentoGa
       aceite: true,
       codigoNegativacao: NAO_NEGATIVAR,
       codigoProtesto: NAO_PROTESTAR,
-      ...(conta.credenciais.pix === true ? { codigoCadastrarPIX: CADASTRAR_PIX } : {}),
+      ...(conta.gerarPix ? { codigoCadastrarPIX: CADASTRAR_PIX } : {}),
       ...this.encargosSicoob(pagamento, vencimento),
       pagador: {
         numeroCpfCnpj: this.documento(pagamento),

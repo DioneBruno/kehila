@@ -12,6 +12,8 @@ export type EditarContaBancariaInput = {
   chaveApi?: string;
   status?: string;
   ambiente?: string;
+  /** Boleto com QR Code Pix (boleto híbrido). */
+  gerarPix?: boolean;
 };
 
 export class EditarContaBancariaUsecase {
@@ -33,6 +35,7 @@ export class EditarContaBancariaUsecase {
       chaveApi: input.chaveApi,
       status: input.status,
       ambiente: input.ambiente,
+      gerarPix: input.gerarPix === undefined ? undefined : input.gerarPix === true,
     });
   }
 }

@@ -10,6 +10,8 @@ export type CriarContaBancariaInput = {
   digito?: string;
   chaveApi?: string;
   status?: string;
+  /** Boleto com QR Code Pix (boleto híbrido). */
+  gerarPix?: boolean;
 };
 
 export class CriarContaBancariaUsecase {
@@ -28,6 +30,7 @@ export class CriarContaBancariaUsecase {
       digito: input.digito,
       chaveApi: input.chaveApi,
       status: input.status,
+      gerarPix: input.gerarPix === true,
     });
   }
 }

@@ -9,6 +9,7 @@ export type CriarContaBancariaData = {
   digito?: string;
   chaveApi?: string;
   status?: string;
+  gerarPix?: boolean;
 };
 
 export type ContaBancariaCriada = {
@@ -22,9 +23,9 @@ export class CriarContaBancariaRepository {
     const [row] = await this.connectionHub.database!.query(
       `
       INSERT INTO financeiro_contas_bancarias (
-        company_uuid, nome, banco_numero, agencia, conta, digito, chave_api, status
+        company_uuid, nome, banco_numero, agencia, conta, digito, chave_api, status, gerar_pix
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8
+        $1, $2, $3, $4, $5, $6, $7, $8, $9
       )
       RETURNING uuid
       `,
@@ -37,6 +38,7 @@ export class CriarContaBancariaRepository {
         data.digito ?? null,
         data.chaveApi ?? null,
         data.status ?? "ativo",
+        data.gerarPix ?? false,
       ],
     );
     return row;

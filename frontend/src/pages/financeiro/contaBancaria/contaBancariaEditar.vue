@@ -157,6 +157,17 @@
                     :readonly="!editando"
                   />
                 </div>
+                <div v-if="form.bancoNumero === '756'" class="col-12">
+                  <q-toggle
+                    v-model="form.gerarPix"
+                    label="Gerar Pix no boleto"
+                    :disable="!editando"
+                  />
+                  <div class="text-caption text-grey-6">
+                    O boleto sai com QR Code Pix. Exige liberação do boleto híbrido pela
+                    cooperativa.
+                  </div>
+                </div>
               </div>
             </q-form>
           </q-card-section>
@@ -243,6 +254,7 @@ export default defineComponent({
         digito: "",
         chaveApi: "",
         ambiente: "HOMOLOG",
+        gerarPix: false,
         status: "ativo",
       },
     });
@@ -256,6 +268,7 @@ export default defineComponent({
       data.form.chaveApi = conta.chaveApi ?? "";
       data.form.status = conta.status ?? "ativo";
       data.form.ambiente = conta.ambiente ?? "HOMOLOG";
+      data.form.gerarPix = conta.gerarPix === true;
     }
 
     async function carregar() {
@@ -278,6 +291,7 @@ export default defineComponent({
         chaveApi: data.form.chaveApi || undefined,
         status: data.form.status,
         ambiente: data.form.ambiente,
+        gerarPix: data.form.bancoNumero === "756" && data.form.gerarPix,
       });
       if (ok) {
         data.editando = false;

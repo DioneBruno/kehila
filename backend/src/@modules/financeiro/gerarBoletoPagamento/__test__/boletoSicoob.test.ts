@@ -188,9 +188,10 @@ describe("Boleto pelo Sicoob (756)", () => {
     expect(await buscar(semEndereco)).toEqual({ banco_ref: "111", link_boleto: "link-antigo", pix: null });
   });
 
-  test("com pix na conta pede o QR Code e grava o copia e cola; sem pix não pede", async () => {
+  test("com Gerar Pix na conta pede o QR Code e grava o copia e cola; sem pix não pede", async () => {
     await endereco();
-    await conta(JSON.stringify({ ...CREDENCIAIS, pix: true }));
+    await conta(JSON.stringify(CREDENCIAIS));
+    await transacao.query(`UPDATE financeiro_contas_bancarias SET gerar_pix = true WHERE company_uuid = $1`, [companyUuid]);
     http.post.resolves({ data: { resultado: { nossoNumero: 222, qrCode: "000201-pix" } } });
     const comPix = await pagamento();
     await gerar(comPix);
@@ -202,10 +203,7 @@ describe("Boleto pelo Sicoob (756)", () => {
     await gerar(comPix);
     expect(await buscar(comPix)).toMatchObject({ banco_ref: "223", pix: null });
 
-    await transacao.query(`UPDATE financeiro_contas_bancarias SET chave_api = $2 WHERE company_uuid = $1`, [
-      companyUuid,
-      JSON.stringify(CREDENCIAIS),
-    ]);
+    await transacao.query(`UPDATE financeiro_contas_bancarias SET gerar_pix = false WHERE company_uuid = $1`, [companyUuid]);
     await gerar(await pagamento());
     expect(http.post.lastCall.args[1]).not.toHaveProperty("codigoCadastrarPIX");
   });

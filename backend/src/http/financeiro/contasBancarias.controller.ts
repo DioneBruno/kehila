@@ -29,6 +29,7 @@ export class ContasBancariasController {
       digito: body.digito,
       chaveApi: body.chaveApi,
       status: body.status,
+      gerarPix: body.gerarPix,
     });
     return res.status(201).json({ success: true, data: resultado });
   }
@@ -86,6 +87,7 @@ export class ContasBancariasController {
       chaveApi: body.chaveApi,
       status: body.status,
       ambiente: body.ambiente,
+      gerarPix: body.gerarPix,
     });
     return res.status(200).json({ success: true });
   }

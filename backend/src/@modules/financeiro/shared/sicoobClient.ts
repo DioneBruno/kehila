@@ -20,14 +20,19 @@ type CredenciaisSicoob = {
   numeroCliente: number | string;
   /** HOMOLOG: token fixo do sandbox. */
   accessToken?: string;
-  /** Boleto híbrido: QR Code Pix no boleto. Só com a liberação da cooperativa. */
-  pix?: boolean;
   /** PROD: certificado A1 e chave privada em PEM (mTLS). */
   certificado?: string;
   chavePrivada?: string;
 };
 
-export type ContaSicoob = { credenciais: CredenciaisSicoob; numeroCliente: number; numeroContaCorrente: number; producao: boolean };
+export type ContaSicoob = {
+  credenciais: CredenciaisSicoob;
+  numeroCliente: number;
+  numeroContaCorrente: number;
+  producao: boolean;
+  /** Boleto híbrido: QR Code Pix no boleto. Só com a liberação da cooperativa. */
+  gerarPix: boolean;
+};
 /** Boleto pago, como vem no arquivo de movimentações. */
 export type LiquidacaoSicoob = { seuNumero: string; valorPago: number; dataPagamento: string; dataCreditado: string };
 
@@ -187,7 +192,7 @@ export class SicoobClient {
 
   async buscarConta(companyUuid: string): Promise<ContaSicoob> {
     const [contaModel] = await this.connectionHub.database.query(
-      `SELECT chave_api, ambiente, conta, digito
+      `SELECT chave_api, ambiente, conta, digito, gerar_pix
         FROM financeiro_contas_bancarias
         WHERE deleted_at IS NULL
         AND company_uuid = $1
@@ -211,7 +216,7 @@ export class SicoobClient {
     const numeroContaCorrente = Number(`${contaModel.conta ?? ""}${contaModel.digito ?? ""}`.replace(/\D/g, ""));
     if (!Number.isInteger(numeroCliente)) throw new ApiError("numeroCliente da conta do Sicoob deve ser numérico.", 400);
     if (!numeroContaCorrente) throw new ApiError("Informe o número da conta corrente na conta bancária do Sicoob.", 400);
-    return { credenciais, numeroCliente, numeroContaCorrente, producao };
+    return { credenciais, numeroCliente, numeroContaCorrente, producao, gerarPix: contaModel.gerar_pix === true };
   }
 
   private lerCredenciais(chaveApi: string | null): CredenciaisSicoob {

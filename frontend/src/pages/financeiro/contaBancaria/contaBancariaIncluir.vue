@@ -106,6 +106,13 @@
                     hint="Chave de integração com o gateway de pagamento"
                   />
                 </div>
+                <div v-if="form.bancoNumero === '756'" class="col-12">
+                  <q-toggle v-model="form.gerarPix" label="Gerar Pix no boleto" />
+                  <div class="text-caption text-grey-6">
+                    O boleto sai com QR Code Pix. Exige liberação do boleto híbrido pela
+                    cooperativa.
+                  </div>
+                </div>
               </div>
             </q-card-section>
           </q-card>
@@ -114,7 +121,12 @@
         <!-- Ações -->
         <div class="col-12">
           <div class="row justify-end q-gutter-sm form-actions">
-            <q-btn flat label="Cancelar" color="grey-7" :to="{ name: 'financeiro.contas-bancarias' }" />
+            <q-btn
+              flat
+              label="Cancelar"
+              color="grey-7"
+              :to="{ name: 'financeiro.contas-bancarias' }"
+            />
             <q-btn unelevated type="submit" label="Criar Conta" color="primary" icon="save" />
           </div>
         </div>
@@ -145,6 +157,7 @@ export default defineComponent({
         conta: "",
         digito: "",
         chaveApi: "",
+        gerarPix: false,
         status: "ativo",
       },
     });
@@ -158,6 +171,7 @@ export default defineComponent({
         digito: data.form.digito || undefined,
         chaveApi: data.form.chaveApi || undefined,
         status: data.form.status,
+        gerarPix: data.form.bancoNumero === "756" && data.form.gerarPix,
       });
     }
 

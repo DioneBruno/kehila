@@ -9,6 +9,7 @@ export type EditarContaBancariaData = {
   chaveApi?: string;
   status?: string;
   ambiente?: string;
+  gerarPix?: boolean;
 };
 
 export class EditarContaBancariaRepository {
@@ -36,6 +37,7 @@ export class EditarContaBancariaRepository {
       chaveApi: "chave_api",
       status: "status",
       ambiente: "ambiente",
+      gerarPix: "gerar_pix",
     };
 
     for (const [chave, coluna] of Object.entries(mapeamento)) {

@@ -8,6 +8,7 @@ export type ContaBancariaDetalhe = {
   conta: string | null;
   digito: string | null;
   status: string | null;
+  gerarPix: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -28,7 +29,8 @@ export class DetalharContaBancariaRepository {
         cb.status,
         cb.created_at AS "createdAt",
         cb.updated_at AS "updatedAt",
-        cb.ambiente
+        cb.ambiente,
+        cb.gerar_pix AS "gerarPix"
       FROM financeiro_contas_bancarias cb
       WHERE cb.deleted_at IS NULL
         AND cb.company_uuid = $1

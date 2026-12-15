@@ -8,6 +8,8 @@ export type CriarContaBancariaInput = {
   digito?: string;
   chaveApi?: string;
   status?: string;
+  ambiente?: string;
+  gerarPix?: boolean;
 };
 
 export type Banco = {
