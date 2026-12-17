@@ -1,5 +1,5 @@
 require("dotenv").config();
-import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Upload } from "@aws-sdk/lib-storage";
 import { StorageInterface } from "src/@modules/shared/connections/connectionStorage.interface";
@@ -70,6 +70,30 @@ export class ConnectionStorageAwsS3 implements StorageInterface {
       console.error("Erro ao gerar URL temporária:", error);
       throw error;
     }
+  }
+
+  /** URL pré-assinada de PUT; o ContentType fica fixo na assinatura (o envio precisa usar o mesmo). */
+  async generatePresignerPutUrl(path: string, contentType: string, expiresIn: number = 900): Promise<string> {
+    const s3 = criarClienteS3();
+    const command = new PutObjectCommand({ Bucket: process.env.STORAGE_BUCKET, Key: path, ContentType: contentType });
+    return getSignedUrl(s3, command, { expiresIn });
+  }
+
+  /** Tamanho do objeto no storage; null se não existir. */
+  async headObject(path: string): Promise<{ tamanhoBytes: number } | null> {
+    const s3 = criarClienteS3();
+    try {
+      const saida = await s3.send(new HeadObjectCommand({ Bucket: process.env.STORAGE_BUCKET, Key: path }));
+      return { tamanhoBytes: Number(saida.ContentLength ?? 0) };
+    } catch (error: any) {
+      if (error?.name === "NotFound" || error?.$metadata?.httpStatusCode === 404) return null;
+      throw error;
+    }
+  }
+
+  async remover(path: string): Promise<void> {
+    const s3 = criarClienteS3();
+    await s3.send(new DeleteObjectCommand({ Bucket: process.env.STORAGE_BUCKET, Key: path }));
   }
 
   async generatePresignerUrlInline(path: string, expiresIn: number = 3600): Promise<string> {

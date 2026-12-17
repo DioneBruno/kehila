@@ -13,6 +13,9 @@ import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.reposit
 import { CadastrarClienteUsecase, MeuPerfilUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
 import { EnviarCodigoValidadorUsecase } from "src/@modules/auth/generateTokenAuthenticationRandomCode/enviarCodigoValidador.usecase";
 import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
+import { AppArquivosController } from "./appArquivos.controller";
+import { ArquivosRepository } from "src/@modules/servicos/arquivos/arquivos.repository";
+import { ArquivosService } from "src/@modules/servicos/arquivos/arquivos.service";
 import { PainelCadastrosController } from "./painelCadastros.controller";
 import { CategoriasRepository } from "src/@modules/servicos/categorias/categorias.repository";
 import {
@@ -25,7 +28,7 @@ import { PlanosRepository } from "src/@modules/servicos/planos/planos.repository
 import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "src/@modules/servicos/planos/planos.usecases";
 
 @Module({
-  controllers: [PublicoController, PainelCadastrosController, AppPessoasController],
+  controllers: [PublicoController, PainelCadastrosController, AppPessoasController, AppArquivosController],
   providers: [
     { provide: CategoriasRepository, useFactory: (hub: ConnectionHub) => new CategoriasRepository(hub), inject: [ConnectionHub] },
     ...[ListarCategoriasUsecase, IncluirCategoriaUsecase, AlterarCategoriaUsecase, DeletarCategoriaUsecase].map((Usecase) => ({
@@ -47,6 +50,12 @@ import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPl
       inject: [PessoasRepository, ConnectionHub],
     },
     { provide: MeuPerfilUsecase, useFactory: (repository: PessoasRepository) => new MeuPerfilUsecase(repository), inject: [PessoasRepository] },
+    { provide: ArquivosRepository, useFactory: (hub: ConnectionHub) => new ArquivosRepository(hub), inject: [ConnectionHub] },
+    {
+      provide: ArquivosService,
+      useFactory: (repository: ArquivosRepository) => new ArquivosService(repository, new ConnectionStorageAwsS3()),
+      inject: [ArquivosRepository],
+    },
     { provide: ConfigServicosRepository, useFactory: (hub: ConnectionHub) => new ConfigServicosRepository(hub), inject: [ConnectionHub] },
     {
       provide: ConfigServicos,
@@ -60,6 +69,6 @@ export class ServicosModule implements NestModule {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
     consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController);
     // Externo permitido: sem InternoMiddleware.
-    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController);
+    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppArquivosController);
   }
 }

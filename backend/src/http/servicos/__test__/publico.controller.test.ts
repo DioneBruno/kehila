@@ -18,6 +18,9 @@ const storage = {
   generatePresignerUrl: jest.fn(async (path: string, expira: number) => `url-fake:${path}:${expira}`),
   upload: jest.fn(),
   download: jest.fn(),
+  generatePresignerPutUrl: jest.fn(),
+  headObject: jest.fn(),
+  remover: jest.fn(),
 };
 
 let app: any;
