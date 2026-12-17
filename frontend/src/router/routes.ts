@@ -129,6 +129,56 @@ const routes: RouteRecordRaw[] = [
         meta: { papel: "inquilino" },
       },
       {
+        path: "servicos/prestadores",
+        name: "servicos.prestadores",
+        component: () => import("pages/servicos/prestadorListar.vue"),
+      },
+      {
+        path: "servicos/prestadores/:uuid",
+        name: "servicos.prestadores.detalhe",
+        component: () => import("pages/servicos/prestadorDetalhe.vue"),
+      },
+      {
+        path: "servicos/pedidos",
+        name: "servicos.pedidos",
+        component: () => import("pages/servicos/pedidoListar.vue"),
+      },
+      {
+        path: "servicos/pedidos/:uuid",
+        name: "servicos.pedidos.detalhe",
+        component: () => import("pages/servicos/pedidoDetalhe.vue"),
+      },
+      {
+        path: "servicos/ocorrencias",
+        name: "servicos.ocorrencias",
+        component: () => import("pages/servicos/ocorrenciaListar.vue"),
+      },
+      {
+        path: "servicos/ocorrencias/:uuid",
+        name: "servicos.ocorrencias.detalhe",
+        component: () => import("pages/servicos/ocorrenciaDetalhe.vue"),
+      },
+      {
+        path: "servicos/avaliacoes",
+        name: "servicos.avaliacoes",
+        component: () => import("pages/servicos/avaliacaoListar.vue"),
+      },
+      {
+        path: "servicos/categorias",
+        name: "servicos.categorias",
+        component: () => import("pages/servicos/categoriaListar.vue"),
+      },
+      {
+        path: "servicos/planos",
+        name: "servicos.planos",
+        component: () => import("pages/servicos/planoListar.vue"),
+      },
+      {
+        path: "servicos/aparencia",
+        name: "servicos.aparencia",
+        component: () => import("pages/servicos/aparencia.vue"),
+      },
+      {
         path: "imoveis/pessoas/criar",
         name: "imoveis.pessoas.criar",
         component: () => import("pages/imoveis/pessoaIncluir.vue"),

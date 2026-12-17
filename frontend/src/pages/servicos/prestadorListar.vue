@@ -1,0 +1,174 @@
+<template>
+  <q-page padding>
+    <div class="row items-center page-header q-mb-md">
+      <div class="col">
+        <p class="text-h5 text-weight-bold q-ma-none text-primary">Prestadores</p>
+        <p class="text-caption text-grey-6 q-ma-none">Cadastros de prestadores de serviço</p>
+      </div>
+    </div>
+
+    <q-card flat bordered class="q-mb-md">
+      <q-card-section class="filter-bar">
+        <div class="col-12 col-sm-4">
+          <q-input v-model="busca" dense outlined placeholder="Buscar por nome ou documento..." clearable debounce="400">
+            <template v-slot:prepend><q-icon name="search" /></template>
+          </q-input>
+        </div>
+        <div class="col-12 col-sm-3">
+          <q-select v-model="status" dense outlined clearable emit-value map-options label="Status" :options="statusOpcoes" />
+        </div>
+        <div class="col-12 col-sm-3">
+          <q-select v-model="categoria" dense outlined clearable emit-value map-options label="Categoria" :options="categoriaOpcoes" />
+        </div>
+        <div class="col-12 col-sm-2">
+          <q-input v-model="cidadeIbge" dense outlined clearable label="Cidade (IBGE)" debounce="400" />
+        </div>
+      </q-card-section>
+    </q-card>
+
+    <q-table
+      v-model:pagination="paginacao"
+      flat
+      bordered
+      :grid="modoCartoes"
+      card-container-class="q-pt-xs table-cards"
+      :rows="itens"
+      :columns="colunas"
+      row-key="uuid"
+      :loading="carregando"
+      :rows-per-page-options="[10, 20, 50]"
+      no-data-label="Nenhum prestador encontrado"
+      loading-label="Carregando..."
+      rows-per-page-label="Por página"
+      class="cursor-pointer"
+      @request="aoPaginar"
+      @row-click="(_evt, row) => abrir(row.uuid)"
+    >
+      <template v-slot:body-cell-status="props">
+        <q-td :props="props">
+          <q-badge :color="corStatus(props.row.status)" :label="labelStatus(props.row.status)" />
+        </q-td>
+      </template>
+
+      <template v-slot:item="props">
+        <div class="col-12 col-sm-6 q-pa-xs">
+          <q-card flat bordered v-ripple class="table-card cursor-pointer" @click="abrir(props.row.uuid)">
+            <q-card-section class="row no-wrap items-start q-gutter-x-sm">
+              <div class="col" style="min-width: 0">
+                <div class="table-card__title">{{ props.row.nome }}</div>
+                <div class="text-caption text-muted q-mt-xs">{{ formatarDocumento(props.row.documento) }}</div>
+                <div v-if="props.row.plano" class="text-caption text-muted q-mt-xs">Plano {{ props.row.plano.nome }}</div>
+                <div class="row q-gutter-xs q-mt-sm">
+                  <q-badge :color="corStatus(props.row.status)" :label="labelStatus(props.row.status)" />
+                </div>
+              </div>
+              <q-icon name="chevron_right" size="sm" color="grey-5" />
+            </q-card-section>
+          </q-card>
+        </div>
+      </template>
+    </q-table>
+  </q-page>
+</template>
+
+<script lang="ts">
+import { useQuasar } from "quasar";
+import { computed, defineComponent, onMounted, reactive, toRefs, watch } from "vue";
+import { useRouter } from "vue-router";
+import type { PrestadorResumo, PrestadorStatus } from "src/@modules/servicos/prestador.http";
+import {
+  PRESTADOR_STATUS,
+  ServicosService,
+  corDe,
+  formatarDocumento,
+  formatarTelefone,
+  labelDe,
+} from "./servicos.service";
+
+const COLUNAS = [
+  { name: "nome", label: "Nome", field: "nome", align: "left" as const },
+  { name: "documento", label: "CPF/CNPJ", field: "documento", align: "left" as const, format: formatarDocumento },
+  { name: "telefone", label: "Telefone", field: "telefone", align: "left" as const, format: formatarTelefone },
+  { name: "plano", label: "Plano", field: (r: PrestadorResumo) => r.plano?.nome ?? "-", align: "left" as const },
+  {
+    name: "nota",
+    label: "Nota",
+    field: (r: PrestadorResumo) => (r.notaMedia === null ? "-" : `${r.notaMedia.toFixed(1)} (${r.avaliacoesQtd})`),
+    align: "left" as const,
+  },
+  { name: "status", label: "Status", field: "status", align: "left" as const },
+];
+
+export default defineComponent({
+  name: "PrestadorListar",
+  setup() {
+    const $q = useQuasar();
+    const $router = useRouter();
+    const $service = new ServicosService();
+    const modoCartoes = computed(() => $q.screen.lt.md);
+
+    const data = reactive({
+      carregando: false,
+      itens: [] as PrestadorResumo[],
+      busca: "",
+      status: null as PrestadorStatus | null,
+      categoria: null as string | null,
+      cidadeIbge: "",
+      categoriaOpcoes: [] as { label: string; value: string }[],
+      paginacao: { page: 1, rowsPerPage: 20, rowsNumber: 0 },
+    });
+
+    async function carregar() {
+      data.carregando = true;
+      const resultado = await $service.listarPrestadores({
+        busca: data.busca?.trim() || undefined,
+        status: data.status ?? undefined,
+        categoria: data.categoria ?? undefined,
+        cidadeIbge: data.cidadeIbge?.trim() || undefined,
+        pagina: data.paginacao.page,
+        porPagina: data.paginacao.rowsPerPage,
+      });
+      if (resultado) {
+        data.itens = resultado.itens;
+        data.paginacao.rowsNumber = resultado.total;
+      }
+      data.carregando = false;
+    }
+
+    function aoPaginar(props: { pagination: { page: number; rowsPerPage: number } }) {
+      data.paginacao.page = props.pagination.page;
+      data.paginacao.rowsPerPage = props.pagination.rowsPerPage;
+      void carregar();
+    }
+
+    function abrir(uuid: string) {
+      void $router.push({ name: "servicos.prestadores.detalhe", params: { uuid } });
+    }
+
+    watch(
+      () => [data.busca, data.status, data.categoria, data.cidadeIbge],
+      () => {
+        data.paginacao.page = 1;
+        void carregar();
+      },
+    );
+    onMounted(async () => {
+      const categorias = await $service.listarCategorias();
+      data.categoriaOpcoes = (categorias ?? []).map((c) => ({ label: c.nome, value: c.uuid }));
+      void carregar();
+    });
+
+    return {
+      ...toRefs(data),
+      colunas: COLUNAS,
+      modoCartoes,
+      statusOpcoes: PRESTADOR_STATUS.map((s) => ({ label: s.label, value: s.value })),
+      aoPaginar,
+      abrir,
+      formatarDocumento,
+      corStatus: (s: PrestadorStatus) => corDe(PRESTADOR_STATUS, s),
+      labelStatus: (s: PrestadorStatus) => labelDe(PRESTADOR_STATUS, s),
+    };
+  },
+});
+</script>
