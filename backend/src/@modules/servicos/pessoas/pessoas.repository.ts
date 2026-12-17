@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { PessoaTipo } from "../shared/servicos.tipos";
+import { statusAposSalvar } from "../prestadores/prestadores.repository";
 
 export const MSG_CELULAR_JA_CADASTRADO = "Este celular já tem cadastro. Entre com o código.";
 export const MSG_EMAIL_EM_USO = "Este e-mail já está em uso. Cadastre sem e-mail ou entre com o código.";
@@ -183,10 +184,30 @@ export class PessoasRepository {
     }
     if (sets.length) {
       try {
-        await this.hub.database!.query(
-          `UPDATE servico_pessoas SET ${sets.join(", ")}, updated_at = now() WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`,
-          valores,
-        );
+        await this.hub.database!.transaction(async (m) => {
+          const [antes] = await m.query(
+            `SELECT tipo, documento, nome FROM servico_pessoas WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL FOR UPDATE`,
+            [companyUuid, pessoaUuid],
+          );
+          await m.query(
+            `UPDATE servico_pessoas SET ${sets.join(", ")}, updated_at = now() WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`,
+            valores,
+          );
+          const a = alteracao;
+          const mudou =
+            (a.nome !== undefined && a.nome !== antes?.nome) ||
+            (a.documento !== undefined && a.documento !== antes?.documento) ||
+            (a.tipo !== undefined && a.tipo !== antes?.tipo);
+          if (mudou) {
+            // Mesma regra do perfil de prestador: aprovado que muda nome/documento/tipo volta a pendente.
+            const novo = statusAposSalvar("aprovado", true);
+            await m.query(
+              `UPDATE servico_prestadores SET status = $3, motivo_status = NULL, updated_at = now()
+                WHERE company_uuid = $1 AND pessoa_uuid = $2 AND status = 'aprovado' AND deleted_at IS NULL`,
+              [companyUuid, pessoaUuid, novo],
+            );
+          }
+        });
       } catch (e: any) {
         if (e?.code === "23505") throw new ApiError(MSG_DOCUMENTO_DUPLICADO, 409);
         throw e;

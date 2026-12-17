@@ -69,7 +69,7 @@ export class PrestadoresRepository {
   async salvarPerfil(companyUuid: string, pessoaUuid: string, dados: PerfilPrestadorDados): Promise<void> {
     try {
       await this.hub.database!.transaction(async (m) => {
-        const [antes] = await m.query(`SELECT documento, nome FROM servico_pessoas WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL FOR UPDATE`, [
+        const [antes] = await m.query(`SELECT tipo, documento, nome FROM servico_pessoas WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL FOR UPDATE`, [
           companyUuid,
           pessoaUuid,
         ]);
@@ -80,7 +80,7 @@ export class PrestadoresRepository {
             WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`,
           [companyUuid, pessoaUuid, dados.tipo, dados.documento, dados.nome, dados.nomeFantasia, dados.fotoArquivoUuid !== undefined, dados.fotoArquivoUuid ?? null],
         );
-        const mudou = antes?.documento !== dados.documento || antes?.nome !== dados.nome;
+        const mudou = antes?.documento !== dados.documento || antes?.nome !== dados.nome || antes?.tipo !== dados.tipo;
 
         const [existente] = await m.query(
           `SELECT uuid, status FROM servico_prestadores WHERE company_uuid = $1 AND pessoa_uuid = $2 AND deleted_at IS NULL FOR UPDATE`,

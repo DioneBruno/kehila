@@ -176,6 +176,31 @@ describe("prestadores", () => {
       expect(r.prestador!.cidades.map((c: any) => c.ibge)).toEqual([3304557]);
     });
 
+    test("PATCH /eu (pessoas.atualizar): aprovado que muda nome/documento/tipo volta a pendente; e-mail/endereço não; cliente não é afetado", async () => {
+      const p = await novaPessoa();
+      const cliente = await novaPessoa();
+      const cat = await categoria();
+      const pl = await plano();
+      const { prestador } = await salvar.execute(A, p, corpo(cat));
+      const reaprovar = async () => {
+        await dataSource.query(`UPDATE servico_prestadores SET status = 'aprovado', motivo_status = 'm', plano_uuid = $2 WHERE uuid = $1`, [prestador!.uuid, pl]);
+      };
+      await reaprovar();
+      await pessoas.atualizar(A, p.uuid, { email: "novo@teste.com", cep: "01001000" });
+      expect((await status(prestador!.uuid)).status).toBe("aprovado");
+      await pessoas.atualizar(A, p.uuid, { nome: "Nome Novo" });
+      expect(await status(prestador!.uuid)).toEqual({ status: "pendente", motivo_status: null });
+      await reaprovar();
+      await pessoas.atualizar(A, p.uuid, { documento: CPF2 });
+      expect((await status(prestador!.uuid)).status).toBe("pendente");
+      await reaprovar();
+      await pessoas.atualizar(A, p.uuid, { tipo: "PJ" });
+      expect((await status(prestador!.uuid)).status).toBe("pendente");
+      await pessoas.atualizar(A, cliente.uuid, { nome: "Cliente Novo" });
+      expect((await pessoas.porUsuario(A, cliente.userUuid))!.nome).toBe("Cliente Novo");
+      expect(await pessoas.prestadorDaPessoa(A, cliente.uuid)).toBeNull();
+    });
+
     test("recusado que reenvia vira pendente sem motivo; suspenso continua suspenso", async () => {
       const p = await novaPessoa();
       const cat = await categoria();
