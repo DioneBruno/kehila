@@ -36,3 +36,53 @@ export class AvaliacoesRepository {
     });
   }
 }
+
+/** Consultas do painel da empresa. Ocultar o comentário não mexe na nota nem na média do prestador. */
+export class PainelAvaliacoesRepository {
+  constructor(private readonly hub: ConnectionHub) {}
+
+  async listar(companyUuid: string, f: { prestadorUuid?: string; pagina: number; porPagina: number }) {
+    const valores: unknown[] = [companyUuid];
+    let where = `a.company_uuid = $1 AND a.deleted_at IS NULL`;
+    if (f.prestadorUuid) {
+      valores.push(f.prestadorUuid);
+      where += ` AND a.prestador_uuid = $${valores.length}`;
+    }
+    const base = `FROM servico_avaliacoes a
+         JOIN servico_pessoas cl ON cl.uuid = a.cliente_uuid AND cl.company_uuid = a.company_uuid AND cl.deleted_at IS NULL
+         JOIN servico_prestadores pr ON pr.uuid = a.prestador_uuid AND pr.company_uuid = a.company_uuid AND pr.deleted_at IS NULL
+         JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = a.company_uuid AND pe.deleted_at IS NULL
+         JOIN servico_pedidos p ON p.uuid = a.pedido_uuid AND p.company_uuid = a.company_uuid AND p.deleted_at IS NULL
+        WHERE ${where}`;
+    const [{ total }] = await this.hub.database!.query(`SELECT count(*)::int AS total ${base}`, valores);
+    const linhas = await this.hub.database!.query(
+      `SELECT a.uuid, a.nota, a.comentario, a.comentario_oculto, a.created_at, a.prestador_uuid, a.pedido_uuid, p.titulo, cl.nome AS cliente_nome, pe.nome AS prestador_nome
+         ${base} ORDER BY a.created_at DESC, a.uuid DESC LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
+      [...valores, f.porPagina, (f.pagina - 1) * f.porPagina],
+    );
+    return {
+      total: total as number,
+      data: linhas.map((l: any) => ({
+        uuid: l.uuid,
+        nota: l.nota,
+        comentario: l.comentario,
+        comentarioOculto: l.comentario_oculto,
+        criadaEm: l.created_at,
+        pedido: { uuid: l.pedido_uuid, titulo: l.titulo },
+        prestador: { uuid: l.prestador_uuid, nome: l.prestador_nome },
+        clienteNome: l.cliente_nome,
+      })),
+    };
+  }
+
+  /** Idempotente. `false` quando a avaliação não existe nesta empresa. */
+  async definirComentarioOculto(companyUuid: string, uuid: string, oculto: boolean): Promise<boolean> {
+    const [a] = await this.hub.database!.query(`SELECT 1 FROM servico_avaliacoes WHERE uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL`, [uuid, companyUuid]);
+    if (!a) return false;
+    await this.hub.database!.query(
+      `UPDATE servico_avaliacoes SET comentario_oculto = $3, updated_at = now() WHERE uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL AND comentario_oculto <> $3`,
+      [uuid, companyUuid, oculto],
+    );
+    return true;
+  }
+}

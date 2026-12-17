@@ -1,5 +1,6 @@
 import { ApiError } from "src/@modules/shared/apiError";
-import { AvaliacoesRepository } from "./avaliacoes.repository";
+import { paginacao } from "../pedidos/painelPedidos.usecases";
+import { AvaliacoesRepository, PainelAvaliacoesRepository } from "./avaliacoes.repository";
 
 export const MAX_COMENTARIO = 1000;
 
@@ -14,5 +15,30 @@ export class AvaliarPedidoUsecase {
     if (comentario.length > MAX_COMENTARIO) throw new ApiError(`Comentário deve ter no máximo ${MAX_COMENTARIO} caracteres`, 400);
     const { status } = await this.repository.avaliar(companyUuid, clienteUuid, pedidoUuid, { nota, comentario: comentario || null }, new Date());
     return { status };
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export class PainelAvaliacoesUsecase {
+  constructor(private readonly repository: PainelAvaliacoesRepository) {}
+
+  async listar(companyUuid: string, q: { prestador?: unknown; pagina?: unknown; porPagina?: unknown }) {
+    if (q.prestador && (typeof q.prestador !== "string" || !UUID.test(q.prestador))) throw new ApiError("Prestador inválido", 400);
+    const { data, total } = await this.repository.listar(companyUuid, { prestadorUuid: (q.prestador as string) || undefined, ...paginacao(q) });
+    return { data, meta: { total } };
+  }
+
+  async ocultarComentario(companyUuid: string, uuid: string) {
+    await this.definir(companyUuid, uuid, true);
+  }
+
+  async exibirComentario(companyUuid: string, uuid: string) {
+    await this.definir(companyUuid, uuid, false);
+  }
+
+  private async definir(companyUuid: string, uuid: string, oculto: boolean) {
+    const existe = UUID.test(uuid) && (await this.repository.definirComentarioOculto(companyUuid, uuid, oculto));
+    if (!existe) throw new ApiError("Avaliação não encontrada", 404);
   }
 }

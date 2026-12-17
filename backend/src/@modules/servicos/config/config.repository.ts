@@ -35,6 +35,24 @@ export class ConfigServicosRepository {
     return linha?.name ?? "";
   }
 
+  /** Ícone válido: arquivo `icone_app` confirmado da própria empresa. */
+  async iconeValido(companyUuid: string, arquivoUuid: string): Promise<boolean> {
+    const [linha] = await this.hub.database!.query(
+      `SELECT 1 FROM servico_arquivos WHERE uuid = $1 AND company_uuid = $2 AND dono_tipo = 'icone_app' AND confirmado AND deleted_at IS NULL`,
+      [arquivoUuid, companyUuid],
+    );
+    return !!linha;
+  }
+
+  /** Ícone enviado pelo painel (sem pessoa dona), ainda que não confirmado. */
+  async iconePendenteOuValido(companyUuid: string, arquivoUuid: string): Promise<boolean> {
+    const [linha] = await this.hub.database!.query(
+      `SELECT 1 FROM servico_arquivos WHERE uuid = $1 AND company_uuid = $2 AND dono_tipo = 'icone_app' AND enviado_por_pessoa_uuid IS NULL AND deleted_at IS NULL`,
+      [arquivoUuid, companyUuid],
+    );
+    return !!linha;
+  }
+
   async caminhoIcone(companyUuid: string, arquivoUuid: string): Promise<string | null> {
     const [linha] = await this.hub.database!.query(
       `SELECT path FROM servico_arquivos WHERE uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL`,

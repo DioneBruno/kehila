@@ -59,6 +59,15 @@ import {
   ListarTrabalhosPrestadorUsecase,
 } from "src/@modules/servicos/pedidos/consultasPedido.usecases";
 
+import { PainelOperacaoController } from "./painelOperacao.controller";
+import { PainelPedidosRepository } from "src/@modules/servicos/pedidos/painelPedidos.repository";
+import { PainelPedidosUsecase } from "src/@modules/servicos/pedidos/painelPedidos.usecases";
+import { PainelAvaliacoesRepository } from "src/@modules/servicos/avaliacoes/avaliacoes.repository";
+import { PainelAvaliacoesUsecase } from "src/@modules/servicos/avaliacoes/avaliacoes.usecases";
+import { PainelOcorrenciasRepository } from "src/@modules/servicos/ocorrencias/ocorrencias.repository";
+import { PainelOcorrenciasUsecase } from "src/@modules/servicos/ocorrencias/ocorrencias.usecases";
+import { AparenciaUsecase, IconeAppUsecase } from "src/@modules/servicos/config/aparencia.usecases";
+
 import { AppConversasController } from "./appConversas.controller";
 import { ConversasRepository } from "src/@modules/servicos/conversas/conversas.repository";
 import { EmailAgrupado } from "src/@modules/servicos/conversas/emailAgrupado";
@@ -72,7 +81,7 @@ import {
 } from "src/@modules/servicos/conversas/conversas.usecases";
 
 @Module({
-  controllers: [PublicoController, PainelCadastrosController, PainelPrestadoresController, AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController],
+  controllers: [PublicoController, PainelCadastrosController, PainelPrestadoresController, PainelOperacaoController, AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController],
   providers: [
     ServicosCron,
     ServicosGateway,
@@ -179,6 +188,22 @@ import {
       useFactory: (repository: PrestadoresRepository, avisos: ServicosAvisosPessoa) => new PainelPrestadoresUsecase(repository, avisos),
       inject: [PrestadoresRepository, ServicosAvisosPessoa],
     },
+    { provide: PainelPedidosRepository, useFactory: (hub: ConnectionHub) => new PainelPedidosRepository(hub), inject: [ConnectionHub] },
+    { provide: PainelPedidosUsecase, useFactory: (r: PainelPedidosRepository) => new PainelPedidosUsecase(r), inject: [PainelPedidosRepository] },
+    { provide: PainelOcorrenciasRepository, useFactory: (hub: ConnectionHub) => new PainelOcorrenciasRepository(hub), inject: [ConnectionHub] },
+    { provide: PainelOcorrenciasUsecase, useFactory: (r: PainelOcorrenciasRepository) => new PainelOcorrenciasUsecase(r), inject: [PainelOcorrenciasRepository] },
+    { provide: PainelAvaliacoesRepository, useFactory: (hub: ConnectionHub) => new PainelAvaliacoesRepository(hub), inject: [ConnectionHub] },
+    { provide: PainelAvaliacoesUsecase, useFactory: (r: PainelAvaliacoesRepository) => new PainelAvaliacoesUsecase(r), inject: [PainelAvaliacoesRepository] },
+    {
+      provide: AparenciaUsecase,
+      useFactory: (r: ConfigServicosRepository, c: ConfigServicos) => new AparenciaUsecase(r, c),
+      inject: [ConfigServicosRepository, ConfigServicos],
+    },
+    {
+      provide: IconeAppUsecase,
+      useFactory: (a: ArquivosService, r: ConfigServicosRepository) => new IconeAppUsecase(a, r),
+      inject: [ArquivosService, ConfigServicosRepository],
+    },
     { provide: ConfigServicosRepository, useFactory: (hub: ConnectionHub) => new ConfigServicosRepository(hub), inject: [ConnectionHub] },
     {
       provide: ConfigServicos,
@@ -190,7 +215,7 @@ import {
 export class ServicosModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
-    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController);
+    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController, PainelOperacaoController);
     // Externo permitido: sem InternoMiddleware.
     consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController);
   }
