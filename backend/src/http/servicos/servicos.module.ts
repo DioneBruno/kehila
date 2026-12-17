@@ -47,6 +47,8 @@ import { CancelarPedidoUsecase, ContratarPrestadorUsecase, ExpirarPedidosUsecase
 import { AvisosRepository } from "src/@modules/servicos/avisos/avisos.repository";
 import { EnviarAvisosUsecase } from "src/@modules/servicos/avisos/enviarAvisos.usecase";
 import { AvaliacoesRepository } from "src/@modules/servicos/avaliacoes/avaliacoes.repository";
+import { MinhasAvaliacoesRepository } from "src/@modules/servicos/avaliacoes/avaliacoes.repository";
+import { MinhasAvaliacoesUsecase } from "src/@modules/servicos/avaliacoes/avaliacoes.usecases";
 import { AvaliarPedidoUsecase } from "src/@modules/servicos/avaliacoes/avaliacoes.usecases";
 import { OcorrenciasRepository } from "src/@modules/servicos/ocorrencias/ocorrencias.repository";
 import { RegistrarNaoRealizadoUsecase } from "src/@modules/servicos/ocorrencias/ocorrencias.usecases";
@@ -142,6 +144,8 @@ import {
       inject: [PedidosRepository, "ServicosNotificador", ServicosAvisosPessoa],
     })),
     { provide: AvaliacoesRepository, useFactory: (hub: ConnectionHub) => new AvaliacoesRepository(hub), inject: [ConnectionHub] },
+    { provide: MinhasAvaliacoesRepository, useFactory: (hub: ConnectionHub) => new MinhasAvaliacoesRepository(hub), inject: [ConnectionHub] },
+    { provide: MinhasAvaliacoesUsecase, useFactory: (r: MinhasAvaliacoesRepository) => new MinhasAvaliacoesUsecase(r), inject: [MinhasAvaliacoesRepository] },
     { provide: AvaliarPedidoUsecase, useFactory: (r: AvaliacoesRepository) => new AvaliarPedidoUsecase(r), inject: [AvaliacoesRepository] },
     { provide: OcorrenciasRepository, useFactory: (hub: ConnectionHub) => new OcorrenciasRepository(hub), inject: [ConnectionHub] },
     { provide: RegistrarNaoRealizadoUsecase, useFactory: (r: OcorrenciasRepository) => new RegistrarNaoRealizadoUsecase(r), inject: [OcorrenciasRepository] },

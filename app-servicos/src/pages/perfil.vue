@@ -20,8 +20,15 @@
       <q-btn type="submit" color="primary" unelevated no-caps label="Salvar" class="botao-grande" :loading="salvando" />
     </q-form>
 
-    <!-- Task 18: troca de modo (cliente/prestador) e "Quero oferecer serviços" entram nesta seção. -->
-    <section id="perfil-extras" class="q-my-lg" />
+    <section id="perfil-extras" class="q-my-lg column q-gutter-y-sm">
+      <template v-if="sessao.prestador">
+        <div class="text-subtitle1">Meu perfil de prestador</div>
+        <status-prestador :prestador="sessao.prestador" />
+        <q-btn outline color="primary" no-caps icon="edit" label="Ver ou alterar meu perfil de prestador" class="botao-grande" :to="{ name: 'queroTrabalhar' }" />
+        <q-btn outline color="primary" no-caps icon="star" label="Minhas avaliações" class="botao-grande" :to="{ name: 'minhas-avaliacoes' }" />
+      </template>
+      <q-btn v-else color="primary" unelevated no-caps icon="handyman" label="Quero oferecer serviços" class="botao-grande" :to="{ name: 'queroTrabalhar' }" />
+    </section>
 
     <q-btn outline color="negative" label="Sair" class="botao-grande full-width" no-caps :loading="saindo" @click="sair" />
   </q-page>
@@ -32,6 +39,7 @@ import { reactive, ref } from "vue";
 import { Notify } from "quasar";
 import { useRouter } from "vue-router";
 import SeletorCidade from "components/SeletorCidade.vue";
+import StatusPrestador from "components/StatusPrestador.vue";
 import { servicosHttp } from "src/@modules/http/servicos.http";
 import type { Cidade } from "src/@modules/servicos/cidade.http";
 import { formatarTelefone } from "src/@modules/servicos/formatar";

@@ -1,5 +1,6 @@
 <template>
-  <q-page class="pagina">
+  <pedidos-para-mim v-if="sessao.modo === 'prestador'" />
+  <q-page v-else class="pagina">
     <div class="text-h6 q-mb-md">Olá, {{ primeiroNome }}!</div>
 
     <q-btn
@@ -34,13 +35,12 @@
         </q-item-section>
       </q-item>
     </q-list>
-
-    <!-- Task 18: aqui entram os blocos do modo prestador (pedidos para mim, meus trabalhos). -->
   </q-page>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import PedidosParaMim from "pages/prestador/pedidosParaMim.vue";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import type { PedidoResumo } from "src/@modules/servicos/pedido.http";
 import { aoVivo } from "src/@modules/servicos/aoVivo";

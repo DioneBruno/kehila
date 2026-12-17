@@ -24,6 +24,8 @@ export const useSessaoStore = defineStore("sessao", {
 
   getters: {
     logado: (state) => !!state.token && !!state.pessoa,
+    /** Só quem é cliente e prestador ao mesmo tempo pode alternar. */
+    podeAlternar: (state) => !!state.pessoa?.ehCliente && !!state.prestador,
   },
 
   actions: {
@@ -42,7 +44,11 @@ export const useSessaoStore = defineStore("sessao", {
     aplicarEu(eu: Eu) {
       this.pessoa = eu.pessoa;
       this.prestador = eu.prestador;
-      this.modo = eu.prestador ? "prestador" : "cliente";
+      // Sem perfil de prestador só existe o modo cliente; quem só presta serviço fica no modo prestador;
+      // quem faz as duas coisas volta ao último modo escolhido neste aparelho.
+      if (!eu.prestador) this.modo = "cliente";
+      else if (!eu.pessoa.ehCliente) this.modo = "prestador";
+      else this.modo = armazenamento.modo();
     },
 
     async carregarEu(): Promise<boolean> {
@@ -95,6 +101,7 @@ export const useSessaoStore = defineStore("sessao", {
     definirModo(modo: Modo) {
       if (modo === "prestador" && !this.prestador) return;
       this.modo = modo;
+      armazenamento.definirModo(modo);
     },
 
     /** Encerra o dispositivo confiável no servidor e limpa a sessão local. */
@@ -112,7 +119,10 @@ export const useSessaoStore = defineStore("sessao", {
 
     limpar(removerDispositivo = false) {
       armazenamento.removerToken();
-      if (removerDispositivo) armazenamento.removerDeviceToken();
+      if (removerDispositivo) {
+        armazenamento.removerDeviceToken();
+        armazenamento.removerModo();
+      }
       this.token = null;
       this.pessoa = null;
       this.prestador = null;

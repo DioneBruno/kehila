@@ -37,6 +37,41 @@ export class AvaliacoesRepository {
   }
 }
 
+/** Avaliações que o próprio prestador recebeu. Comentário oculto aparece sem o texto. */
+export class MinhasAvaliacoesRepository {
+  constructor(private readonly hub: ConnectionHub) {}
+
+  /** `null` quando a pessoa não é prestador nesta empresa. */
+  async doPrestador(companyUuid: string, pessoaUuid: string, f: { pagina: number; porPagina: number }) {
+    const db = this.hub.database!;
+    const [pr] = await db.query(
+      `SELECT uuid, nota_media, avaliacoes_qtd FROM servico_prestadores WHERE company_uuid = $1 AND pessoa_uuid = $2 AND deleted_at IS NULL`,
+      [companyUuid, pessoaUuid],
+    );
+    if (!pr) return null;
+    const linhas = await db.query(
+      `SELECT a.uuid, a.nota, a.comentario, a.comentario_oculto, a.created_at, p.titulo
+         FROM servico_avaliacoes a
+         LEFT JOIN servico_pedidos p ON p.uuid = a.pedido_uuid AND p.company_uuid = a.company_uuid AND p.deleted_at IS NULL
+        WHERE a.company_uuid = $1 AND a.prestador_uuid = $2 AND a.deleted_at IS NULL
+        ORDER BY a.created_at DESC, a.uuid DESC LIMIT $3 OFFSET $4`,
+      [companyUuid, pr.uuid, f.porPagina, (f.pagina - 1) * f.porPagina],
+    );
+    return {
+      notaMedia: pr.nota_media === null ? null : Number(pr.nota_media),
+      total: Number(pr.avaliacoes_qtd) as number,
+      data: linhas.map((l: any) => ({
+        uuid: l.uuid,
+        nota: l.nota as number,
+        comentario: l.comentario_oculto ? null : l.comentario,
+        comentarioOculto: !!l.comentario_oculto,
+        criadaEm: l.created_at,
+        pedidoTitulo: l.titulo ?? null,
+      })),
+    };
+  }
+}
+
 /** Consultas do painel da empresa. Ocultar o comentário não mexe na nota nem na média do prestador. */
 export class PainelAvaliacoesRepository {
   constructor(private readonly hub: ConnectionHub) {}

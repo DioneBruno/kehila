@@ -1,6 +1,6 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { paginacao } from "../pedidos/painelPedidos.usecases";
-import { AvaliacoesRepository, PainelAvaliacoesRepository } from "./avaliacoes.repository";
+import { AvaliacoesRepository, MinhasAvaliacoesRepository, PainelAvaliacoesRepository } from "./avaliacoes.repository";
 
 export const MAX_COMENTARIO = 1000;
 
@@ -40,5 +40,16 @@ export class PainelAvaliacoesUsecase {
   private async definir(companyUuid: string, uuid: string, oculto: boolean) {
     const existe = UUID.test(uuid) && (await this.repository.definirComentarioOculto(companyUuid, uuid, oculto));
     if (!existe) throw new ApiError("Avaliação não encontrada", 404);
+  }
+}
+
+export class MinhasAvaliacoesUsecase {
+  constructor(private readonly repository: MinhasAvaliacoesRepository) {}
+
+  async execute(companyUuid: string, pessoaUuid: string, q: { pagina?: unknown; porPagina?: unknown }) {
+    const r = await this.repository.doPrestador(companyUuid, pessoaUuid, paginacao(q));
+    if (!r) throw new ApiError("Você ainda não é prestador", 403);
+    const { data, total, notaMedia } = r;
+    return { data, meta: { total, notaMedia } };
   }
 }

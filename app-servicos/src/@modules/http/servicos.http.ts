@@ -28,6 +28,7 @@ export interface Pessoa {
   telefone: string;
   email: string | null;
   tipo: "PF" | "PJ";
+  documento: string | null;
   cep: string | null;
   logradouro: string | null;
   numero: string | null;
@@ -40,9 +41,24 @@ export interface Pessoa {
   ehPrestador: boolean;
 }
 
+export type PrestadorStatus = "pendente" | "aprovado" | "recusado" | "suspenso";
+
+export interface PrestadorEu {
+  uuid: string;
+  nomeFantasia: string | null;
+  fotoArquivoUuid: string | null;
+  portfolioUuids: string[];
+  status: PrestadorStatus;
+  descricao: string | null;
+  motivoStatus: string | null;
+  plano: { uuid: string; nome: string } | null;
+  categorias: { uuid: string; nome: string }[];
+  cidades: { ibge: number; nome: string; uf: string }[];
+}
+
 export interface Eu {
   pessoa: Pessoa;
-  prestador: Record<string, any> | null;
+  prestador: PrestadorEu | null;
 }
 
 export interface EnderecoPerfil {

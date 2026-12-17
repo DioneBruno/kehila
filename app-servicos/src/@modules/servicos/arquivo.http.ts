@@ -3,11 +3,11 @@ import AxiosAdapter from "../http/axiosAdapter";
 const http = new AxiosAdapter();
 
 export type Midia = "foto" | "video" | "audio";
-export type DonoArquivo = "pedido" | "mensagem";
+export type DonoArquivo = "pedido" | "mensagem" | "portfolio" | "foto_pessoa";
 
 export interface SolicitarArquivoInput {
   donoTipo: DonoArquivo;
-  /** Pedido novo ainda não existe: vai sem dono e é ligado ao pedido ao criá-lo. */
+  /** Pedido novo ainda não existe: vai sem dono e é ligado ao pedido ao criá-lo. Portfólio e foto de perfil também vão sem dono (o backend usa o prestador/a pessoa do token). */
   donoUuid: string | null;
   midia: Midia;
   mime: string;

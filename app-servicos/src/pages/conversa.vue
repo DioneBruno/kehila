@@ -6,7 +6,7 @@
         <div class="text-subtitle1 text-weight-medium ellipsis">{{ resumo?.outro.nome ?? "Conversa" }}</div>
         <div v-if="resumo" class="text-caption text-grey-7 ellipsis">{{ resumo.pedido.titulo }}</div>
       </div>
-      <q-btn v-if="resumo" flat no-caps dense color="primary" label="Ver pedido" :to="{ name: 'pedido', params: { uuid: resumo.pedido.uuid } }" />
+      <q-btn v-if="resumo && rotaPedido" flat no-caps dense color="primary" label="Ver pedido" :to="rotaPedido" />
     </div>
 
     <div class="col q-py-md column q-gutter-y-sm">
@@ -66,6 +66,7 @@ import { formatarDataHora } from "src/@modules/servicos/formatar";
 import { liberarMidia } from "src/@modules/servicos/midia";
 import { socketConectado } from "src/boot/socket";
 import { useMarcaStore } from "src/stores/marca";
+import { useSessaoStore } from "src/stores/sessao";
 
 const props = defineProps<{ uuid: string }>();
 
@@ -73,6 +74,14 @@ const marca = useMarcaStore();
 const limites = computed(() => marca.limites);
 
 const resumo = ref<ConversaResumo | null>(null);
+const sessao = useSessaoStore();
+
+/** Cliente vê o pedido dele; prestador vê o pedido aberto ou, depois de contratado, seus trabalhos. */
+const rotaPedido = computed(() => {
+  if (!resumo.value) return null;
+  if (sessao.modo === "cliente") return { name: "pedido", params: { uuid: resumo.value.pedido.uuid } };
+  return resumo.value.pedido.status === "aberto" ? { name: "prestador-pedido", params: { uuid: resumo.value.pedido.uuid } } : { name: "trabalhos" };
+});
 const mensagens = ref<Mensagem[]>([]);
 const temMais = ref(false);
 const carregando = ref(true);
