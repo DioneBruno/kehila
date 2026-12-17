@@ -1,4 +1,4 @@
-export type Modulo = "igreja" | "imoveis" | "admin";
+export type Modulo = "igreja" | "imoveis" | "servicos" | "admin";
 
 export type MenuItem = {
   label: string;
@@ -62,6 +62,7 @@ function itemVisivel(
 ): boolean {
   if (item.algumModulo) return isAdmin && item.algumModulo.some((m) => modulos.includes(m));
   if (item.modulo === "imoveis") return modulos.includes("imoveis") && isInterno;
+  if (item.modulo === "servicos") return modulos.includes("servicos") && isInterno;
   if (item.modulo === "admin") return modulos.includes("admin") && isAdmin;
   if (item.modulo === "igreja") return modulos.includes("igreja") && isAdmin;
   return isAdmin || item.route === "home";

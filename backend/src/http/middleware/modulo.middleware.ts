@@ -92,6 +92,14 @@ export class ModuloFinanceiroMiddleware extends ModuloMiddleware {
 }
 
 @Injectable()
+export class ModuloServicosMiddleware extends ModuloMiddleware {
+  protected readonly modulos = ["servicos"] as const;
+  constructor(hub: ConnectionHub) {
+    super(hub);
+  }
+}
+
+@Injectable()
 export class ModuloAdminMiddleware extends ModuloMiddleware {
   protected readonly modulos = ["admin"] as const;
   constructor(hub: ConnectionHub) {

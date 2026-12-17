@@ -1,6 +1,6 @@
 import { ApiError } from "src/@modules/shared/apiError";
 
-export const MODULOS_VALIDOS = ["igreja", "imoveis", "admin"] as const;
+export const MODULOS_VALIDOS = ["igreja", "imoveis", "servicos", "admin"] as const;
 export type ModuloChave = (typeof MODULOS_VALIDOS)[number];
 
 export function validarModulos(modulos: unknown): ModuloChave[] {

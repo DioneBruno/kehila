@@ -2,6 +2,7 @@
 jest.mock("@vonage/server-sdk", () => ({ Vonage: class {} }));
 jest.mock("@vonage/messages", () => ({}));
 
+import { validarModulos } from "src/@modules/empresa/modulos/modulos";
 import {
   exigirModulo,
   ModuloAdminMiddleware,
@@ -9,6 +10,7 @@ import {
   ModuloFinanceiroMiddleware,
   ModuloIgrejaMiddleware,
   ModuloImoveisMiddleware,
+  ModuloServicosMiddleware,
 } from "src/http/middleware/modulo.middleware";
 import { ApriscoModule } from "src/http/aprisco/aprisco.module";
 import { MembresiaModule } from "src/http/membresia/membresia.module";
@@ -66,6 +68,18 @@ describe("exigirModulo", () => {
     await expect(promise).rejects.toMatchObject({ statusCode: 403 });
   });
 
+  test("servicos libera empresa com servicos", async () => {
+    const repo = { listarModulos: jest.fn().mockResolvedValue(["servicos"]) };
+    await expect(exigirModulo(repo, undefined, "c1", "servicos")).resolves.toBeUndefined();
+  });
+
+  test("servicos bloqueia empresa só com imoveis", async () => {
+    const repo = { listarModulos: jest.fn().mockResolvedValue(["imoveis"]) };
+    const promise = exigirModulo(repo, undefined, "c1", "servicos");
+    await expect(promise).rejects.toThrow("Módulo não habilitado para esta empresa");
+    await expect(promise).rejects.toMatchObject({ statusCode: 403 });
+  });
+
   test("libera empresa com o módulo", async () => {
     const repo = { listarModulos: jest.fn().mockResolvedValue(["igreja"]) };
     await expect(exigirModulo(repo, undefined, "c1", "igreja")).resolves.toBeUndefined();
@@ -104,6 +118,12 @@ describe("exigirModulo", () => {
   });
 });
 
+describe("validarModulos", () => {
+  test("aceita servicos", () => {
+    expect(validarModulos(["servicos"])).toEqual(["servicos"]);
+  });
+});
+
 describe("middlewares de módulo", () => {
   const hubCom = (modulos: string[]) =>
     ({ cache: undefined, database: { query: jest.fn().mockResolvedValue(modulos.map((modulo) => ({ modulo }))) } }) as any;
@@ -136,6 +156,13 @@ describe("middlewares de módulo", () => {
     const next = jest.fn();
     await expect(new ModuloFinanceiroMiddleware(hubCom(["admin"])).use({ companyUuid: "c1" }, {}, next)).rejects.toMatchObject({ statusCode: 403 });
     expect(next).not.toHaveBeenCalled();
+  });
+
+  test("Servicos: libera empresa com servicos e bloqueia só com imoveis", async () => {
+    const next = jest.fn();
+    await new ModuloServicosMiddleware(hubCom(["servicos"])).use({ companyUuid: "c1" }, {}, next);
+    expect(next).toHaveBeenCalledTimes(1);
+    await expect(new ModuloServicosMiddleware(hubCom(["imoveis"])).use({ companyUuid: "c1" }, {}, jest.fn())).rejects.toMatchObject({ statusCode: 403 });
   });
 
   test("BI: bloqueia empresa sem nenhum módulo", async () => {

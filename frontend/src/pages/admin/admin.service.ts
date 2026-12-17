@@ -18,6 +18,7 @@ import { inject } from "vue";
 export const MODULOS_EMPRESA = [
   { label: "Igreja", value: "igreja" },
   { label: "Imóveis", value: "imoveis" },
+  { label: "Serviços", value: "servicos" },
   { label: "Admin", value: "admin" },
 ];
 
