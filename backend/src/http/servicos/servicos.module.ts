@@ -39,7 +39,8 @@ import { EnviarEmailRepository } from "src/@modules/notificacao/email/enviarEmai
 
 import { AppPedidosController } from "./appPedidos.controller";
 import { ServicosCron } from "./servicos.cron";
-import { NotificadorNulo, ServicosNotificador } from "src/@modules/servicos/eventos/servicosEventos";
+import { ServicosGateway } from "./servicos.gateway";
+import { ServicosNotificador } from "src/@modules/servicos/eventos/servicosEventos";
 import { PedidosRepository } from "src/@modules/servicos/pedidos/pedidos.repository";
 import { CriarPedidoUsecase } from "src/@modules/servicos/pedidos/criarPedido.usecase";
 import { CancelarPedidoUsecase, ContratarPrestadorUsecase, ExpirarPedidosUsecase, FinalizarServicoUsecase } from "src/@modules/servicos/pedidos/acoesPedido.usecases";
@@ -74,8 +75,8 @@ import {
   controllers: [PublicoController, PainelCadastrosController, PainelPrestadoresController, AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController],
   providers: [
     ServicosCron,
-    // A Task 13 troca pela implementação com socket.
-    { provide: "ServicosNotificador", useFactory: () => new NotificadorNulo() },
+    ServicosGateway,
+    { provide: "ServicosNotificador", useExisting: ServicosGateway },
     { provide: PedidosRepository, useFactory: (hub: ConnectionHub) => new PedidosRepository(hub), inject: [ConnectionHub] },
     ...[ListarPedidosPrestadorUsecase, DetalharPedidoPrestadorUsecase, ListarTrabalhosPrestadorUsecase].map((Usecase) => ({
       provide: Usecase,
