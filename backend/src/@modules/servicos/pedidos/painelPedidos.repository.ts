@@ -5,6 +5,7 @@ export type FiltroPedidosPainel = {
   status?: PedidoStatus;
   categoriaUuid?: string;
   cidadeIbge?: string;
+  /** Data `YYYY-MM-DD` ou instante ISO normalizado (UTC). */
   de?: string;
   ate?: string;
   /** `ate` veio só com a data: vale o dia inteiro. */
@@ -27,11 +28,12 @@ export class PainelPedidosRepository {
     if (f.status) where += ` AND p.status = ${par(f.status)}`;
     if (f.categoriaUuid) where += ` AND p.categoria_uuid = ${par(f.categoriaUuid)}`;
     if (f.cidadeIbge) where += ` AND p.cidade_ibge = ${par(f.cidadeIbge)}`;
-    if (f.de) where += ` AND p.created_at >= ${par(f.de)}::timestamp`;
-    if (f.ate) where += f.ateDiaInteiro ? ` AND p.created_at < (${par(f.ate)}::date + 1)` : ` AND p.created_at <= ${par(f.ate)}::timestamp`;
+    // `created_at` é `timestamp` (sem fuso, gravado pelo now() da sessão): data de calendário compara como data; instante com fuso vira timestamptz.
+    if (f.de) where += ` AND p.created_at >= ${par(f.de)}::timestamptz`;
+    if (f.ate) where += f.ateDiaInteiro ? ` AND p.created_at < (${par(f.ate)}::date + 1)` : ` AND p.created_at <= ${par(f.ate)}::timestamptz`;
     const base = `FROM servico_pedidos p
-         JOIN servico_categorias c ON c.uuid = p.categoria_uuid AND c.company_uuid = p.company_uuid AND c.deleted_at IS NULL
-         JOIN servico_pessoas cl ON cl.uuid = p.cliente_uuid AND cl.company_uuid = p.company_uuid AND cl.deleted_at IS NULL
+         LEFT JOIN servico_categorias c ON c.uuid = p.categoria_uuid AND c.company_uuid = p.company_uuid AND c.deleted_at IS NULL
+         LEFT JOIN servico_pessoas cl ON cl.uuid = p.cliente_uuid AND cl.company_uuid = p.company_uuid AND cl.deleted_at IS NULL
         WHERE ${where}`;
     const [{ total }] = await this.hub.database!.query(`SELECT count(*)::int AS total ${base}`, valores);
     const linhas = await this.hub.database!.query(
@@ -45,8 +47,8 @@ export class PainelPedidosRepository {
         uuid: l.uuid,
         titulo: l.titulo,
         status: l.status as PedidoStatus,
-        categoriaNome: l.categoria_nome,
-        clienteNome: l.cliente_nome,
+        categoriaNome: l.categoria_nome ?? null,
+        clienteNome: l.cliente_nome ?? null,
         cidade: l.cidade,
         uf: l.uf,
         cidadeIbge: l.cidade_ibge,
@@ -62,8 +64,8 @@ export class PainelPedidosRepository {
       `SELECT p.*, c.nome AS categoria_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email,
               pe.nome AS contratado_nome, pe.telefone AS contratado_telefone
          FROM servico_pedidos p
-         JOIN servico_categorias c ON c.uuid = p.categoria_uuid AND c.company_uuid = p.company_uuid AND c.deleted_at IS NULL
-         JOIN servico_pessoas cl ON cl.uuid = p.cliente_uuid AND cl.company_uuid = p.company_uuid AND cl.deleted_at IS NULL
+         LEFT JOIN servico_categorias c ON c.uuid = p.categoria_uuid AND c.company_uuid = p.company_uuid AND c.deleted_at IS NULL
+         LEFT JOIN servico_pessoas cl ON cl.uuid = p.cliente_uuid AND cl.company_uuid = p.company_uuid AND cl.deleted_at IS NULL
          LEFT JOIN servico_prestadores pr ON pr.uuid = p.prestador_contratado_uuid AND pr.company_uuid = p.company_uuid AND pr.deleted_at IS NULL
          LEFT JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = p.company_uuid AND pe.deleted_at IS NULL
         WHERE p.uuid = $1 AND p.company_uuid = $2 AND p.deleted_at IS NULL`,
@@ -76,10 +78,10 @@ export class PainelPedidosRepository {
       [companyUuid, uuid],
     );
     const interessados = await db.query(
-      `SELECT pr.uuid, pe.nome, cv.status AS conversa_status
+      `SELECT cv.prestador_uuid AS uuid, pe.nome, cv.status AS conversa_status
          FROM servico_conversas cv
-         JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid AND pr.company_uuid = cv.company_uuid AND pr.deleted_at IS NULL
-         JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = cv.company_uuid AND pe.deleted_at IS NULL
+         LEFT JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid AND pr.company_uuid = cv.company_uuid AND pr.deleted_at IS NULL
+         LEFT JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = cv.company_uuid AND pe.deleted_at IS NULL
         WHERE cv.pedido_uuid = $1 AND cv.company_uuid = $2 AND cv.deleted_at IS NULL
         ORDER BY cv.created_at, cv.uuid`,
       [uuid, companyUuid],
@@ -90,17 +92,17 @@ export class PainelPedidosRepository {
       descricao: p.descricao,
       quando: p.quando,
       status: p.status as PedidoStatus,
-      categoria: { uuid: p.categoria_uuid, nome: p.categoria_nome },
-      cliente: { uuid: p.cliente_uuid, nome: p.cliente_nome, telefone: p.cliente_telefone, email: p.cliente_email },
+      categoria: { uuid: p.categoria_uuid, nome: p.categoria_nome ?? null },
+      cliente: { uuid: p.cliente_uuid, nome: p.cliente_nome ?? null, telefone: p.cliente_telefone ?? null, email: p.cliente_email ?? null },
       endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf, cidadeIbge: p.cidade_ibge },
       criadoEm: p.created_at,
       contratadoEm: p.contratado_em,
       finalizadoEm: p.finalizado_em,
       canceladoEm: p.cancelado_em,
       expiraEm: p.expira_em,
-      contratado: p.prestador_contratado_uuid ? { uuid: p.prestador_contratado_uuid, nome: p.contratado_nome, telefone: p.contratado_telefone } : null,
+      contratado: p.prestador_contratado_uuid ? { uuid: p.prestador_contratado_uuid, nome: p.contratado_nome ?? null, telefone: p.contratado_telefone ?? null } : null,
       arquivos: arquivos.map((a: any) => ({ uuid: a.uuid, midia: a.midia as MidiaTipo, duracaoSegundos: a.duracao_segundos })),
-      interessados: interessados.map((i: any) => ({ uuid: i.uuid, nome: i.nome, conversaStatus: i.conversa_status })),
+      interessados: interessados.map((i: any) => ({ uuid: i.uuid, nome: i.nome ?? null, conversaStatus: i.conversa_status })),
     };
   }
 }

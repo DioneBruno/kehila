@@ -207,6 +207,47 @@ describe("painel da empresa: operação", () => {
       expect(await erro(() => pedidos.listar(A, { categoria: "x" }))).toMatchObject({ status: 400 });
       expect(await erro(() => pedidos.listar(A, { de: "ontem" }))).toMatchObject({ status: 400 });
       expect(await erro(() => pedidos.listar(A, { ate: "2026-13-45" }))).toMatchObject({ status: 400 });
+      expect(await erro(() => pedidos.listar(A, { de: "2026-02-30" }))).toMatchObject({ status: 400 });
+      expect(await erro(() => pedidos.listar(A, { ate: "2026-02-30T10:00:00Z" }))).toMatchObject({ status: 400 });
+      expect(await erro(() => pedidos.listar(A, { pagina: "100001" }))).toMatchObject({ status: 400 });
+      await pedidos.listar(A, { pagina: "100000" });
+    });
+
+    test("de/ate com instante respeitam o fuso informado", async () => {
+      const cliente = await pessoa();
+      const cat = await categoria();
+      const [{ agora }] = await dataSource.query(`SELECT to_char(now(), 'YYYY-MM-DD"T"HH24:MI:SS') AS agora`);
+      await pedido(A, cliente.uuid, cat, { created: agora });
+      // o instante local da sessão vale exatamente uma hora antes/depois conforme o deslocamento declarado
+      const [{ off }] = await dataSource.query(`SELECT to_char(now(), 'OF') AS off`);
+      const [h, m] = off.slice(1).split(":");
+      const sinal = off[0];
+      const iso = (extra: number) => {
+        const ms = Date.parse(`${agora}${sinal}${h.padStart(2, "0")}:${(m ?? "00").padStart(2, "0")}`) + extra;
+        return new Date(ms).toISOString();
+      };
+      expect((await pedidos.listar(A, { de: iso(-60000), ate: iso(60000) })).meta.total).toBe(1);
+      expect((await pedidos.listar(A, { de: iso(3600000) })).meta.total).toBe(0);
+      expect((await pedidos.listar(A, { ate: iso(-3600000) })).meta.total).toBe(0);
+    });
+
+    test("registro com categoria, cliente ou prestador apagados continua na lista, total e detalhe", async () => {
+      const cliente = await pessoa(A, "Cliente");
+      const pr = await prestador(A, "Prest");
+      const cat = await categoria();
+      const ped = await pedido(A, cliente.uuid, cat, { status: "contratado", contratado: pr.uuid });
+      await conversa(A, ped, pr.uuid);
+      await dataSource.query(`UPDATE servico_categorias SET deleted_at = now() WHERE uuid = $1`, [cat]);
+      await dataSource.query(`UPDATE servico_prestadores SET deleted_at = now() WHERE uuid = $1`, [pr.uuid]);
+      await dataSource.query(`UPDATE servico_pessoas SET deleted_at = now() WHERE uuid = $1`, [cliente.uuid]);
+      const r = await pedidos.listar(A, {});
+      expect(r.meta.total).toBe(1);
+      expect(r.data[0]).toMatchObject({ uuid: ped, categoriaNome: null, clienteNome: null });
+      const d: any = await pedidos.obter(A, ped);
+      expect(d.categoria.nome).toBeNull();
+      expect(d.cliente.nome).toBeNull();
+      expect(d.contratado).toMatchObject({ uuid: pr.uuid, nome: null });
+      expect(d.interessados).toEqual([{ uuid: pr.uuid, nome: null, conversaStatus: "ativa" }]);
     });
 
     test("outra empresa: lista não vaza e detalhe → 404", async () => {
@@ -281,6 +322,18 @@ describe("painel da empresa: operação", () => {
       await ocorrencias.resolver(A, oc, null, { observacao: "x".repeat(2000) });
     });
 
+    test("com prestador, cliente e pedido apagados a ocorrência continua na lista e pode ser resolvida", async () => {
+      const { oc, p1, cliente, ped } = await cenario();
+      await dataSource.query(`UPDATE servico_prestadores SET deleted_at = now() WHERE uuid = $1`, [p1.uuid]);
+      await dataSource.query(`UPDATE servico_pessoas SET deleted_at = now() WHERE uuid = $1`, [cliente.uuid]);
+      await dataSource.query(`UPDATE servico_pedidos SET deleted_at = now() WHERE uuid = $1`, [ped]);
+      const r = await ocorrencias.listar(A, {});
+      expect(r.meta.total).toBe(1);
+      expect(r.data[0]).toMatchObject({ uuid: oc, clienteNome: null, prestadorNome: null });
+      expect(((await ocorrencias.obter(A, oc)) as any).prestador.nome).toBeNull();
+      await ocorrencias.resolver(A, oc, null, { observacao: "ok" });
+    });
+
     test("outra empresa → 404", async () => {
       const { oc } = await cenario();
       expect(await erro(() => ocorrencias.obter(B, oc))).toMatchObject({ status: 404 });
@@ -325,6 +378,17 @@ describe("painel da empresa: operação", () => {
       expect((await avaliacoes.listar(A, { porPagina: "1", pagina: "2" })).data).toHaveLength(1);
       expect((await avaliacoes.listar(A, {})).meta.total).toBe(2);
       expect(await erro(() => avaliacoes.listar(A, { prestador: "x" }))).toMatchObject({ status: 400 });
+    });
+
+    test("avaliação com prestador e cliente apagados continua na lista", async () => {
+      const cliente = await pessoa();
+      const pr = await prestador();
+      const av = await avaliacao(A, await pedido(A, cliente.uuid, await categoria()), pr.uuid, cliente.uuid, 4);
+      await dataSource.query(`UPDATE servico_prestadores SET deleted_at = now() WHERE uuid = $1`, [pr.uuid]);
+      await dataSource.query(`UPDATE servico_pessoas SET deleted_at = now() WHERE uuid = $1`, [cliente.uuid]);
+      const r = await avaliacoes.listar(A, {});
+      expect(r.meta.total).toBe(1);
+      expect(r.data[0]).toMatchObject({ uuid: av, clienteNome: null, prestador: { nome: null } });
     });
 
     test("outra empresa → 404 e não altera", async () => {

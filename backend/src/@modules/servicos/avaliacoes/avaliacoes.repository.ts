@@ -49,10 +49,10 @@ export class PainelAvaliacoesRepository {
       where += ` AND a.prestador_uuid = $${valores.length}`;
     }
     const base = `FROM servico_avaliacoes a
-         JOIN servico_pessoas cl ON cl.uuid = a.cliente_uuid AND cl.company_uuid = a.company_uuid AND cl.deleted_at IS NULL
-         JOIN servico_prestadores pr ON pr.uuid = a.prestador_uuid AND pr.company_uuid = a.company_uuid AND pr.deleted_at IS NULL
-         JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = a.company_uuid AND pe.deleted_at IS NULL
-         JOIN servico_pedidos p ON p.uuid = a.pedido_uuid AND p.company_uuid = a.company_uuid AND p.deleted_at IS NULL
+         LEFT JOIN servico_pessoas cl ON cl.uuid = a.cliente_uuid AND cl.company_uuid = a.company_uuid AND cl.deleted_at IS NULL
+         LEFT JOIN servico_prestadores pr ON pr.uuid = a.prestador_uuid AND pr.company_uuid = a.company_uuid AND pr.deleted_at IS NULL
+         LEFT JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = a.company_uuid AND pe.deleted_at IS NULL
+         LEFT JOIN servico_pedidos p ON p.uuid = a.pedido_uuid AND p.company_uuid = a.company_uuid AND p.deleted_at IS NULL
         WHERE ${where}`;
     const [{ total }] = await this.hub.database!.query(`SELECT count(*)::int AS total ${base}`, valores);
     const linhas = await this.hub.database!.query(
@@ -68,9 +68,9 @@ export class PainelAvaliacoesRepository {
         comentario: l.comentario,
         comentarioOculto: l.comentario_oculto,
         criadaEm: l.created_at,
-        pedido: { uuid: l.pedido_uuid, titulo: l.titulo },
-        prestador: { uuid: l.prestador_uuid, nome: l.prestador_nome },
-        clienteNome: l.cliente_nome,
+        pedido: { uuid: l.pedido_uuid, titulo: l.titulo ?? null },
+        prestador: { uuid: l.prestador_uuid, nome: l.prestador_nome ?? null },
+        clienteNome: l.cliente_nome ?? null,
       })),
     };
   }

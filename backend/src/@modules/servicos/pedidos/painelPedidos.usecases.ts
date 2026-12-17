@@ -6,15 +6,26 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUS: PedidoStatus[] = ["aberto", "contratado", "finalizado", "avaliado", "cancelado", "nao_realizado", "expirado"];
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
+/** Valida a data de calendário (rejeita 2026-02-30) e normaliza: data pura continua `YYYY-MM-DD`; instante vira ISO em UTC. */
 function dataIso(valor: unknown, mensagem: string): string | undefined {
   if (valor === undefined || valor === "") return undefined;
-  if (typeof valor !== "string" || !DATA_ISO.test(valor) || Number.isNaN(Date.parse(valor))) throw new ApiError(mensagem, 400);
-  return valor;
+  if (typeof valor !== "string" || !DATA_ISO.test(valor)) throw new ApiError(mensagem, 400);
+  const [ano, mes, dia] = valor.slice(0, 10).split("-").map(Number);
+  const calendario = new Date(Date.UTC(ano, mes - 1, dia));
+  if (calendario.getUTCFullYear() !== ano || calendario.getUTCMonth() !== mes - 1 || calendario.getUTCDate() !== dia) throw new ApiError(mensagem, 400);
+  if (valor.length === 10) return valor;
+  const instante = new Date(/[Zz]|[+-]\d{2}:?\d{2}$/.test(valor) ? valor : `${valor.replace(" ", "T")}Z`);
+  if (Number.isNaN(instante.getTime())) throw new ApiError(mensagem, 400);
+  return instante.toISOString();
 }
 
+const MAX_PAGINA = 100000;
+
 export function paginacao(q: { pagina?: unknown; porPagina?: unknown }) {
+  const pagina = Number(q.pagina) > 0 ? Math.floor(Number(q.pagina)) : 1;
+  if (pagina > MAX_PAGINA) throw new ApiError("Página inválida", 400);
   return {
-    pagina: Number(q.pagina) > 0 ? Math.floor(Number(q.pagina)) : 1,
+    pagina,
     porPagina: Number(q.porPagina) > 0 ? Math.min(Math.floor(Number(q.porPagina)), 100) : 20,
   };
 }

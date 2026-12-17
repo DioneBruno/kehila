@@ -37,10 +37,10 @@ export class PainelOcorrenciasRepository {
       where += ` AND o.status = $${valores.length}`;
     }
     const base = `FROM servico_ocorrencias o
-         JOIN servico_pedidos p ON p.uuid = o.pedido_uuid AND p.company_uuid = o.company_uuid AND p.deleted_at IS NULL
-         JOIN servico_pessoas cl ON cl.uuid = o.cliente_uuid AND cl.company_uuid = o.company_uuid AND cl.deleted_at IS NULL
-         JOIN servico_prestadores pr ON pr.uuid = o.prestador_uuid AND pr.company_uuid = o.company_uuid AND pr.deleted_at IS NULL
-         JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = o.company_uuid AND pe.deleted_at IS NULL
+         LEFT JOIN servico_pedidos p ON p.uuid = o.pedido_uuid AND p.company_uuid = o.company_uuid AND p.deleted_at IS NULL
+         LEFT JOIN servico_pessoas cl ON cl.uuid = o.cliente_uuid AND cl.company_uuid = o.company_uuid AND cl.deleted_at IS NULL
+         LEFT JOIN servico_prestadores pr ON pr.uuid = o.prestador_uuid AND pr.company_uuid = o.company_uuid AND pr.deleted_at IS NULL
+         LEFT JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = o.company_uuid AND pe.deleted_at IS NULL
         WHERE ${where}`;
     const [{ total }] = await this.hub.database!.query(`SELECT count(*)::int AS total ${base}`, valores);
     const linhas = await this.hub.database!.query(
@@ -54,9 +54,9 @@ export class PainelOcorrenciasRepository {
         uuid: l.uuid,
         tipo: l.tipo,
         status: l.status,
-        pedido: { uuid: l.pedido_uuid, titulo: l.titulo },
-        clienteNome: l.cliente_nome,
-        prestadorNome: l.prestador_nome,
+        pedido: { uuid: l.pedido_uuid, titulo: l.titulo ?? null },
+        clienteNome: l.cliente_nome ?? null,
+        prestadorNome: l.prestador_nome ?? null,
         criadaEm: l.created_at,
         resolvidaEm: l.resolvida_em,
       })),
@@ -72,10 +72,10 @@ export class PainelOcorrenciasRepository {
               cl.uuid AS cliente_uuid, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone,
               pr.uuid AS prestador_uuid, pe.uuid AS prestador_pessoa_uuid, pe.nome AS prestador_nome, pe.telefone AS prestador_telefone
          FROM servico_ocorrencias o
-         JOIN servico_pedidos p ON p.uuid = o.pedido_uuid AND p.company_uuid = o.company_uuid AND p.deleted_at IS NULL
-         JOIN servico_pessoas cl ON cl.uuid = o.cliente_uuid AND cl.company_uuid = o.company_uuid AND cl.deleted_at IS NULL
-         JOIN servico_prestadores pr ON pr.uuid = o.prestador_uuid AND pr.company_uuid = o.company_uuid AND pr.deleted_at IS NULL
-         JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = o.company_uuid AND pe.deleted_at IS NULL
+         LEFT JOIN servico_pedidos p ON p.uuid = o.pedido_uuid AND p.company_uuid = o.company_uuid AND p.deleted_at IS NULL
+         LEFT JOIN servico_pessoas cl ON cl.uuid = o.cliente_uuid AND cl.company_uuid = o.company_uuid AND cl.deleted_at IS NULL
+         LEFT JOIN servico_prestadores pr ON pr.uuid = o.prestador_uuid AND pr.company_uuid = o.company_uuid AND pr.deleted_at IS NULL
+         LEFT JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = o.company_uuid AND pe.deleted_at IS NULL
         WHERE o.uuid = $1 AND o.company_uuid = $2 AND o.deleted_at IS NULL`,
       [uuid, companyUuid],
     );
@@ -101,9 +101,9 @@ export class PainelOcorrenciasRepository {
       resolvidaEm: o.resolvida_em,
       observacao: o.observacao_empresa,
       resolvidaPorUuid: o.resolvida_por_uuid,
-      pedido: { uuid: o.pedido_uuid, titulo: o.titulo, descricao: o.descricao, status: o.pedido_status, contratadoEm: o.contratado_em },
-      cliente: { uuid: o.cliente_uuid, nome: o.cliente_nome, telefone: o.cliente_telefone },
-      prestador: { uuid: o.prestador_uuid, nome: o.prestador_nome, telefone: o.prestador_telefone },
+      pedido: { uuid: o.pedido_uuid, titulo: o.titulo ?? null, descricao: o.descricao ?? null, status: o.pedido_status ?? null, contratadoEm: o.contratado_em ?? null },
+      cliente: { uuid: o.cliente_uuid, nome: o.cliente_nome ?? null, telefone: o.cliente_telefone ?? null },
+      prestador: { uuid: o.prestador_uuid, nome: o.prestador_nome ?? null, telefone: o.prestador_telefone ?? null },
       mensagens: mensagens.map((m: any) => ({
         uuid: m.uuid,
         autorPessoaUuid: m.autor_pessoa_uuid,
