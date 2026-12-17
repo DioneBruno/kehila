@@ -54,9 +54,18 @@ export class AuthController {
       username: body.username,
       code: body.code,
     };
-    const token = await this.gerarTokenAuthenticationUsecase.execute(input);
+    const result: { token: string; deviceToken?: string } = await this.gerarTokenAuthenticationUsecase.execute(input);
 
-    return res.status(200).json(token);
+    if (body.trustDevice === true) {
+      const payload = ApiJwt.tokenDecoding(result.token);
+      result.deviceToken = await this.trustedDeviceUsecase.emitir({
+        companyUuid: req.companyUuid,
+        userUuid: payload.user.uuid,
+        deviceName: req.headers["user-agent"] ?? null,
+      });
+    }
+
+    return res.status(200).json(result);
   }
 
   @Post("trusted-device/login")
