@@ -1,0 +1,138 @@
+import { Test } from "@nestjs/testing";
+import request from "supertest";
+import dataSource from "src/@infra/database/datasource";
+import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
+import { ConfigServicos } from "src/@modules/servicos/config/configServicos";
+import { ConfigServicosRepository } from "src/@modules/servicos/config/config.repository";
+import { LIMITES_MIDIA } from "src/@modules/servicos/shared/servicos.tipos";
+import { GlobalErrorFilter } from "../../shared/globalErrorFilter";
+import { PublicoController } from "../publico.controller";
+
+const EMPRESA = "b0d70000-0000-4000-8000-0000000004a1";
+const OUTRA = "b0d70000-0000-4000-8000-0000000004b1";
+const ARQUIVO = "b0d70000-0000-4000-8000-0000000004c1";
+const NOME = "Empresa Teste Servicos Publico";
+
+const storage = {
+  generatePresignerUrl: jest.fn(async (path: string, expira: number) => `url-fake:${path}:${expira}`),
+  upload: jest.fn(),
+  download: jest.fn(),
+};
+
+let app: any;
+
+async function limpar() {
+  for (const t of ["servico_config", "servico_categorias", "servico_arquivos"]) {
+    await dataSource.query(`DELETE FROM ${t} WHERE company_uuid IN ($1, $2)`, [EMPRESA, OUTRA]);
+  }
+}
+
+function http(companyUuid = EMPRESA) {
+  return {
+    get: (url: string) => request(app.getHttpServer()).get(url).set("x-teste-empresa", companyUuid),
+  };
+}
+
+describe("PublicoController /servicos/publico", () => {
+  beforeAll(async () => {
+    await dataSource.initialize();
+    for (const [id, tenant] of [
+      [EMPRESA, "test-serv-publico-a"],
+      [OUTRA, "test-serv-publico-b"],
+    ]) {
+      await dataSource.query(
+        `INSERT INTO auth_companies (uuid, tenant_id, name, cpf_cnpj) VALUES ($1, $2, $3, '00000000000000') ON CONFLICT DO NOTHING`,
+        [id, tenant, NOME],
+      );
+    }
+    const repository = new ConfigServicosRepository(new ConnectionHub({ database: dataSource }));
+    const modulo = await Test.createTestingModule({
+      controllers: [PublicoController],
+      providers: [
+        { provide: ConfigServicosRepository, useValue: repository },
+        { provide: ConfigServicos, useValue: new ConfigServicos(repository, storage) },
+      ],
+    }).compile();
+    app = modulo.createNestApplication();
+    app.useGlobalFilters(new GlobalErrorFilter());
+    // Simula o DominioMiddleware: a empresa vem do "domínio", nunca da query.
+    app.use((req: any, _res: any, next: any) => {
+      req.companyUuid = req.headers["x-teste-empresa"];
+      next();
+    });
+    await app.init();
+  });
+
+  afterEach(async () => {
+    await limpar();
+    storage.generatePresignerUrl.mockClear();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await limpar();
+    await dataSource.query(`DELETE FROM auth_companies WHERE uuid IN ($1, $2)`, [EMPRESA, OUTRA]);
+    await dataSource.destroy();
+  });
+
+  test("manifest sem config usa o nome da empresa, cor padrão e ícones do app", async () => {
+    const res = await http().get("/servicos/publico/manifest.webmanifest").expect(200);
+    expect(res.headers["content-type"]).toContain("application/manifest+json");
+    const manifest = JSON.parse(res.text);
+    expect(manifest).toMatchObject({
+      name: NOME,
+      start_url: "/",
+      display: "standalone",
+      theme_color: "#1976d2",
+      background_color: "#ffffff",
+    });
+    expect(manifest.icons.map((i: any) => i.src)).toEqual(["/icons/icon-192x192.png", "/icons/icon-512x512.png"]);
+  });
+
+  test("layout com config usa nome, cor e URL assinada do ícone da própria empresa", async () => {
+    await dataSource.query(
+      `INSERT INTO servico_arquivos (uuid, company_uuid, dono_tipo, midia, path) VALUES ($1, $2, 'icone_app', 'foto', 'servicos/icone.png')`,
+      [ARQUIVO, EMPRESA],
+    );
+    await dataSource.query(
+      `INSERT INTO servico_config (uuid, company_uuid, nome_app, cor_primaria, icone_arquivo_uuid) VALUES ($1, $2, 'Meu Trampo', '#ff0000', $3)`,
+      ["b0d70000-0000-4000-8000-0000000004d1", EMPRESA, ARQUIVO],
+    );
+    const res = await http().get("/servicos/publico/layout").expect(200);
+    expect(res.body).toEqual({
+      nomeApp: "Meu Trampo",
+      corPrimaria: "#ff0000",
+      iconeUrl: "url-fake:servicos/icone.png:86400",
+      limites: LIMITES_MIDIA,
+    });
+    const outra = await http(OUTRA).get("/servicos/publico/layout").expect(200);
+    expect(outra.body).toMatchObject({ nomeApp: NOME, corPrimaria: "#1976d2", iconeUrl: null });
+  });
+
+  test("categorias: só ativas da empresa, por ordem e nome", async () => {
+    const linhas: [string, string, string, number, boolean, string][] = [
+      ["b0d70000-0000-4000-8000-0000000004e1", EMPRESA, "Zeladoria", 1, true, "a"],
+      ["b0d70000-0000-4000-8000-0000000004e2", EMPRESA, "Elétrica", 1, true, "b"],
+      ["b0d70000-0000-4000-8000-0000000004e3", EMPRESA, "Antiga", 0, false, "c"],
+      ["b0d70000-0000-4000-8000-0000000004e4", OUTRA, "De outra empresa", 0, true, "d"],
+    ];
+    for (const [uuid, company, nome, ordem, ativa] of linhas) {
+      await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome, ordem, ativa) VALUES ($1, $2, $3, $4, $5)`, [uuid, company, nome, ordem, ativa]);
+    }
+    const res = await http().get("/servicos/publico/categorias").expect(200);
+    expect(res.body.map((c: any) => c.nome)).toEqual(["Elétrica", "Zeladoria"]);
+  });
+
+  test("cidades: busca por texto e UF", async () => {
+    const res = await http().get("/servicos/publico/cidades?busca=cuiaba&uf=MT").expect(200);
+    expect(res.body[0]).toEqual({ ibge: 5103403, nome: "Cuiabá", uf: "MT" });
+  });
+
+  test("ConfigServicosRepository.salvar faz upsert", async () => {
+    const repository = new ConfigServicosRepository(new ConnectionHub({ database: dataSource }));
+    await repository.salvar(EMPRESA, { nomeApp: "A", corPrimaria: "#112233", iconeArquivoUuid: null });
+    await repository.salvar(EMPRESA, { nomeApp: "B", corPrimaria: null, iconeArquivoUuid: null });
+    expect(await repository.buscar(EMPRESA)).toEqual({ nomeApp: "B", corPrimaria: null, iconeArquivoUuid: null });
+    expect(await repository.buscar(OUTRA)).toBeNull();
+  });
+});

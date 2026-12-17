@@ -17,6 +17,7 @@ import { UsuarioModule } from "./usuario/usuario.module";
 import { MembresiaModule } from "./membresia/membresia.module";
 import { ApriscoModule } from "./aprisco/aprisco.module";
 import { ImoveisModule } from "./imoveis/imoveis.module";
+import { ServicosModule } from "./servicos/servicos.module";
 import { ScheduleModule } from "@nestjs/schedule";
 import { PublicModule } from "./public/public.module";
 import { AdminModule } from "./admin/admin.module";
@@ -45,6 +46,7 @@ import { AdminModule } from "./admin/admin.module";
     MembresiaModule,
     ApriscoModule,
     ImoveisModule,
+    ServicosModule,
     PublicModule,
     AdminModule,
   ],
