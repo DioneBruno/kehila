@@ -1,0 +1,229 @@
+import { randomUUID } from "crypto";
+import { ApiError } from "src/@modules/shared/apiError";
+import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
+import { PessoaTipo } from "../shared/servicos.tipos";
+
+export const MSG_CELULAR_JA_CADASTRADO = "Este celular já tem cadastro. Entre com o código.";
+export const MSG_EMAIL_OUTRO_CELULAR = "Este e-mail já está ligado a outro celular";
+export const MSG_DOCUMENTO_DUPLICADO = "Este documento já está cadastrado";
+
+export type PessoaServico = {
+  uuid: string;
+  userUuid: string;
+  tipo: PessoaTipo;
+  documento: string | null;
+  nome: string;
+  telefone: string;
+  email: string | null;
+  cep: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
+  cidadeIbge: string | null;
+  ehCliente: boolean;
+  ehPrestador: boolean;
+};
+
+export type PessoaNova = {
+  companyUuid: string;
+  userUuid: string;
+  nome: string;
+  telefone: string;
+  email: string | null;
+  tipo: PessoaTipo;
+};
+
+export type PessoaAlteracao = Partial<Omit<PessoaServico, "uuid" | "userUuid" | "telefone" | "ehCliente" | "ehPrestador">>;
+
+const COLUNAS = `uuid, user_uuid, tipo, documento, nome, telefone, email, cep, logradouro, numero, complemento, bairro, cidade, uf, cidade_ibge, eh_cliente, eh_prestador`;
+
+const CAMPOS_ALTERAVEIS: Record<keyof PessoaAlteracao, string> = {
+  tipo: "tipo",
+  documento: "documento",
+  nome: "nome",
+  email: "email",
+  cep: "cep",
+  logradouro: "logradouro",
+  numero: "numero",
+  complemento: "complemento",
+  bairro: "bairro",
+  cidade: "cidade",
+  uf: "uf",
+  cidadeIbge: "cidade_ibge",
+};
+
+function mapear(l: any): PessoaServico {
+  return {
+    uuid: l.uuid,
+    userUuid: l.user_uuid,
+    tipo: l.tipo,
+    documento: l.documento,
+    nome: l.nome,
+    telefone: l.telefone,
+    email: l.email,
+    cep: l.cep,
+    logradouro: l.logradouro,
+    numero: l.numero,
+    complemento: l.complemento,
+    bairro: l.bairro,
+    cidade: l.cidade,
+    uf: l.uf,
+    cidadeIbge: l.cidade_ibge,
+    ehCliente: l.eh_cliente,
+    ehPrestador: l.eh_prestador,
+  };
+}
+
+export class PessoasRepository {
+  constructor(private readonly hub: ConnectionHub) {}
+
+  async porUsuario(companyUuid: string, userUuid: string): Promise<PessoaServico | null> {
+    const [linha] = await this.hub.database!.query(
+      `SELECT ${COLUNAS} FROM servico_pessoas WHERE company_uuid = $1 AND user_uuid = $2 AND deleted_at IS NULL`,
+      [companyUuid, userUuid],
+    );
+    return linha ? mapear(linha) : null;
+  }
+
+  async porTelefone(companyUuid: string, telefone: string): Promise<PessoaServico | null> {
+    const [linha] = await this.hub.database!.query(
+      `SELECT ${COLUNAS} FROM servico_pessoas WHERE company_uuid = $1 AND telefone = $2 AND deleted_at IS NULL`,
+      [companyUuid, telefone],
+    );
+    return linha ? mapear(linha) : null;
+  }
+
+  /** Usuário (global, sem empresa) pelo celular, comparando só os dígitos (aceita máscara e 55). */
+  async usuarioPorTelefone(telefone: string): Promise<{ uuid: string; email: string | null; phone: string | null } | null> {
+    const [linha] = await this.hub.database!.query(
+      `SELECT uuid, email, phone FROM auth_users
+        WHERE deleted_at IS NULL AND regexp_replace(coalesce(phone, ''), '\\D', '', 'g') IN ($1, $2)
+        ORDER BY created_at LIMIT 1`,
+      [telefone, `55${telefone}`],
+    );
+    return linha ?? null;
+  }
+
+  async usuarioPorEmail(email: string): Promise<{ uuid: string; email: string | null; phone: string | null } | null> {
+    const [linha] = await this.hub.database!.query(
+      `SELECT uuid, email, phone FROM auth_users WHERE deleted_at IS NULL AND lower(email) = lower($1) ORDER BY created_at LIMIT 1`,
+      [email],
+    );
+    return linha ?? null;
+  }
+
+  async usuario(userUuid: string): Promise<{ nome: string; email: string | null; phone: string | null } | null> {
+    const [linha] = await this.hub.database!.query(`SELECT name, email, phone FROM auth_users WHERE uuid = $1 AND deleted_at IS NULL`, [userUuid]);
+    return linha ? { nome: linha.name, email: linha.email, phone: linha.phone } : null;
+  }
+
+  /**
+   * Cria (ou reaproveita) o auth_users, o vínculo com a empresa e a pessoa, numa transação.
+   * `usuarioExistente` já vem decidido pelo usecase; o phone gravado é sempre o normalizado.
+   */
+  async cadastrarCliente(nova: Omit<PessoaNova, "userUuid">, usuarioExistenteUuid: string | null): Promise<PessoaServico> {
+    const pessoaUuid = randomUUID();
+    const userUuid = usuarioExistenteUuid ?? randomUUID();
+    try {
+      await this.hub.database!.transaction(async (m) => {
+        if (usuarioExistenteUuid) {
+          await m.query(`UPDATE auth_users SET phone = $2, updated_at = now() WHERE uuid = $1 AND phone IS DISTINCT FROM $2`, [userUuid, nova.telefone]);
+        } else {
+          await m.query(`INSERT INTO auth_users (uuid, name, email, phone) VALUES ($1, $2, $3, $4)`, [userUuid, nova.nome, nova.email, nova.telefone]);
+        }
+        const [vinculo] = await m.query(
+          `SELECT uuid FROM auth_users_companies WHERE user_uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL`,
+          [userUuid, nova.companyUuid],
+        );
+        if (!vinculo) {
+          await m.query(
+            `INSERT INTO auth_users_companies (uuid, user_uuid, company_uuid, is_accepted, roles) VALUES ($1, $2, $3, true, $4)`,
+            [randomUUID(), userUuid, nova.companyUuid, JSON.stringify(["usuario-externo"])],
+          );
+        }
+        await m.query(
+          `INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone, email, eh_cliente)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, true)`,
+          [pessoaUuid, nova.companyUuid, userUuid, nova.tipo, nova.nome, nova.telefone, nova.email],
+        );
+      });
+    } catch (e: any) {
+      if (e?.code === "23505") throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
+      throw e;
+    }
+    return (await this.porUsuario(nova.companyUuid, userUuid))!;
+  }
+
+  /** Pessoa de quem já existe em auth_users (veio de outro módulo). */
+  async criarCliente(nova: PessoaNova): Promise<PessoaServico> {
+    try {
+      await this.hub.database!.query(
+        `INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone, email, eh_cliente)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, true)`,
+        [randomUUID(), nova.companyUuid, nova.userUuid, nova.tipo, nova.nome, nova.telefone, nova.email],
+      );
+    } catch (e: any) {
+      if (e?.code === "23505") throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
+      throw e;
+    }
+    return (await this.porUsuario(nova.companyUuid, nova.userUuid))!;
+  }
+
+  async atualizar(companyUuid: string, pessoaUuid: string, alteracao: PessoaAlteracao): Promise<PessoaServico> {
+    const sets: string[] = [];
+    const valores: unknown[] = [companyUuid, pessoaUuid];
+    for (const [campo, coluna] of Object.entries(CAMPOS_ALTERAVEIS)) {
+      if ((alteracao as any)[campo] === undefined) continue;
+      valores.push((alteracao as any)[campo]);
+      sets.push(`${coluna} = $${valores.length}`);
+    }
+    if (sets.length) {
+      try {
+        await this.hub.database!.query(
+          `UPDATE servico_pessoas SET ${sets.join(", ")}, updated_at = now() WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`,
+          valores,
+        );
+      } catch (e: any) {
+        if (e?.code === "23505") throw new ApiError(MSG_DOCUMENTO_DUPLICADO, 409);
+        throw e;
+      }
+    }
+    const [linha] = await this.hub.database!.query(`SELECT ${COLUNAS} FROM servico_pessoas WHERE company_uuid = $1 AND uuid = $2`, [companyUuid, pessoaUuid]);
+    return mapear(linha);
+  }
+
+  async prestadorDaPessoa(companyUuid: string, pessoaUuid: string) {
+    const db = this.hub.database!;
+    const [prestador] = await db.query(
+      `SELECT p.uuid, p.status, p.descricao, p.motivo_status, p.plano_uuid, pl.nome AS plano_nome
+         FROM servico_prestadores p
+         LEFT JOIN servico_planos pl ON pl.uuid = p.plano_uuid
+        WHERE p.company_uuid = $1 AND p.pessoa_uuid = $2 AND p.deleted_at IS NULL`,
+      [companyUuid, pessoaUuid],
+    );
+    if (!prestador) return null;
+    const categorias = await db.query(
+      `SELECT c.uuid, c.nome FROM servico_prestador_categorias pc
+         INNER JOIN servico_categorias c ON c.uuid = pc.categoria_uuid
+        WHERE pc.prestador_uuid = $1 AND pc.company_uuid = $2 AND pc.deleted_at IS NULL ORDER BY c.nome`,
+      [prestador.uuid, companyUuid],
+    );
+    const cidades = await db.query(
+      `SELECT cidade_ibge, cidade, uf FROM servico_prestador_cidades
+        WHERE prestador_uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL ORDER BY cidade`,
+      [prestador.uuid, companyUuid],
+    );
+    return {
+      uuid: prestador.uuid,
+      status: prestador.status,
+      descricao: prestador.descricao,
+      motivoStatus: prestador.motivo_status,
+      plano: prestador.plano_uuid ? { uuid: prestador.plano_uuid, nome: prestador.plano_nome } : null,
+      categorias: categorias.map((c: any) => ({ uuid: c.uuid, nome: c.nome })),
+      cidades: cidades.map((c: any) => ({ ibge: Number(c.cidade_ibge), nome: c.cidade, uf: c.uf })),
+    };
+  }
+}

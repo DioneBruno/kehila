@@ -8,6 +8,11 @@ import { ModuloServicosMiddleware } from "../middleware/modulo.middleware";
 import { JwtAuthMiddleware } from "../middleware/jwtAuth.middleware";
 import { InternoMiddleware } from "../middleware/perfil.middleware";
 import { PublicoController } from "./publico.controller";
+import { AppPessoasController } from "./appPessoas.controller";
+import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
+import { CadastrarClienteUsecase, MeuPerfilUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
+import { EnviarCodigoValidadorUsecase } from "src/@modules/auth/generateTokenAuthenticationRandomCode/enviarCodigoValidador.usecase";
+import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
 import { PainelCadastrosController } from "./painelCadastros.controller";
 import { CategoriasRepository } from "src/@modules/servicos/categorias/categorias.repository";
 import {
@@ -20,7 +25,7 @@ import { PlanosRepository } from "src/@modules/servicos/planos/planos.repository
 import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "src/@modules/servicos/planos/planos.usecases";
 
 @Module({
-  controllers: [PublicoController, PainelCadastrosController],
+  controllers: [PublicoController, PainelCadastrosController, AppPessoasController],
   providers: [
     { provide: CategoriasRepository, useFactory: (hub: ConnectionHub) => new CategoriasRepository(hub), inject: [ConnectionHub] },
     ...[ListarCategoriasUsecase, IncluirCategoriaUsecase, AlterarCategoriaUsecase, DeletarCategoriaUsecase].map((Usecase) => ({
@@ -34,6 +39,14 @@ import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPl
       useFactory: (repository: PlanosRepository) => new Usecase(repository),
       inject: [PlanosRepository],
     })),
+    { provide: PessoasRepository, useFactory: (hub: ConnectionHub) => new PessoasRepository(hub), inject: [ConnectionHub] },
+    {
+      provide: CadastrarClienteUsecase,
+      useFactory: (repository: PessoasRepository, hub: ConnectionHub) =>
+        new CadastrarClienteUsecase(repository, new EnviarCodigoValidadorUsecase(new GenerateTokenAuthenticationRandomCodeRepository(hub))),
+      inject: [PessoasRepository, ConnectionHub],
+    },
+    { provide: MeuPerfilUsecase, useFactory: (repository: PessoasRepository) => new MeuPerfilUsecase(repository), inject: [PessoasRepository] },
     { provide: ConfigServicosRepository, useFactory: (hub: ConnectionHub) => new ConfigServicosRepository(hub), inject: [ConnectionHub] },
     {
       provide: ConfigServicos,
@@ -46,6 +59,7 @@ export class ServicosModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
     consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController);
-    // Task seguinte: /servicos/app (JwtAuthMiddleware + ModuloServicosMiddleware).
+    // Externo permitido: sem InternoMiddleware.
+    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController);
   }
 }

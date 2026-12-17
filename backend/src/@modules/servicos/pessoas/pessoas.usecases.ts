@@ -1,0 +1,149 @@
+import { ApiError } from "src/@modules/shared/apiError";
+import { ApiValidate } from "src/@modules/shared/apiValidate";
+import { cidadePorIbge } from "../cidades/cidades";
+import { normalizarTelefone } from "../shared/telefone";
+import { PessoaTipo } from "../shared/servicos.tipos";
+import { MSG_CELULAR_JA_CADASTRADO, MSG_EMAIL_OUTRO_CELULAR, PessoaAlteracao, PessoaServico, PessoasRepository } from "./pessoas.repository";
+
+export type EnviadorDeCodigo = { execute(input: { companyUuid: string; username: string }): Promise<unknown> };
+
+export type CadastroClienteInput = { companyUuid: string; nome?: unknown; telefone?: unknown; email?: unknown; tipo?: unknown };
+
+const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const soDigitos = (v: string) => v.replace(/\D/g, "");
+
+function tipoValido(v: unknown, padrao?: PessoaTipo): PessoaTipo {
+  if (v === undefined || v === null || v === "") {
+    if (padrao) return padrao;
+    return "PF";
+  }
+  if (v !== "PF" && v !== "PJ") throw new ApiError("Tipo inválido", 400);
+  return v;
+}
+
+function emailValido(v: unknown): string | null {
+  const email = texto(v);
+  if (!email) return null;
+  if (email.length > 150 || !ApiValidate.validateEmail(email)) throw new ApiError("E-mail inválido", 400);
+  return email;
+}
+
+function nomeValido(v: unknown): string {
+  const nome = texto(v);
+  if (!nome) throw new ApiError("Informe o nome", 400);
+  if (nome.length > 150) throw new ApiError("Nome muito longo", 400);
+  return nome;
+}
+
+export function mascararTelefone(telefone: string): string {
+  const ddd = telefone.slice(0, 2);
+  const resto = telefone.slice(2);
+  const prefixo = resto.length === 9 ? "9****" : "****";
+  return `(${ddd}) ${prefixo}-${telefone.slice(-4)}`;
+}
+
+export class CadastrarClienteUsecase {
+  constructor(
+    private readonly repository: PessoasRepository,
+    private readonly enviarCodigo: EnviadorDeCodigo,
+  ) {}
+
+  async execute(input: CadastroClienteInput): Promise<{ telefone: string }> {
+    const nome = nomeValido(input.nome);
+    const telefone = normalizarTelefone(typeof input.telefone === "string" ? input.telefone : "");
+    if (!telefone) throw new ApiError("Celular inválido", 400);
+    const email = emailValido(input.email);
+    const tipo = tipoValido(input.tipo);
+
+    if (await this.repository.porTelefone(input.companyUuid, telefone)) throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
+
+    let usuario = await this.repository.usuarioPorTelefone(telefone);
+    if (!usuario && email) {
+      const porEmail = await this.repository.usuarioPorEmail(email);
+      if (porEmail) {
+        const outro = normalizarTelefone(porEmail.phone);
+        if (soDigitos(porEmail.phone ?? "") && outro !== telefone) throw new ApiError(MSG_EMAIL_OUTRO_CELULAR, 409);
+        usuario = porEmail;
+      }
+    }
+    if (usuario && (await this.repository.porUsuario(input.companyUuid, usuario.uuid))) throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
+
+    await this.repository.cadastrarCliente({ companyUuid: input.companyUuid, nome, telefone, email, tipo }, usuario?.uuid ?? null);
+    await this.enviarCodigo.execute({ companyUuid: input.companyUuid, username: telefone });
+    return { telefone: mascararTelefone(telefone) };
+  }
+}
+
+export class MeuPerfilUsecase {
+  constructor(private readonly repository: PessoasRepository) {}
+
+  /** Pessoa do token; quem veio de outro módulo ganha o cadastro de cliente a partir de auth_users. */
+  async pessoa(companyUuid: string, userUuid: string): Promise<PessoaServico> {
+    const existente = await this.repository.porUsuario(companyUuid, userUuid);
+    if (existente) return existente;
+    const usuario = await this.repository.usuario(userUuid);
+    const telefone = normalizarTelefone(usuario?.phone);
+    if (!usuario || !telefone) throw new ApiError("Cadastro não encontrado", 403);
+    return this.repository.criarCliente({
+      companyUuid,
+      userUuid,
+      nome: usuario.nome.slice(0, 150),
+      telefone,
+      email: usuario.email && ApiValidate.validateEmail(usuario.email) ? usuario.email.slice(0, 150) : null,
+      tipo: "PF",
+    });
+  }
+
+  async obter(companyUuid: string, userUuid: string) {
+    const pessoa = await this.pessoa(companyUuid, userUuid);
+    const prestador = pessoa.ehPrestador ? await this.repository.prestadorDaPessoa(companyUuid, pessoa.uuid) : null;
+    return { pessoa, prestador };
+  }
+
+  async alterar(companyUuid: string, userUuid: string, body: any) {
+    const atual = await this.pessoa(companyUuid, userUuid);
+    const alteracao: PessoaAlteracao = {};
+
+    if (body?.nome !== undefined) alteracao.nome = nomeValido(body.nome);
+    if (body?.email !== undefined) alteracao.email = emailValido(body.email);
+    if (body?.tipo !== undefined) alteracao.tipo = tipoValido(body.tipo);
+
+    if (body?.documento !== undefined) alteracao.documento = soDigitos(texto(body.documento)) || null;
+    const tipoFinal = alteracao.tipo ?? atual.tipo;
+    const documentoFinal = alteracao.documento !== undefined ? alteracao.documento : atual.documento;
+    if (documentoFinal && (alteracao.documento !== undefined || alteracao.tipo !== undefined)) {
+      if (tipoFinal === "PF" && !ApiValidate.validateCpf(documentoFinal)) throw new ApiError("CPF inválido", 400);
+      if (tipoFinal === "PJ" && !ApiValidate.validateCnpj(documentoFinal)) throw new ApiError("CNPJ inválido", 400);
+    }
+
+    const endereco = body?.endereco;
+    if (endereco !== undefined && endereco !== null) {
+      const cep = soDigitos(texto(endereco.cep));
+      if (cep && !ApiValidate.validateCep(cep)) throw new ApiError("CEP inválido", 400);
+      const limitar = (v: unknown, max: number, nome: string) => {
+        const t = texto(v);
+        if (t.length > max) throw new ApiError(`${nome} muito longo`, 400);
+        return t || null;
+      };
+      alteracao.cep = cep || null;
+      alteracao.logradouro = limitar(endereco.logradouro, 150, "Logradouro");
+      alteracao.numero = limitar(endereco.numero, 20, "Número");
+      alteracao.complemento = limitar(endereco.complemento, 80, "Complemento");
+      alteracao.bairro = limitar(endereco.bairro, 80, "Bairro");
+      if (endereco.cidadeIbge === undefined || endereco.cidadeIbge === null || endereco.cidadeIbge === "") {
+        alteracao.cidade = null;
+        alteracao.uf = null;
+        alteracao.cidadeIbge = null;
+      } else {
+        const cidade = cidadePorIbge(Number(endereco.cidadeIbge));
+        if (!cidade) throw new ApiError("Cidade inválida", 400);
+        alteracao.cidade = cidade.nome;
+        alteracao.uf = cidade.uf;
+        alteracao.cidadeIbge = String(cidade.ibge);
+      }
+    }
+
+    const pessoa = await this.repository.atualizar(companyUuid, atual.uuid, alteracao);
+    return { pessoa };
+  }
+}

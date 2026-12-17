@@ -1,8 +1,9 @@
-import { Controller, Get, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Get, Post, Query, Req, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { buscarCidades } from "src/@modules/servicos/cidades/cidades";
 import { ConfigServicos } from "src/@modules/servicos/config/configServicos";
 import { ConfigServicosRepository } from "src/@modules/servicos/config/config.repository";
+import { CadastrarClienteUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
 
 const texto = (valor: unknown) => (typeof valor === "string" ? valor : "");
 
@@ -11,6 +12,7 @@ export class PublicoController {
   constructor(
     readonly config: ConfigServicos,
     readonly configRepository: ConfigServicosRepository,
+    readonly cadastrarCliente: CadastrarClienteUsecase,
   ) {}
 
   @Get("cidades")
@@ -32,5 +34,11 @@ export class PublicoController {
   async manifest(@Req() req: any, @Res() res: Response) {
     const manifest = await this.config.manifest(req.companyUuid);
     return res.status(200).type("application/manifest+json").send(JSON.stringify(manifest));
+  }
+
+  @Post("cadastro")
+  async cadastro(@Req() req: any, @Body() body: any, @Res() res: Response) {
+    const data = await this.cadastrarCliente.execute({ companyUuid: req.companyUuid, nome: body?.nome, telefone: body?.telefone, email: body?.email, tipo: body?.tipo });
+    return res.status(201).json(data);
   }
 }

@@ -7,6 +7,7 @@ import { ConfigServicosRepository } from "src/@modules/servicos/config/config.re
 import { LIMITES_MIDIA } from "src/@modules/servicos/shared/servicos.tipos";
 import { GlobalErrorFilter } from "../../shared/globalErrorFilter";
 import { PublicoController } from "../publico.controller";
+import { CadastrarClienteUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
 
 const EMPRESA = "b0d70000-0000-4000-8000-0000000004a1";
 const OUTRA = "b0d70000-0000-4000-8000-0000000004b1";
@@ -50,6 +51,7 @@ describe("PublicoController /servicos/publico", () => {
       controllers: [PublicoController],
       providers: [
         { provide: ConfigServicosRepository, useValue: repository },
+        { provide: CadastrarClienteUsecase, useValue: {} },
         { provide: ConfigServicos, useValue: new ConfigServicos(repository, storage) },
       ],
     }).compile();
