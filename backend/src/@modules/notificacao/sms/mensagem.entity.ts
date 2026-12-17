@@ -11,8 +11,9 @@ export class MensagemEntity {
     return this.props.companyUuid;
   }
   destinatario(): string {
-    const numero = this.props.destinatario;
-    return numero.startsWith("55") ? numero : `55${numero}`;
+    const numero = this.props.destinatario.replace(/\D/g, "");
+    // Número nacional (10 ou 11 dígitos, inclusive DDD 55) recebe o 55; com 12-13 dígitos já vem com o país.
+    return numero.length <= 11 ? `55${numero}` : numero;
   }
   mensagem(): string {
     return this.props.mensagem;

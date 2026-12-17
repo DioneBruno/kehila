@@ -56,4 +56,12 @@ describe("EnviarSmsUsecase", () => {
     await expect(promessa).rejects.toMatchObject({ message: "Falha ao enviar SMS", statusCode: 502 });
     await expect(promessa).rejects.toBeInstanceOf(ApiError);
   });
+
+  test("DDD 55 recebe o prefixo do país; número com 55 de país não é duplicado", async () => {
+    const usecase = new EnviarSmsUsecase(new EnviarSmsRepository(hubComGateway(null)));
+    await usecase.execute({ companyUuid: empresa, destinatario: "55999998888", mensagem: "oi" });
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ to: "5555999998888" }));
+    await usecase.execute({ companyUuid: empresa, destinatario: "5565999998888", mensagem: "oi" });
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ to: "5565999998888" }));
+  });
 });

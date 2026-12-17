@@ -33,6 +33,22 @@ export class GenerateTokenAuthenticationRandomCodeRepository {
     return { uuid: user.uuid, email: user.email, phone: user.phone };
   }
 
+  async buscarUsuarioPorTelefone(companyUuid: string, telefone: string): Promise<{ uuid: string; email: string; phone: string } | null> {
+    const [user] = await this.connectionHub.database!.query(
+      `SELECT users.uuid, users.email, users.phone
+       FROM auth_users users
+       INNER JOIN auth_users_companies "userCompanies"
+         ON users.uuid = "userCompanies".user_uuid
+       WHERE users.deleted_at IS NULL
+         AND "userCompanies".company_uuid = $2
+         AND "userCompanies".deleted_at IS NULL
+         AND users.phone = $1`,
+      [telefone, companyUuid],
+    );
+    if (!user) return null;
+    return { uuid: user.uuid, email: user.email, phone: user.phone };
+  }
+
   async salvarCodigoNoCache(companyUuid: string, username: string, code: string, userUuid: string): Promise<void> {
     const key = `auth_random_code:${companyUuid}:${username}`;
     await this.connectionHub.cache!.saveObject(key, { code, userUuid, tentativas: 0 }, CACHE_TTL_SECONDS);
@@ -133,5 +149,17 @@ export class GenerateTokenAuthenticationRandomCodeRepository {
     const restante = Math.max(1, Math.ceil((inicio + SMS_JANELA_SEGUNDOS * 1000 - agora) / 1000));
     await cache.saveObject(keyLimite, { total: (contador?.total ?? 0) + 1, inicio }, restante);
     await cache.saveObject(keyUltimo, { em: agora }, SMS_INTERVALO_SEGUNDOS);
+  }
+
+  // Desfaz a reserva quando o SMS não chegou a sair: libera o intervalo de 60 s e devolve a tentativa da hora.
+  async liberarReservaSms(companyUuid: string, telefone: string): Promise<void> {
+    const cache = this.connectionHub.cache!;
+    const keyLimite = `auth_sms_limite:${companyUuid}:${telefone}`;
+    await cache.deleteKey(`auth_sms_ultimo:${companyUuid}:${telefone}`);
+    const contador = (await cache.findKey(keyLimite)) as { total: number; inicio: number } | null;
+    if (!contador) return;
+    const restante = Math.max(1, Math.ceil((contador.inicio + SMS_JANELA_SEGUNDOS * 1000 - Date.now()) / 1000));
+    if (contador.total <= 1) await cache.deleteKey(keyLimite);
+    else await cache.saveObject(keyLimite, { ...contador, total: contador.total - 1 }, restante);
   }
 }

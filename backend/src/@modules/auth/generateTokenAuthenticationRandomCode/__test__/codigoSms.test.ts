@@ -1,6 +1,7 @@
 import { EnviarCodigoValidadorUsecase } from "../enviarCodigoValidador.usecase";
 import { GerarTokenAuthenticationUsecase } from "../gerarTokenAuthentication.usecase";
 import { GenerateTokenAuthenticationRandomCodeRepository } from "../generateTokenAuthenticationRandomCodeRepository";
+import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 
 // O repositório importa o SMS (vonage, ESM que o jest não carrega); aqui o envio é sempre substituído.
@@ -25,7 +26,8 @@ function montar(temServicos: boolean) {
   const repo = new GenerateTokenAuthenticationRandomCodeRepository(new ConnectionHub({ cache: cache as any, database: database as any }));
   repo.empresaTemModuloServicos = jest.fn(async () => temServicos);
   repo.buscarNomeApp = jest.fn(async () => "Meu App");
-  repo.buscarUsuarioPorUsername = jest.fn(async (_c: string, u: string) => (u === "65999998888" || u === "fulano" ? usuario : null));
+  repo.buscarUsuarioPorTelefone = jest.fn(async (_c: string, t: string) => (t === "65999998888" ? usuario : null));
+  repo.buscarUsuarioPorUsername = jest.fn(async (_c: string, u: string) => (u === "65999998888" || u === "fulano" || u === "12345678909" ? usuario : null));
   repo.enviarSms = jest.fn(async () => undefined);
   repo.enviarEmail = jest.fn(async () => undefined);
   repo.gerarTokenAuthentication = jest.fn(async () => ({ token: "tk" }) as any);
@@ -37,7 +39,7 @@ describe("código de acesso por SMS", () => {
     const { repo } = montar(true);
     const out = await new EnviarCodigoValidadorUsecase(repo).execute({ companyUuid: empresa, username: "(65) 99999-8888" });
 
-    expect(repo.buscarUsuarioPorUsername).toHaveBeenCalledWith(empresa, "65999998888");
+    expect(repo.buscarUsuarioPorTelefone).toHaveBeenCalledWith(empresa, "65999998888");
     expect(repo.enviarEmail).not.toHaveBeenCalled();
     const [c, tel, msg] = (repo.enviarSms as jest.Mock).mock.calls[0];
     expect([c, tel]).toEqual([empresa, "65999998888"]);
@@ -90,5 +92,25 @@ describe("código de acesso por SMS", () => {
     const out = await new GerarTokenAuthenticationUsecase(repo).execute({ companyUuid: empresa, username: "(65) 99999-8888", code: codigo });
     expect(out).toEqual({ token: "tk" });
     expect(await repo.buscarCodigoNoCache(empresa, "65999998888")).toBeNull();
+  });
+
+  test("CPF de 11 dígitos que não é telefone de ninguém não recebe SMS: cai no e-mail", async () => {
+    const { repo } = montar(true);
+    await new EnviarCodigoValidadorUsecase(repo).execute({ companyUuid: empresa, username: "12345678909" });
+    expect(repo.buscarUsuarioPorTelefone).toHaveBeenCalledWith(empresa, "12345678909");
+    expect(repo.enviarSms).not.toHaveBeenCalled();
+    expect(repo.enviarEmail).toHaveBeenCalledTimes(1);
+  });
+
+  test("falha do gateway libera o limite e remove o código, e o erro é repassado", async () => {
+    const { repo, cache } = montar(true);
+    (repo.enviarSms as jest.Mock).mockRejectedValueOnce(new ApiError("Falha ao enviar SMS", 502));
+    const usecase = new EnviarCodigoValidadorUsecase(repo);
+    await expect(usecase.execute({ companyUuid: empresa, username: "65999998888" })).rejects.toMatchObject({ statusCode: 502 });
+
+    expect(await repo.buscarCodigoNoCache(empresa, "65999998888")).toBeNull();
+    expect(cache.dados.has(`auth_sms_ultimo:${empresa}:65999998888`)).toBe(false);
+    expect(cache.dados.has(`auth_sms_limite:${empresa}:65999998888`)).toBe(false);
+    await expect(usecase.execute({ companyUuid: empresa, username: "65999998888" })).resolves.toBeDefined();
   });
 });
