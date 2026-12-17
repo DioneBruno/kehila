@@ -1,5 +1,5 @@
 export type MensagemProps = {
-  gateway: { name: string };
+  companyUuid: string;
   destinatario: string;
   mensagem: string;
 };
@@ -7,8 +7,8 @@ export type MensagemProps = {
 export class MensagemEntity {
   constructor(readonly props: MensagemProps) {}
 
-  gateway(): { name: string } {
-    return this.props.gateway;
+  companyUuid(): string {
+    return this.props.companyUuid;
   }
   destinatario(): string {
     const numero = this.props.destinatario;

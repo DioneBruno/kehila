@@ -2,7 +2,7 @@ import { EnviarSmsRepository } from "./enviarSmsRepository";
 import { MensagemEntity } from "./mensagem.entity";
 
 export type EnviarSmsInput = {
-  gateway: string;
+  companyUuid: string;
   destinatario: string;
   mensagem: string;
 };
@@ -10,13 +10,13 @@ export type EnviarSmsInput = {
 export class EnviarSmsUsecase {
   constructor(readonly repo: EnviarSmsRepository) {}
 
-  async execute(input: EnviarSmsInput) {
+  async execute(input: EnviarSmsInput): Promise<void> {
     const mensagem = new MensagemEntity({
-      gateway: { name: input.gateway },
+      companyUuid: input.companyUuid,
       destinatario: input.destinatario,
       mensagem: input.mensagem,
     });
     const gateway = await this.repo.buscarGateway(mensagem);
-    gateway.enviar(mensagem);
+    await gateway.enviar(mensagem);
   }
 }

@@ -4,8 +4,13 @@ import { GenerateTokenAuthenticationUserUsecase } from "../generateTokenAuthenti
 import { EnviarEmailRepository } from "src/@modules/notificacao/email/enviarEmailRepository";
 import { EnviarEmailUsecase } from "src/@modules/notificacao/email/enviarEmail.usecase";
 import { EnviarSmsRepository } from "src/@modules/notificacao/sms/enviarSmsRepository";
+import { ModuloEmpresaRepository } from "src/@modules/empresa/modulos/moduloEmpresaRepository";
+import { ApiError } from "src/@modules/shared/apiError";
 import { EnviarSmsUsecase } from "src/@modules/notificacao/sms/enviarSms.usecase";
 
+const SMS_MAX_POR_HORA = 5;
+const SMS_JANELA_SEGUNDOS = 60 * 60;
+const SMS_INTERVALO_SEGUNDOS = 60;
 const CACHE_TTL_SECONDS = 60 * 15; // 15 minutos
 export const MAX_TENTATIVAS_CODIGO = 5;
 
@@ -92,13 +97,41 @@ export class GenerateTokenAuthenticationRandomCodeRepository {
     }
   }
 
-  async enviarSms(phone: string, code: string): Promise<void> {
-    try {
-      const repo = new EnviarSmsRepository(this.connectionHub);
-      const usecase = new EnviarSmsUsecase(repo);
-      await usecase.execute({ gateway: "vonage", destinatario: phone, mensagem: `Código de verificação: ${code}` });
-    } catch (error) {
-      console.error("Erro ao enviar sms: ", error);
-    }
+  async enviarSms(companyUuid: string, phone: string, mensagem: string): Promise<void> {
+    const repo = new EnviarSmsRepository(this.connectionHub);
+    const usecase = new EnviarSmsUsecase(repo);
+    await usecase.execute({ companyUuid, destinatario: phone, mensagem });
+  }
+
+  async empresaTemModuloServicos(companyUuid: string): Promise<boolean> {
+    const modulos = await new ModuloEmpresaRepository(this.connectionHub).listarModulos(companyUuid);
+    return modulos.includes("servicos");
+  }
+
+  async buscarNomeApp(companyUuid: string): Promise<string> {
+    const [config] = await this.connectionHub.database!.query(
+      `SELECT nome_app FROM servico_config WHERE company_uuid = $1 AND deleted_at IS NULL LIMIT 1`,
+      [companyUuid],
+    );
+    if (config?.nome_app) return config.nome_app;
+    const [empresa] = await this.connectionHub.database!.query(`SELECT name FROM auth_companies WHERE uuid = $1`, [companyUuid]);
+    return empresa?.name ?? "Kehila";
+  }
+
+  // Limites de SMS por telefone: 1 a cada 60 s e no máximo 5 por hora. Reserva o envio quando permitido.
+  async reservarEnvioSms(companyUuid: string, telefone: string): Promise<void> {
+    const cache = this.connectionHub.cache!;
+    const keyUltimo = `auth_sms_ultimo:${companyUuid}:${telefone}`;
+    const keyLimite = `auth_sms_limite:${companyUuid}:${telefone}`;
+    if (await cache.findKey(keyUltimo)) throw new ApiError("Aguarde para pedir um novo código", 429);
+
+    const agora = Date.now();
+    const contador = (await cache.findKey(keyLimite)) as { total: number; inicio: number } | null;
+    if (contador && contador.total >= SMS_MAX_POR_HORA) throw new ApiError("Aguarde para pedir um novo código", 429);
+
+    const inicio = contador?.inicio ?? agora;
+    const restante = Math.max(1, Math.ceil((inicio + SMS_JANELA_SEGUNDOS * 1000 - agora) / 1000));
+    await cache.saveObject(keyLimite, { total: (contador?.total ?? 0) + 1, inicio }, restante);
+    await cache.saveObject(keyUltimo, { em: agora }, SMS_INTERVALO_SEGUNDOS);
   }
 }

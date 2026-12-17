@@ -34,7 +34,7 @@ export class NotificacaoController {
   @Post("enviar-sms")
   async enviarSms(@Req() req: Request | any, @Body() body: any, @Res() res: Response) {
     const input = {
-      gateway: body.gateway,
+      companyUuid: req.companyUuid,
       destinatario: body.destinatario,
       mensagem: body.mensagem,
     };

@@ -7,6 +7,9 @@ import { ApiJwt } from "src/@modules/shared/apiJwt";
 import { GenerateTokenAuthenticationRandomCodeRepository } from "../generateTokenAuthenticationRandomCodeRepository";
 import { GerarTokenAuthenticationUsecase } from "../gerarTokenAuthentication.usecase";
 
+jest.mock("@vonage/server-sdk", () => ({ Vonage: jest.fn() }));
+jest.mock("@vonage/messages", () => ({ Channels: { SMS: "sms" } }));
+
 const companyUuid = "c708be52-396c-49f4-8942-edb513af6b10";
 const userUuid = "353ac8ac-09aa-48f1-8c38-c057698b3d12";
 const username = "nomeUsuario";
