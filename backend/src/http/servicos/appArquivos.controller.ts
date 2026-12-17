@@ -2,7 +2,6 @@ import { Body, Controller, Get, Param, Post, Req, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { ArquivosService } from "src/@modules/servicos/arquivos/arquivos.service";
 import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
-import { ehExterno } from "../middleware/perfil.middleware";
 import { pessoaDoReq } from "./pessoaDoReq";
 
 @Controller("servicos/app/arquivos")
@@ -38,7 +37,8 @@ export class AppArquivosController {
 
   @Get(":uuid/url")
   async url(@Req() req: any, @Param("uuid") uuid: string, @Res() res: Response) {
-    const interno = !ehExterno(req);
+    // Equipe = usuário com cargo na empresa. Qualquer outro (externo ou sem role) é tratado como não interno.
+    const interno = !!req.userPosition;
     const pessoa = interno ? await this.pessoas.porUsuario(req.companyUuid, req.userUuid) : await pessoaDoReq(req, this.pessoas);
     return res.status(200).json(await this.arquivos.urlLeitura({ companyUuid: req.companyUuid, pessoaUuid: pessoa?.uuid ?? null, interno }, uuid));
   }

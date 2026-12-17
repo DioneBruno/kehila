@@ -140,7 +140,7 @@ export class ArquivosRepository {
         WHERE p.uuid = $1 AND p.company_uuid = $2 AND p.deleted_at IS NULL
           AND (p.cliente_uuid = $3
                OR EXISTS (SELECT 1 FROM servico_avisos a
-                            JOIN servico_prestadores pr ON pr.uuid = a.prestador_uuid AND pr.deleted_at IS NULL
+                            JOIN servico_prestadores pr ON pr.uuid = a.prestador_uuid AND pr.deleted_at IS NULL AND pr.status = 'aprovado'
                            WHERE a.pedido_uuid = p.uuid AND a.deleted_at IS NULL AND a.liberar_em <= now() AND pr.pessoa_uuid = $3)
                OR EXISTS (SELECT 1 FROM servico_conversas c
                             JOIN servico_prestadores pr ON pr.uuid = c.prestador_uuid AND pr.deleted_at IS NULL

@@ -284,6 +284,20 @@ describe("arquivos (mídia): limites e acesso", () => {
       expect((await service.urlLeitura(ctx(A, P_SEM), uuid)).url).toMatch(/^get:/);
     });
 
+    test("prestador suspenso: aviso liberado não dá acesso (404); conversa em andamento continua dando", async () => {
+      const uuid = await arquivoConfirmado();
+      await dataSource.query(`UPDATE servico_prestadores SET status = 'suspenso' WHERE uuid = $1`, [PRESTADOR_OK]);
+      await dataSource.query(`INSERT INTO servico_avisos (uuid, company_uuid, pedido_uuid, prestador_uuid, liberar_em) VALUES ($1, $2, $3, $4, now() - interval '1 hour')`, [
+        AVISO_SEM,
+        A,
+        PEDIDO,
+        PRESTADOR_OK,
+      ]);
+      expect((await erro(() => service.urlLeitura(ctx(A, P_OK), uuid)))?.status).toBe(404);
+      await dataSource.query(`INSERT INTO servico_conversas (uuid, company_uuid, pedido_uuid, prestador_uuid) VALUES ($1, $2, $3, $4)`, [CONVERSA, A, PEDIDO, PRESTADOR_OK]);
+      expect((await service.urlLeitura(ctx(A, P_OK), uuid)).url).toMatch(/^get:/);
+    });
+
     test("mensagem: só participantes; portfólio: qualquer pessoa da empresa; interno: sempre", async () => {
       await dataSource.query(`INSERT INTO servico_conversas (uuid, company_uuid, pedido_uuid, prestador_uuid) VALUES ($1, $2, $3, $4)`, [CONVERSA, A, PEDIDO, PRESTADOR_OK]);
       const msg = await service.solicitar(ctx(A, P_OK), { donoTipo: "mensagem", donoUuid: CONVERSA, midia: "foto", mime: "image/jpeg", tamanhoBytes: 1000 });
