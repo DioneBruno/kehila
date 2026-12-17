@@ -5,11 +5,35 @@ import { ConfigServicos } from "src/@modules/servicos/config/configServicos";
 import { ConfigServicosRepository } from "src/@modules/servicos/config/config.repository";
 import { DominioMiddleware } from "../middleware/dominio.middleware";
 import { ModuloServicosMiddleware } from "../middleware/modulo.middleware";
+import { JwtAuthMiddleware } from "../middleware/jwtAuth.middleware";
+import { InternoMiddleware } from "../middleware/perfil.middleware";
 import { PublicoController } from "./publico.controller";
+import { PainelCadastrosController } from "./painelCadastros.controller";
+import { CategoriasRepository } from "src/@modules/servicos/categorias/categorias.repository";
+import {
+  AlterarCategoriaUsecase,
+  DeletarCategoriaUsecase,
+  IncluirCategoriaUsecase,
+  ListarCategoriasUsecase,
+} from "src/@modules/servicos/categorias/categorias.usecases";
+import { PlanosRepository } from "src/@modules/servicos/planos/planos.repository";
+import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "src/@modules/servicos/planos/planos.usecases";
 
 @Module({
-  controllers: [PublicoController],
+  controllers: [PublicoController, PainelCadastrosController],
   providers: [
+    { provide: CategoriasRepository, useFactory: (hub: ConnectionHub) => new CategoriasRepository(hub), inject: [ConnectionHub] },
+    ...[ListarCategoriasUsecase, IncluirCategoriaUsecase, AlterarCategoriaUsecase, DeletarCategoriaUsecase].map((Usecase) => ({
+      provide: Usecase,
+      useFactory: (repository: CategoriasRepository) => new Usecase(repository),
+      inject: [CategoriasRepository],
+    })),
+    { provide: PlanosRepository, useFactory: (hub: ConnectionHub) => new PlanosRepository(hub), inject: [ConnectionHub] },
+    ...[ListarPlanosUsecase, IncluirPlanoUsecase, AlterarPlanoUsecase, DeletarPlanoUsecase].map((Usecase) => ({
+      provide: Usecase,
+      useFactory: (repository: PlanosRepository) => new Usecase(repository),
+      inject: [PlanosRepository],
+    })),
     { provide: ConfigServicosRepository, useFactory: (hub: ConnectionHub) => new ConfigServicosRepository(hub), inject: [ConnectionHub] },
     {
       provide: ConfigServicos,
@@ -21,7 +45,7 @@ import { PublicoController } from "./publico.controller";
 export class ServicosModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
-    // Task seguinte: /servicos/app (JwtAuthMiddleware + ModuloServicosMiddleware)
-    // e /servicos/painel (JwtAuthMiddleware + InternoMiddleware + ModuloServicosMiddleware).
+    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController);
+    // Task seguinte: /servicos/app (JwtAuthMiddleware + ModuloServicosMiddleware).
   }
 }
