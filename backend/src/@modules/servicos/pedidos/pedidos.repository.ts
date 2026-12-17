@@ -171,7 +171,7 @@ export class PedidosRepository {
    * Regra central: o pedido só existe para o prestador com aviso liberado (`liberar_em <= now()`), prestador `aprovado`
    * e pedido `aberto`. Vale para a lista e para o detalhe.
    */
-  private static readonly DISPONIVEL = `
+  static readonly DISPONIVEL = `
       FROM servico_pedidos p
       JOIN servico_avisos a ON a.pedido_uuid = p.uuid AND a.company_uuid = p.company_uuid AND a.deleted_at IS NULL AND a.liberar_em <= now()
       JOIN servico_prestadores pr ON pr.uuid = a.prestador_uuid AND pr.company_uuid = p.company_uuid AND pr.deleted_at IS NULL AND pr.status = 'aprovado'

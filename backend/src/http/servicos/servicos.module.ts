@@ -53,8 +53,20 @@ import {
   ListarTrabalhosPrestadorUsecase,
 } from "src/@modules/servicos/pedidos/consultasPedido.usecases";
 
+import { AppConversasController } from "./appConversas.controller";
+import { ConversasRepository } from "src/@modules/servicos/conversas/conversas.repository";
+import { EmailAgrupado } from "src/@modules/servicos/conversas/emailAgrupado";
+import { NotificarMensagem } from "src/@modules/servicos/conversas/notificarMensagem";
+import {
+  EnviarMensagemUsecase,
+  IniciarInteresseUsecase,
+  ListarConversasUsecase,
+  ListarMensagensUsecase,
+  MarcarLidasUsecase,
+} from "src/@modules/servicos/conversas/conversas.usecases";
+
 @Module({
-  controllers: [PublicoController, PainelCadastrosController, PainelPrestadoresController, AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController],
+  controllers: [PublicoController, PainelCadastrosController, PainelPrestadoresController, AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController],
   providers: [
     ServicosCron,
     // A Task 13 troca pela implementação com socket.
@@ -65,6 +77,25 @@ import {
       useFactory: (r: PedidosRepository) => new Usecase(r),
       inject: [PedidosRepository],
     })),
+    { provide: ConversasRepository, useFactory: (hub: ConnectionHub) => new ConversasRepository(hub), inject: [ConnectionHub] },
+    {
+      provide: NotificarMensagem,
+      useFactory: (hub: ConnectionHub, config: ConfigServicos, n: ServicosNotificador) =>
+        new NotificarMensagem(n, new EmailAgrupado(hub, new EnviarEmailUsecase(new EnviarEmailRepository(hub)), config)),
+      inject: [ConnectionHub, ConfigServicos, "ServicosNotificador"],
+    },
+    ...[IniciarInteresseUsecase, EnviarMensagemUsecase].map((Usecase) => ({
+      provide: Usecase,
+      useFactory: (r: ConversasRepository, n: NotificarMensagem) => new Usecase(r, n),
+      inject: [ConversasRepository, NotificarMensagem],
+    })),
+    { provide: ListarMensagensUsecase, useFactory: (r: ConversasRepository) => new ListarMensagensUsecase(r), inject: [ConversasRepository] },
+    { provide: ListarConversasUsecase, useFactory: (r: ConversasRepository) => new ListarConversasUsecase(r, new ConnectionStorageAwsS3()), inject: [ConversasRepository] },
+    {
+      provide: MarcarLidasUsecase,
+      useFactory: (r: ConversasRepository, n: ServicosNotificador) => new MarcarLidasUsecase(r, n),
+      inject: [ConversasRepository, "ServicosNotificador"],
+    },
     { provide: AvisosRepository, useFactory: (hub: ConnectionHub) => new AvisosRepository(hub), inject: [ConnectionHub] },
     {
       provide: EnviarAvisosUsecase,
@@ -145,6 +176,6 @@ export class ServicosModule implements NestModule {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
     consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController);
     // Externo permitido: sem InternoMiddleware.
-    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController);
+    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController);
   }
 }
