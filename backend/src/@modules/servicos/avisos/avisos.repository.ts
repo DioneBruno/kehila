@@ -28,11 +28,12 @@ export class AvisosRepository {
   }
 
   /**
-   * Numa transação, trava (`FOR UPDATE SKIP LOCKED`) até `lote` avisos vencidos e ainda não enviados.
-   * Os de pedido que saiu de `aberto` são descartados (`enviado_em = agora`, sem canal); para os demais chama `enviar`
-   * e grava o resultado. Devolve os avisos que realmente saíram. `companyUuid` restringe a uma empresa (o cron não usa).
+   * Numa transação curta, trava (`FOR UPDATE SKIP LOCKED`) até `lote` avisos vencidos e ainda não enviados e já os marca
+   * `enviado_em = agora` (reivindica: nenhuma outra execução os pega, e nunca há segunda tentativa). Os de pedido que saiu
+   * de `aberto` são descartados (sem canal). Devolve os reivindicados para envio, feito fora da transação.
+   * `empresas` restringe a essas empresas (o cron não usa).
    */
-  async processarVencidos(agora: Date, lote: number, enviar: (a: AvisoPendente) => Promise<ResultadoEnvio>, companyUuid?: string): Promise<AvisoPendente[]> {
+  async reivindicar(agora: Date, lote: number, empresas?: string[]): Promise<AvisoPendente[]> {
     return this.hub.database!.transaction(async (m) => {
       const linhas = await m.query(
         `SELECT a.uuid, a.company_uuid, a.pedido_uuid, p.status AS pedido_status, pe.uuid AS pessoa_uuid, pe.telefone, pe.email,
@@ -43,19 +44,17 @@ export class AvisosRepository {
            JOIN servico_prestadores pr ON pr.uuid = a.prestador_uuid AND pr.company_uuid = a.company_uuid AND pr.status = 'aprovado' AND pr.deleted_at IS NULL
            JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = a.company_uuid AND pe.deleted_at IS NULL
           WHERE a.liberar_em <= $1 AND a.enviado_em IS NULL AND a.deleted_at IS NULL AND p.deleted_at IS NULL
-            AND ($3::uuid IS NULL OR a.company_uuid = $3)
+            AND ($3::uuid[] IS NULL OR a.company_uuid = ANY($3::uuid[]))
           ORDER BY a.liberar_em
           LIMIT $2
           FOR UPDATE OF a SKIP LOCKED`,
-        [agora, lote, companyUuid ?? null],
+        [agora, lote, empresas ?? null],
       );
-      const enviados: AvisoPendente[] = [];
-      for (const l of linhas) {
-        if (l.pedido_status !== "aberto") {
-          await m.query(`UPDATE servico_avisos SET enviado_em = $2, canal = NULL, updated_at = now() WHERE uuid = $1`, [l.uuid, agora]);
-          continue;
-        }
-        const aviso: AvisoPendente = {
+      if (!linhas.length) return [];
+      await m.query(`UPDATE servico_avisos SET enviado_em = $2, updated_at = now() WHERE uuid = ANY($1::uuid[])`, [linhas.map((l: any) => l.uuid), agora]);
+      return linhas
+        .filter((l: any) => l.pedido_status === "aberto")
+        .map((l: any): AvisoPendente => ({
           uuid: l.uuid,
           companyUuid: l.company_uuid,
           pedidoUuid: l.pedido_uuid,
@@ -64,12 +63,12 @@ export class AvisosRepository {
           email: l.email,
           categoria: l.categoria,
           bairro: l.bairro,
-        };
-        const r = await enviar(aviso);
-        await m.query(`UPDATE servico_avisos SET enviado_em = $2, canal = $3, erro = $4, updated_at = now() WHERE uuid = $1`, [l.uuid, agora, r.canal, r.erro]);
-        if (r.canal) enviados.push(aviso);
-      }
-      return enviados;
+        }));
     });
+  }
+
+  /** Grava o resultado do envio de um aviso já reivindicado. */
+  async registrar(companyUuid: string, uuid: string, r: ResultadoEnvio): Promise<void> {
+    await this.hub.database!.query(`UPDATE servico_avisos SET canal = $3, erro = $4, updated_at = now() WHERE uuid = $1 AND company_uuid = $2`, [uuid, companyUuid, r.canal, r.erro]);
   }
 }

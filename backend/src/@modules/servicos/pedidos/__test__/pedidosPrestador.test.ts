@@ -119,7 +119,7 @@ describe("pedidos para o prestador", () => {
     expect(d).toMatchObject({ bairro: "Centro", cidade: "São Paulo", uf: "SP", arquivos: [{ uuid: id(900), midia: "foto" }] });
     const texto = JSON.stringify(d);
     expect(texto).not.toContain("Rua Secreta");
-    expect(texto).not.toContain("123");
+    expect(Object.keys(d).sort()).toEqual(["arquivos", "bairro", "categoria", "cidade", "criadoEm", "descricao", "jaConversando", "quando", "titulo", "uf", "uuid"]);
     expect(texto).not.toContain("telefone");
   });
 

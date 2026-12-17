@@ -17,19 +17,37 @@ export class EnviarAvisosUsecase {
     private readonly notificador: ServicosNotificador,
   ) {}
 
-  async execute(agora: Date, lote = LOTE_AVISOS, companyUuid?: string): Promise<number> {
-    const nomes = new Map<string, string>();
-    const urls = new Map<string, string | null>();
+  async execute(agora: Date, lote = LOTE_AVISOS, soEmpresas?: string[]): Promise<number> {
+    const avisos = await this.repository.reivindicar(agora, lote, soEmpresas);
+    const empresas = new Map<string, Promise<{ nomeApp: string; url: string | null }>>();
+    const dadosDaEmpresa = (c: string) => {
+      if (!empresas.has(c)) empresas.set(c, Promise.all([this.config.layout(c), this.repository.urlApp(c)]).then(([l, url]) => ({ nomeApp: l.nomeApp, url })));
+      return empresas.get(c)!;
+    };
 
-    const enviados = await this.repository.processarVencidos(agora, lote, async (a) => {
-      if (!nomes.has(a.companyUuid)) nomes.set(a.companyUuid, (await this.config.layout(a.companyUuid)).nomeApp);
-      if (!urls.has(a.companyUuid)) urls.set(a.companyUuid, await this.repository.urlApp(a.companyUuid));
-      const url = urls.get(a.companyUuid);
-      return this.enviar(a, { nomeApp: nomes.get(a.companyUuid)!, categoria: a.categoria, bairro: a.bairro, link: url ? `${url}/pedidos/${a.pedidoUuid}` : null });
-    }, companyUuid);
-
-    for (const a of enviados) this.notificador.emitirParaPessoa(a.companyUuid, a.pessoaUuid, "pedido:liberado", { pedidoUuid: a.pedidoUuid });
-    return enviados.length;
+    let enviados = 0;
+    for (const a of avisos) {
+      let resultado: ResultadoEnvio;
+      try {
+        const { nomeApp, url } = await dadosDaEmpresa(a.companyUuid);
+        resultado = await this.enviar(a, { nomeApp, categoria: a.categoria, bairro: a.bairro, link: url ? `${url}/pedidos/${a.pedidoUuid}` : null });
+      } catch (e: any) {
+        resultado = { canal: null, erro: `aviso: ${e?.message ?? e}`.slice(0, 500) };
+      }
+      try {
+        await this.repository.registrar(a.companyUuid, a.uuid, resultado);
+      } catch (e: any) {
+        console.error("[servicos] falha ao registrar aviso", e?.message ?? e);
+      }
+      if (!resultado.canal) continue;
+      enviados++;
+      try {
+        this.notificador.emitirParaPessoa(a.companyUuid, a.pessoaUuid, "pedido:liberado", { pedidoUuid: a.pedidoUuid });
+      } catch (e: any) {
+        console.error("[servicos] falha ao emitir pedido:liberado", e?.message ?? e);
+      }
+    }
+    return enviados;
   }
 
   private async enviar(a: AvisoPendente, dados: Parameters<typeof textoSmsAviso>[0]): Promise<ResultadoEnvio> {
