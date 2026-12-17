@@ -72,9 +72,10 @@ describe("pedidos do cliente", () => {
     );
   }
 
+  let contadorConversa = 0;
   async function pedidoComConversa(prestador = PR.ouro) {
     const { uuid } = await criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "Preciso", endereco: endereco() });
-    const conversa = id(900 + Math.floor(Math.random() * 90));
+    const conversa = id(900 + ++contadorConversa);
     await dataSource.query(`INSERT INTO servico_conversas (uuid, company_uuid, pedido_uuid, prestador_uuid, status) VALUES ($1, $2, $3, $4, 'ativa')`, [conversa, A, uuid, prestador]);
     return { uuid, conversa };
   }
