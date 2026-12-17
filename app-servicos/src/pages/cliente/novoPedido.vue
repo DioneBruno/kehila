@@ -1,0 +1,279 @@
+<template>
+  <q-page class="pagina">
+    <div class="row items-center q-mb-sm">
+      <q-btn flat round icon="arrow_back" aria-label="Voltar" @click="voltar" />
+      <div class="text-h6">Pedir um serviço</div>
+    </div>
+
+    <q-stepper v-model="passo" vertical flat animated color="primary" class="bg-transparent">
+      <q-step :name="1" title="Que serviço você precisa?" icon="category" :done="passo > 1">
+        <div v-if="carregandoCategorias" class="text-center q-pa-md"><q-spinner color="primary" size="28px" /></div>
+        <div v-else-if="!categorias.length" class="text-grey-7">Nenhuma categoria disponível no momento.</div>
+        <div v-else class="row q-col-gutter-sm">
+          <div v-for="c in categorias" :key="c.uuid" class="col-6">
+            <q-btn
+              :outline="categoriaUuid !== c.uuid"
+              :unelevated="categoriaUuid === c.uuid"
+              color="primary"
+              no-caps
+              stack
+              class="full-width categoria"
+              @click="escolherCategoria(c.uuid)"
+            >
+              <q-icon :name="c.icone || 'build'" size="32px" class="q-mb-xs" />
+              <span class="text-body2">{{ c.nome }}</span>
+            </q-btn>
+          </div>
+        </div>
+      </q-step>
+
+      <q-step :name="2" title="Conte o que você precisa" icon="mic" :done="passo > 2">
+        <div class="column q-gutter-y-md">
+          <q-input v-model="descricao" outlined type="textarea" autogrow label="Descreva o serviço (opcional se enviar áudio ou foto)" maxlength="5000" />
+
+          <div>
+            <div class="text-subtitle2 q-mb-xs">Áudio</div>
+            <gravador-audio
+              v-if="limites"
+              :max-segundos="limites.audioMaxSeg"
+              rotulo="Gravar um áudio"
+              rotulo-usar="Usar este áudio"
+              :desativado="quantidade('audio') >= limites.pedidoMaxAudios"
+              @pronto="adicionar"
+            />
+            <div v-if="limites" class="text-caption text-grey-7 q-mt-xs">
+              Até {{ limites.pedidoMaxAudios }} áudios, de no máximo {{ formatarSegundos(limites.audioMaxSeg) }} (minutos:segundos) cada.
+            </div>
+          </div>
+
+          <div>
+            <div class="text-subtitle2 q-mb-xs">Fotos e vídeos</div>
+            <captura-midia
+              :limites="limites"
+              :desativado-foto="!!limites && quantidade('foto') >= limites.pedidoMaxFotos"
+              :desativado-video="!!limites && quantidade('video') >= limites.pedidoMaxVideos"
+              @pronto="adicionar"
+            />
+            <div v-if="limites" class="text-caption text-grey-7 q-mt-xs">
+              Até {{ limites.pedidoMaxFotos }} fotos e {{ limites.pedidoMaxVideos }} vídeos de {{ limites.videoMaxSeg }} segundos.
+            </div>
+          </div>
+
+          <div v-if="!limites && !carregandoLimites" class="text-negative text-caption">
+            Não foi possível carregar as regras de envio de arquivos.
+            <q-btn flat dense no-caps color="primary" label="Tentar de novo" @click="carregarLimites" />
+          </div>
+
+          <q-list v-if="midias.length" bordered separator class="bg-white rounded-borders">
+            <q-item v-for="m in midias" :key="m.id">
+              <q-item-section avatar>
+                <q-avatar rounded size="48px" color="grey-3">
+                  <img v-if="m.midia === 'foto'" :src="m.previewUrl" alt="" />
+                  <q-icon v-else :name="m.midia === 'video' ? 'videocam' : 'mic'" />
+                </q-avatar>
+              </q-item-section>
+              <q-item-section>
+                <q-item-label>{{ rotuloMidia(m) }}</q-item-label>
+                <q-item-label v-if="m.estado === 'enviando'" caption><q-linear-progress indeterminate color="primary" class="q-mt-xs" /></q-item-label>
+                <q-item-label v-else-if="m.estado === 'enviado'" caption class="text-positive">Enviado</q-item-label>
+                <q-item-label v-else-if="m.estado === 'erro'" caption class="text-negative">{{ m.erro }}</q-item-label>
+              </q-item-section>
+              <q-item-section side>
+                <q-btn flat round icon="delete" color="grey-7" aria-label="Remover" :disable="enviando" @click="remover(m)" />
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </div>
+
+        <q-stepper-navigation class="row q-gutter-x-sm">
+          <q-btn color="primary" unelevated no-caps label="Continuar" class="botao-grande" @click="irParaPasso3" />
+          <q-btn flat no-caps color="primary" label="Voltar" @click="passo = 1" />
+        </q-stepper-navigation>
+      </q-step>
+
+      <q-step :name="3" title="Onde e quando" icon="place">
+        <q-form class="column q-gutter-y-md" @submit.prevent="enviar">
+          <seletor-cidade v-model="cidade" :rules="[(v: unknown) => !!v || 'Escolha a cidade']" />
+          <q-input v-model="endereco.bairro" outlined label="Bairro" :rules="[(v: string) => !!v?.trim() || 'Informe o bairro']" lazy-rules />
+          <q-input v-model="endereco.logradouro" outlined label="Rua (opcional)" />
+          <div class="row q-col-gutter-sm">
+            <div class="col-5"><q-input v-model="endereco.numero" outlined label="Número" /></div>
+            <div class="col-7"><q-input v-model="endereco.complemento" outlined label="Complemento" /></div>
+          </div>
+          <q-input v-model="endereco.cep" outlined label="CEP (opcional)" inputmode="numeric" mask="#####-###" unmasked-value />
+
+          <div>
+            <div class="text-subtitle2 q-mb-xs">Quando você precisa?</div>
+            <div class="row q-gutter-xs q-mb-sm">
+              <q-chip
+                v-for="opcao in OPCOES_QUANDO"
+                :key="opcao"
+                clickable
+                :outline="quando !== opcao"
+                color="primary"
+                :text-color="quando === opcao ? 'white' : 'primary'"
+                :label="opcao"
+                @click="quando = opcao"
+              />
+            </div>
+            <q-input v-model="quando" outlined label="Ou escreva (ex.: sexta de manhã)" maxlength="60" />
+          </div>
+
+          <q-btn type="submit" color="primary" unelevated no-caps label="Enviar pedido" class="botao-grande" :loading="enviando" />
+          <q-btn flat no-caps color="primary" label="Voltar" :disable="enviando" @click="passo = 2" />
+        </q-form>
+      </q-step>
+    </q-stepper>
+  </q-page>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { Notify } from "quasar";
+import { useRouter } from "vue-router";
+import CapturaMidia from "components/CapturaMidia.vue";
+import GravadorAudio from "components/GravadorAudio.vue";
+import SeletorCidade from "components/SeletorCidade.vue";
+import { enviarArquivo } from "src/@modules/servicos/arquivo.http";
+import type { MidiaPendente } from "src/@modules/servicos/arquivo.http";
+import { categoriaHttp } from "src/@modules/servicos/categoria.http";
+import type { Categoria } from "src/@modules/servicos/categoria.http";
+import type { Cidade } from "src/@modules/servicos/cidade.http";
+import { formatarSegundos, liberarMidia } from "src/@modules/servicos/midia";
+import { pedidoHttp } from "src/@modules/servicos/pedido.http";
+import { useMarcaStore } from "src/stores/marca";
+import { useSessaoStore } from "src/stores/sessao";
+
+const OPCOES_QUANDO = ["Hoje", "Esta semana", "Sem pressa"];
+
+const router = useRouter();
+const marca = useMarcaStore();
+const sessao = useSessaoStore();
+
+const passo = ref(1);
+const categorias = ref<Categoria[]>([]);
+const carregandoCategorias = ref(true);
+const carregandoLimites = ref(false);
+const categoriaUuid = ref("");
+const descricao = ref("");
+const midias = ref<MidiaPendente[]>([]);
+const quando = ref("");
+const enviando = ref(false);
+
+const limites = computed(() => marca.limites);
+
+// Endereço pré-preenchido com o do perfil.
+const p = sessao.pessoa;
+const endereco = reactive({
+  cep: p?.cep ?? "",
+  logradouro: p?.logradouro ?? "",
+  numero: p?.numero ?? "",
+  complemento: p?.complemento ?? "",
+  bairro: p?.bairro ?? "",
+});
+const cidade = ref<Cidade | null>(p?.cidadeIbge && p.cidade && p.uf ? { ibge: Number(p.cidadeIbge), nome: p.cidade, uf: p.uf } : null);
+
+async function carregarLimites() {
+  carregandoLimites.value = true;
+  await marca.garantirLimites();
+  carregandoLimites.value = false;
+}
+
+onMounted(async () => {
+  void carregarLimites();
+  try {
+    categorias.value = await categoriaHttp.listar();
+  } catch {
+    // o erro já foi mostrado
+  } finally {
+    carregandoCategorias.value = false;
+  }
+});
+
+onBeforeUnmount(() => midias.value.forEach(liberarMidia));
+
+function escolherCategoria(uuid: string) {
+  categoriaUuid.value = uuid;
+  passo.value = 2;
+}
+
+function quantidade(tipo: MidiaPendente["midia"]) {
+  return midias.value.filter((m) => m.midia === tipo).length;
+}
+
+function adicionar(m: MidiaPendente) {
+  midias.value.push(m);
+}
+
+function remover(m: MidiaPendente) {
+  liberarMidia(m);
+  midias.value = midias.value.filter((x) => x.id !== m.id);
+}
+
+function rotuloMidia(m: MidiaPendente) {
+  if (m.midia === "foto") return "Foto";
+  const duracao = m.duracao ? ` (${formatarSegundos(m.duracao)})` : "";
+  return `${m.midia === "video" ? "Vídeo" : "Áudio"}${duracao}`;
+}
+
+function irParaPasso3() {
+  if (!descricao.value.trim() && !midias.value.length) {
+    Notify.create({ type: "warning", message: "Conte o que precisa por texto, áudio ou foto", position: "bottom" });
+    return;
+  }
+  passo.value = 3;
+}
+
+function voltar() {
+  if (passo.value > 1) passo.value -= 1;
+  else void router.back();
+}
+
+async function enviar() {
+  if (!cidade.value || !categoriaUuid.value) return;
+  enviando.value = true;
+  try {
+    // Os arquivos vão antes: o pedido leva só os uuids já confirmados. Quem já foi enviado não é reenviado numa nova tentativa.
+    for (const m of midias.value) {
+      if (m.estado === "enviado") continue;
+      m.estado = "enviando";
+      m.erro = undefined;
+      try {
+        m.uuid = await enviarArquivo(m, "pedido", null);
+        m.estado = "enviado";
+      } catch (e: any) {
+        m.estado = "erro";
+        m.erro = e?.response?.data?.message || e?.message || "Não foi possível enviar.";
+        throw e;
+      }
+    }
+    const { uuid } = await pedidoHttp.criar({
+      categoriaUuid: categoriaUuid.value,
+      ...(descricao.value.trim() ? { descricao: descricao.value.trim() } : {}),
+      ...(quando.value.trim() ? { quando: quando.value.trim() } : {}),
+      endereco: {
+        bairro: endereco.bairro.trim(),
+        cidadeIbge: cidade.value.ibge,
+        ...(endereco.cep ? { cep: endereco.cep } : {}),
+        ...(endereco.logradouro.trim() ? { logradouro: endereco.logradouro.trim() } : {}),
+        ...(endereco.numero.trim() ? { numero: endereco.numero.trim() } : {}),
+        ...(endereco.complemento.trim() ? { complemento: endereco.complemento.trim() } : {}),
+      },
+      arquivosUuids: midias.value.map((m) => m.uuid as string),
+    });
+    Notify.create({ type: "positive", message: "Pedido enviado! Os prestadores já foram avisados.", position: "bottom" });
+    await router.replace({ name: "pedido", params: { uuid } });
+  } catch (e: any) {
+    // Falha de API já mostrou a mensagem; falha de rede no envio do arquivo vem como Error simples.
+    if (!e?.isAxiosError) Notify.create({ type: "negative", message: e?.message || "Não foi possível enviar o pedido.", position: "bottom" });
+  } finally {
+    enviando.value = false;
+  }
+}
+</script>
+
+<style scoped>
+.categoria {
+  min-height: 92px;
+}
+</style>

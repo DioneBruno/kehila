@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { setCssVar } from "quasar";
 import { servicosHttp } from "src/@modules/http/servicos.http";
+import type { Limites } from "src/@modules/http/servicos.http";
 import { urlApi } from "src/@modules/http/urlApi";
 
 const NOME_PADRAO = "Serviços";
@@ -30,6 +31,7 @@ export const useMarcaStore = defineStore("marca", {
     nomeApp: NOME_PADRAO,
     corPrimaria: null as string | null,
     iconeUrl: null as string | null,
+    limites: null as Limites | null,
   }),
 
   actions: {
@@ -40,12 +42,24 @@ export const useMarcaStore = defineStore("marca", {
         this.nomeApp = layout.nomeApp || NOME_PADRAO;
         this.corPrimaria = layout.corPrimaria || null;
         this.iconeUrl = layout.iconeUrl ?? null;
+        this.limites = layout.limites ?? null;
       } catch {
         this.nomeApp = NOME_PADRAO;
         this.corPrimaria = null;
         this.iconeUrl = null;
       }
       this.aplicar();
+    },
+
+    /** Os limites de mídia só existem se o layout carregou; tenta de novo quando uma tela precisa deles. */
+    async garantirLimites(): Promise<Limites | null> {
+      if (this.limites) return this.limites;
+      try {
+        this.limites = (await servicosHttp.layout()).limites ?? null;
+      } catch {
+        this.limites = null;
+      }
+      return this.limites;
     },
 
     aplicar() {

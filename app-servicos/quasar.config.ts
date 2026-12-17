@@ -54,7 +54,7 @@ export default defineConfig((/* ctx */) => {
 
     framework: {
       config: {},
-      plugins: ["Notify", "Loading"],
+      plugins: ["Notify", "Loading", "Dialog"],
     },
 
     animations: [],

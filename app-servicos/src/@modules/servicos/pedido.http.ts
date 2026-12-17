@@ -1,0 +1,96 @@
+import AxiosAdapter from "../http/axiosAdapter";
+import type { Midia } from "./arquivo.http";
+
+const http = new AxiosAdapter();
+
+export type PedidoStatus = "aberto" | "contratado" | "finalizado" | "avaliado" | "nao_realizado" | "cancelado" | "expirado";
+
+export interface EnderecoPedido {
+  cep: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  cidadeIbge: string;
+}
+
+export interface PedidoResumo {
+  uuid: string;
+  titulo: string;
+  status: PedidoStatus;
+  quando: string | null;
+  categoriaNome: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  criadoEm: string;
+  expiraEm: string;
+  conversasQtd: number;
+  naoLidas: number;
+}
+
+export interface Interessado {
+  prestadorUuid: string;
+  nome: string;
+  fotoUrl: string | null;
+  notaMedia: number | null;
+  avaliacoesQtd: number;
+  conversaUuid: string;
+}
+
+export interface PedidoDetalhe {
+  pedido: {
+    uuid: string;
+    titulo: string;
+    descricao: string | null;
+    quando: string | null;
+    status: PedidoStatus;
+    categoriaUuid: string;
+    categoriaNome: string;
+    endereco: EnderecoPedido;
+    prestadorContratadoUuid: string | null;
+    criadoEm: string;
+    contratadoEm: string | null;
+    finalizadoEm: string | null;
+    canceladoEm: string | null;
+    expiraEm: string;
+  };
+  arquivos: { uuid: string; midia: Midia; duracaoSegundos: number | null }[];
+  interessados: Interessado[];
+}
+
+export interface Contato {
+  nome: string;
+  telefone: string;
+  whatsappUrl?: string;
+}
+
+export interface NovoPedidoInput {
+  categoriaUuid: string;
+  descricao?: string;
+  quando?: string;
+  endereco: {
+    cep?: string;
+    logradouro?: string;
+    numero?: string;
+    complemento?: string;
+    bairro: string;
+    cidadeIbge: number;
+  };
+  arquivosUuids: string[];
+}
+
+const base = "/servicos/app/pedidos";
+
+export const pedidoHttp = {
+  criar: (input: NovoPedidoInput): Promise<{ uuid: string }> => http.post(base, input),
+  meus: (silencioso = false): Promise<PedidoResumo[]> => http.get(`${base}/meus`, { silencioso }),
+  detalhe: (uuid: string, silencioso = false): Promise<PedidoDetalhe> => http.get(`${base}/${uuid}`, { silencioso }),
+  cancelar: (uuid: string) => http.post(`${base}/${uuid}/cancelar`, {}),
+  contratar: (uuid: string, prestadorUuid: string) => http.post(`${base}/${uuid}/contratar`, { prestadorUuid }),
+  contato: (uuid: string): Promise<Contato> => http.get(`${base}/${uuid}/contato`),
+  avaliar: (uuid: string, nota: number, comentario: string) => http.post(`${base}/${uuid}/avaliar`, { nota, comentario }),
+  naoRealizado: (uuid: string, relato: string) => http.post(`${base}/${uuid}/nao-realizado`, { relato }),
+};

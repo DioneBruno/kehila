@@ -4,7 +4,7 @@
       <router-view />
     </q-page-container>
 
-    <q-footer elevated class="bg-white text-grey-8">
+    <q-footer v-if="!$route.meta.semAbas" elevated class="bg-white text-grey-8">
       <q-tabs
         no-caps
         dense
@@ -13,7 +13,7 @@
         indicator-color="primary"
         class="text-grey-7"
       >
-        <q-route-tab v-for="aba in abas" :key="aba.nome" :to="{ name: aba.nome }" :icon="aba.icone" :label="aba.rotulo" exact />
+        <q-route-tab v-for="aba in abas" :key="aba.nome" :to="{ name: aba.nome }" :icon="aba.icone" :label="aba.rotulo" :exact="aba.nome === 'inicio'" />
       </q-tabs>
     </q-footer>
   </q-layout>

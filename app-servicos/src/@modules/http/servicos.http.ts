@@ -2,10 +2,24 @@ import AxiosAdapter from "./axiosAdapter";
 
 const http = new AxiosAdapter();
 
+/** Limites de mídia vindos do backend (`layout.limites`); o app nunca fixa esses valores. */
+export interface Limites {
+  pedidoMaxFotos: number;
+  pedidoMaxVideos: number;
+  pedidoMaxAudios: number;
+  fotoMaxMb: number;
+  videoMaxMb: number;
+  videoMaxSeg: number;
+  audioMaxMb: number;
+  audioMaxSeg: number;
+  portfolioMaxFotos: number;
+}
+
 export interface Layout {
   nomeApp: string;
   corPrimaria: string;
   iconeUrl: string | null;
+  limites?: Limites;
 }
 
 export interface Pessoa {
@@ -14,6 +28,14 @@ export interface Pessoa {
   telefone: string;
   email: string | null;
   tipo: "PF" | "PJ";
+  cep: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
+  cidadeIbge: string | null;
   ehCliente: boolean;
   ehPrestador: boolean;
 }
@@ -21,6 +43,21 @@ export interface Pessoa {
 export interface Eu {
   pessoa: Pessoa;
   prestador: Record<string, any> | null;
+}
+
+export interface EnderecoPerfil {
+  cep: string;
+  logradouro: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  cidadeIbge: number | null;
+}
+
+export interface PerfilInput {
+  nome: string;
+  email: string;
+  endereco: EnderecoPerfil;
 }
 
 export interface TokenResposta {
@@ -39,6 +76,7 @@ export const servicosHttp = {
   layout: (): Promise<Layout> => http.get("/servicos/publico/layout", { silencioso: true }),
   cadastrar: (input: CadastroInput): Promise<{ telefone: string }> => http.post("/servicos/publico/cadastro", input),
   eu: (silencioso = false): Promise<Eu> => http.get("/servicos/app/eu", { silencioso }),
+  alterarEu: (input: PerfilInput): Promise<{ pessoa: Pessoa }> => http.patch("/servicos/app/eu", input),
   pedirCodigo: (username: string) => http.post("/random-code-authentication/generate", { username }),
   validarCodigo: (username: string, code: string): Promise<TokenResposta> =>
     http.post("/random-code-authentication/validate", { username, code, trustDevice: true }),

@@ -5,13 +5,20 @@ import type { Eu, Pessoa } from "src/@modules/http/servicos.http";
 
 export type Modo = "cliente" | "prestador";
 
+interface EstadoSessao {
+  token: string | null;
+  pessoa: Pessoa | null;
+  prestador: Eu["prestador"];
+  modo: Modo;
+}
+
 let inicio: Promise<void> | null = null;
 
 export const useSessaoStore = defineStore("sessao", {
-  state: () => ({
+  state: (): EstadoSessao => ({
     token: armazenamento.token(),
-    pessoa: null as Pessoa | null,
-    prestador: null as Eu["prestador"],
+    pessoa: null,
+    prestador: null,
     modo: "cliente",
   }),
 
@@ -32,12 +39,15 @@ export const useSessaoStore = defineStore("sessao", {
       if (deviceToken && (await this.entrarComDispositivo(deviceToken))) await this.carregarEu();
     },
 
+    aplicarEu(eu: Eu) {
+      this.pessoa = eu.pessoa;
+      this.prestador = eu.prestador;
+      this.modo = eu.prestador ? "prestador" : "cliente";
+    },
+
     async carregarEu(): Promise<boolean> {
       try {
-        const eu = await servicosHttp.eu(true);
-        this.pessoa = eu.pessoa;
-        this.prestador = eu.prestador;
-        this.modo = eu.prestador ? "prestador" : "cliente";
+        this.aplicarEu(await servicosHttp.eu(true));
         return true;
       } catch (error: any) {
         if (error?.response?.status === 401) this.limpar();
@@ -62,7 +72,18 @@ export const useSessaoStore = defineStore("sessao", {
 
     async entrar(username: string, code: string) {
       this.receberTokens(await servicosHttp.validarCodigo(username, code));
-      if (!(await this.carregarEu())) throw new Error("Não foi possível abrir sua conta");
+      try {
+        this.aplicarEu(await servicosHttp.eu(true));
+      } catch (error: any) {
+        // Código certo, mas a conta não abriu: não deixa token nem dispositivo confiável pela metade.
+        this.limpar(true);
+        const mensagem = error?.response?.data?.message;
+        throw new Error(typeof mensagem === "string" && mensagem ? mensagem : "Não foi possível abrir sua conta. Tente de novo.");
+      }
+    },
+
+    atualizarPessoa(pessoa: Pessoa) {
+      this.pessoa = pessoa;
     },
 
     receberTokens(resposta: { token: string; deviceToken?: string }) {
