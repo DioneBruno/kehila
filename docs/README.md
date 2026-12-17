@@ -15,7 +15,7 @@ eventos com bilheteria, financeiro, BI). Escrito a partir da leitura do código 
                                                           PostgreSQL 17     Redis     Asaas · SMTP · Vonage · Metabase
 ```
 
-- **Módulos por empresa:** `auth_company_modulos` (`igreja`, `imoveis`, `admin`) liga/desliga pacotes de
+- **Módulos por empresa:** `auth_company_modulos` (`igreja`, `imoveis`, `servicos`, `admin`) liga/desliga pacotes de
   rotas e itens de menu (ver [backend › imóveis](backend/modulos/imoveis.md)).
 - **Multiempresa:** cada igreja é uma `auth_companies`. Rotas públicas descobrem a empresa pelo
   domínio (`Origin`); rotas logadas, pelo JWT.
@@ -40,6 +40,7 @@ eventos com bilheteria, financeiro, BI). Escrito a partir da leitura do código 
 | Portal de Eventos | eventos, lotes, pedidos, ingressos | [backend](backend/modulos/portalEventos.md) | [frontend](frontend/modulos/portalEventos.md) |
 | Financeiro | Asaas: cobranças, boleto, cartão, baixa | [backend](backend/modulos/financeiro.md) | [frontend](frontend/modulos/financeiro.md) |
 | Imóveis | pessoas, imóveis, contratos de locação, painel (módulo por empresa) | [backend](backend/modulos/imoveis.md) | [frontend](frontend/modulos/imoveis.md) |
+| Serviços | intermediação cliente × prestador: pedidos, avisos por plano, chat, avaliações; painel e app PWA (módulo por empresa) | [backend](backend/modulos/servicos.md) | [frontend](frontend/modulos/servicos.md) |
 | Admin | gestão de empresas, domínios e módulos (só empresa-admin) | [backend](backend/modulos/admin.md) | [frontend](frontend/modulos/admin.md) |
 | Notificação | e-mail SMTP, SMS Vonage | [backend](backend/modulos/notificacao.md) | [frontend](frontend/modulos/notificacao.md) |
 | BI | painéis Metabase embutidos | [backend](backend/modulos/bi.md) | [frontend](frontend/modulos/bi.md) |

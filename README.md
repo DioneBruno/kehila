@@ -38,6 +38,21 @@ Gestão de imóveis para escritórios de contabilidade/imobiliárias. Checklist 
 - [x] 5. Recebimentos, inadimplência, multas, juros e descontos (baixa manual e lista de atrasos)
 - [x] 9. Documentação cadastral, fiscal e patrimonial (documentos do imóvel, da pessoa e do contrato, versões e controle de validade)
 
+## Módulo Serviços _(status)_
+
+Plataforma de intermediação entre clientes e prestadores de serviço, vendida como módulo por empresa
+(primeira empresa: Untrampo). Detalhes em [`docs/backend/modulos/servicos.md`](docs/backend/modulos/servicos.md) e
+[`docs/frontend/modulos/servicos.md`](docs/frontend/modulos/servicos.md). Etapa 1:
+
+- [x] Login por código SMS e dispositivo confiável; cadastro rápido de cliente e prestador
+- [x] Categorias, planos e aprovação de prestadores pelo painel da empresa
+- [x] Pedido com foto, vídeo e áudio; avisos em ondas conforme o plano do prestador
+- [x] Chat em tempo real (Socket.IO) entre cliente e prestadores interessados
+- [x] Contratar, cancelar, finalizar, avaliar e ocorrência de "serviço não realizado"
+- [x] App PWA próprio (`app-servicos/`) com marca por empresa
+- [ ] Etapa 2: mensalidade do prestador via Asaas (Pix/cartão), tolerância e bloqueio
+- [ ] Etapa 3: push notification e apps de loja (Capacitor)
+
 ## Tecnologias
 
 > _A definir conforme o projeto avança._

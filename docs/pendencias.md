@@ -145,6 +145,15 @@ Lacunas conhecidas dos [documentos do imóvel](backend/modulos/imoveis.md#docume
   (mesma situação das contas e dos aluguéis).
 - O "hoje" do frontend (dias para vencer) é o do navegador, e o do servidor tem o fuso do servidor.
 
+## Serviços (etapa 1)
+
+- Socket.IO só funciona com uma instância do backend (várias exigem `@socket.io/redis-adapter`) e o JWT é
+  validado só no handshake.
+- Cada aviso de pedido tem uma única tentativa de envio; o e-mail agrupado de mensagem nova consome a janela
+  de 15 min mesmo quando falha.
+- Etapa 2 (mensalidade Asaas) e etapa 3 (push/apps de loja) ainda não foram feitas.
+- Detalhes: seção "Limitações conhecidas / pendências" em [backend › serviços](backend/modulos/servicos.md#limitações-conhecidas--pendências).
+
 ## Admin (empresas)
 
 - Domínio: unicidade e "último domínio ativo" são validados na aplicação, sem índice único no banco

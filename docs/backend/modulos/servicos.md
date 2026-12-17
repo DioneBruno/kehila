@@ -1,0 +1,314 @@
+# Módulo Serviços (backend)
+
+> Plataforma de intermediação entre clientes (PF/PJ) e prestadores de serviço (faxineiras, pedreiros,
+> jardineiros etc.), vendida como módulo por empresa. A primeira empresa é a Untrampo. Etapa 1: de ponta a
+> ponta **sem cobrança** — categorias, planos atribuídos à mão, cadastro e aprovação de prestador, pedido com
+> foto/vídeo/áudio, avisos em ondas por plano, chat em tempo real, contratar/cancelar, finalizar, avaliar e
+> ocorrência de "serviço não realizado". Design completo em
+> `docs/superpowers/specs/2026-12-17-servicos-etapa1-design.md`.
+
+- Código: `backend/src/@modules/servicos/` (`arquivos`, `avaliacoes`, `avisos`, `categorias`, `cidades`, `config`,
+  `conversas`, `eventos`, `ocorrencias`, `pedidos`, `pessoas`, `planos`, `prestadores`, `shared`)
+- HTTP: `backend/src/http/servicos/` (`PublicoController`, `AppPessoasController`, `AppPrestadorController`,
+  `AppArquivosController`, `AppPedidosController`, `AppConversasController`, `PainelCadastrosController`,
+  `PainelPrestadoresController`, `PainelOperacaoController`, `ServicosGateway` (Socket.IO), `ServicosCron`)
+- Módulo por empresa: chave `servicos` em `MODULOS_VALIDOS` (`@modules/empresa/modulos/modulos.ts`) e
+  `ModuloServicosMiddleware` (`http/middleware/modulo.middleware.ts`)
+- Migrations: `backend/src/@infra/database/migrations/servicos/`
+- Frontend: painel da empresa em [frontend › serviços](../../frontend/modulos/servicos.md) (inclui o app
+  `app-servicos/`)
+
+## Ligar o módulo para uma empresa
+
+1. Tela **Admin** → empresa → aba Módulos → ligar **servicos** (mesmo mecanismo do Imóveis, ver
+   [imóveis](imoveis.md#módulos-por-empresa-habilitar-o-módulo) e [admin](admin.md)). A tela limpa o cache
+   Redis `modulos:<companyUuid>` (300 s); por SQL, apague a chave ou espere 5 min. O usuário precisa logar de
+   novo para o menu aparecer (o menu lê `company.modulos` do JWT).
+2. **Domínio do app:** cadastrar em `auth_company_domains` (Admin → Domínios) o domínio em que o
+   `app-servicos` roda, **exatamente como o navegador envia a `Origin`: esquema + host + porta**
+   (ex.: `https://app.untrampo.com.br`; em dev, `http://untrampo.localhost:9100`). O `DominioMiddleware`
+   compara a `Origin` com o campo `domain` por igualdade. O gateway de socket usa a mesma regra.
+3. **SMS do login e dos avisos:** em **Notificações** da empresa, cadastrar um gateway com `type = 'sms'`
+   (`usuario` = apiKey Vonage, `senha` = apiSecret, `meta.remetente` opcional) e `status = 'ativo'`. Sem
+   gateway da empresa o backend cai nas variáveis `NOTIFICACAO_VONAGE_APIKEY`/`NOTIFICACAO_VONAGE_APISECRET`
+   (remetente "Vonage APIs"). O SMTP já era por empresa (gateway `email`) com fallback em `NOTIFICACAO_SMTP_*`.
+4. **Aparência** (nome, cor e ícone do app) pela tela do painel; sem isso o app usa o nome da empresa e a cor
+   `#1976d2`.
+5. Criar **categorias** e **planos** no painel. Prestador só recebe pedidos com plano atribuído.
+
+## Deploy
+
+As migrations **não** rodam sozinhas (`backend/start.sh`). Rode `npm run migration:run` **antes** de subir o
+código novo. São 16 migrations, timestamps `1793000000100..1793000001600`:
+
+| Migration | Cria |
+|---|---|
+| `1793000000100-create-servico_arquivos` | `servico_arquivos` |
+| `1793000000200-create-servico_config` | `servico_config` (aparência do app) |
+| `1793000000300-create-servico_categorias` | `servico_categorias` |
+| `1793000000400-create-servico_planos` | `servico_planos` |
+| `1793000000500-create-servico_pessoas` | `servico_pessoas` |
+| `1793000000600-create-servico_prestadores` | `servico_prestadores` |
+| `1793000000700-create-servico_prestador_categorias` | `servico_prestador_categorias` |
+| `1793000000800-create-servico_prestador_cidades` | `servico_prestador_cidades` |
+| `1793000000900-create-servico_pedidos` | `servico_pedidos` |
+| `1793000001000-create-servico_avisos` | `servico_avisos` |
+| `1793000001100-create-servico_conversas` | `servico_conversas` |
+| `1793000001200-create-servico_mensagens` | `servico_mensagens` |
+| `1793000001300-create-servico_avaliacoes` | `servico_avaliacoes` |
+| `1793000001400-create-servico_ocorrencias` | `servico_ocorrencias` |
+| `1793000001500-create-servico_email_envios` | `servico_email_envios` (janela do e-mail agrupado) |
+| `1793000001600-index-servico_conversas_prestador` | índice em `servico_conversas(prestador_uuid)` |
+
+Observações de release:
+
+- Sem as migrations, as rotas `/servicos/*` respondem 500. As rotas das igrejas e do Imóveis não dependem delas.
+- Banco **novo do zero** não consegue rodar todas as migrations (problema pré-existente, ver
+  [pendências](../../pendencias.md) B1); aplique em bancos já existentes.
+- **Storage S3** obrigatório (mesmas variáveis `STORAGE_*` da imagem de login): toda a mídia vai para
+  `servicos/<company_uuid>/<dono_tipo>/<uuid>.<ext>`. O bucket precisa de **CORS liberando `PUT`** a partir do
+  domínio do app, porque o upload é por URL pré-assinada direto do navegador.
+- **HTTPS obrigatório em produção** para o PWA (service worker, câmera, microfone). Servidor, DNS e certificado
+  ficam com o dono do produto.
+- Backend e socket usam a **mesma porta HTTP** (namespace `/servicos`); o proxy reverso precisa repassar
+  WebSocket (`Upgrade`). O `SOCKET_PORT` antigo não é usado pelo módulo.
+- Rodar **uma só instância** do backend por enquanto (ver [limitações](#limitações-conhecidas--pendências)).
+- Confirme o `TZ` do servidor (cron diário às 3h e janelas de 7/30 dias).
+
+### Variáveis de ambiente
+
+Todas opcionais, com os padrões abaixo (valor inválido ou ≤ 0 cai no padrão). Constam em `backend/.env.example`.
+
+| Variável | Padrão | Efeito |
+|---|---|---|
+| `SERVICOS_PEDIDO_MAX_FOTOS` | 10 | fotos por pedido |
+| `SERVICOS_PEDIDO_MAX_VIDEOS` | 2 | vídeos por pedido |
+| `SERVICOS_PEDIDO_MAX_AUDIOS` | 3 | áudios por pedido |
+| `SERVICOS_FOTO_MAX_MB` | 10 | tamanho máximo da foto |
+| `SERVICOS_VIDEO_MAX_MB` | 80 | tamanho máximo do vídeo |
+| `SERVICOS_VIDEO_MAX_SEG` | 60 | duração máxima do vídeo |
+| `SERVICOS_AUDIO_MAX_MB` | 10 | tamanho máximo do áudio |
+| `SERVICOS_AUDIO_MAX_SEG` | 180 | duração máxima do áudio |
+| `SERVICOS_PORTFOLIO_MAX_FOTOS` | 20 | fotos do portfólio do prestador |
+
+Outras variáveis usadas pelo módulo (já existentes, agora também documentadas no `.env.example`):
+
+| Variável | Uso |
+|---|---|
+| `NOTIFICACAO_VONAGE_APIKEY` / `NOTIFICACAO_VONAGE_APISECRET` | fallback do SMS (login e avisos) quando a empresa não tem gateway `sms` |
+| `NOTIFICACAO_SMTP_HOST/PORT/SECURE/USER/PASS` | fallback do e-mail (avisos, mensagens) quando a empresa não tem gateway `email` |
+| `AUTH_TRUSTED_DEVICE_DAYS` | validade do dispositivo confiável do app (padrão 30 dias) |
+| `STORAGE_*` | S3 da mídia |
+| `REDIS_URL` | cache dos módulos, limites de SMS e códigos de login |
+
+Não existe variável para ligar/desligar o SMS dos avisos: ele sai sempre que a pessoa tem celular (o spec
+previa um flag, não foi implementado). Os limites também chegam ao app em `GET /servicos/publico/layout`.
+
+## Acesso
+
+| Grupo | Prefixo | Middlewares | Quem |
+|---|---|---|---|
+| Público | `/servicos/publico/*` | `DominioMiddleware` + `ModuloServicosMiddleware` | qualquer um (empresa vem do domínio) |
+| App | `/servicos/app/*` | `JwtAuthMiddleware` + `ModuloServicosMiddleware` | cliente e prestador; usuário **externo** permitido |
+| Painel | `/servicos/painel/*` | `JwtAuthMiddleware` + `InternoMiddleware` + `ModuloServicosMiddleware` | equipe da empresa; exclusões com `exigirAdmin` |
+
+`company_uuid` vem sempre de `req.companyUuid`, nunca do body. Todo SQL filtra `company_uuid` e
+`deleted_at IS NULL`. Módulo desligado → `403 "Módulo não habilitado para esta empresa"`. Erros são `ApiError`
+com mensagem em português.
+
+## Login e cadastro
+
+- Login **por código sem senha**, por **SMS** (celular como `username`) ou e-mail, mais **dispositivo
+  confiável**. As igrejas continuam por e-mail.
+- `POST /auth/random-code-authentication/generate` aceita o celular (só dígitos, com DDD) e envia o SMS.
+  Limites por telefone: **5 por hora** e **1 a cada 60 s** (contadores no Redis; se o SMS falha a reserva é
+  desfeita).
+- `POST /auth/random-code-authentication/validate` aceita **`trustDevice: true`** e, nesse caso, devolve
+  `deviceToken` junto do `token`; o app guarda o `deviceToken` e reloga por ele sem pedir código novo
+  (`TrustedDeviceUsecase`, validade `AUTH_TRUSTED_DEVICE_DAYS`).
+- Cadastro rápido: `POST /servicos/publico/cadastro` cria/acha o `auth_users`, o vínculo como **usuário
+  externo** (`usuario-externo`, sem `position`) e a `servico_pessoas`.
+- Celular: só dígitos com DDD, **10 ou 11 dígitos** (sem `55`); obrigatório e **único por empresa** entre as
+  `servico_pessoas` ativas.
+- A mesma pessoa pode ser cliente e prestador (flags `eh_cliente`/`eh_prestador`).
+
+## Tabelas
+
+Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), `created_at`, `updated_at`,
+`deleted_at`.
+
+| Tabela | Observações |
+|---|---|
+| `servico_categorias` | `nome` (único por empresa, sem diferenciar maiúsculas, entre ativas), `icone` (nome de ícone material), `ordem`, `ativa` |
+| `servico_planos` | `nome`, `prioridade` (1 = mais alta; única entre ativos), `atraso_aviso_minutos`, `valor_mensal` e `dias_gratis` (usados só na etapa 2), `ativo` |
+| `servico_pessoas` | `user_uuid` (único por empresa), `tipo` PF/PJ, `documento` (só dígitos; nulo para cliente, obrigatório para prestador; único), `nome`, `nome_fantasia`, `telefone`, `email`, `endereco_*`, `cidade_ibge`, `eh_cliente`, `eh_prestador`, `foto_arquivo_uuid` |
+| `servico_prestadores` | 1:1 com a pessoa: `descricao`, `status` (`pendente/aprovado/recusado/suspenso`), `motivo_status`, `plano_uuid`, `aprovado_em/por`, `nota_media`, `avaliacoes_qtd` |
+| `servico_prestador_categorias` / `servico_prestador_cidades` | categorias e cidades atendidas (cidade por código IBGE, lista estática em `cidades/municipios.json`) |
+| `servico_arquivos` | toda mídia: `dono_tipo` (`pedido/portfolio/mensagem/foto_pessoa/icone_app`), `midia` (`foto/video/audio`), `path`, `mime`, `tamanho_bytes`, `duracao_segundos`, `confirmado` |
+| `servico_config` | aparência por empresa: nome do app, cor primária, ícone |
+| `servico_pedidos` | `cliente_uuid`, `categoria_uuid`, `titulo`, `descricao`, `quando`, `endereco_*`, `status`, `prestador_contratado_uuid`, `contratado_em`, `finalizado_em`, `cancelado_em`, `expira_em` |
+| `servico_avisos` | fila de ondas: único `(pedido_uuid, prestador_uuid)`, `liberar_em`, `enviado_em`, `canal`, `erro` |
+| `servico_conversas` | único `(pedido_uuid, prestador_uuid)`, `status` (`ativa/somente_leitura`), `ultima_mensagem_em` |
+| `servico_mensagens` | `autor_pessoa_uuid`, `texto`, `arquivo_uuid` (foto ou áudio), `sistema`, `lida_em` |
+| `servico_avaliacoes` | `pedido_uuid` único, `nota` 1..5, `comentario`, `comentario_oculto` |
+| `servico_ocorrencias` | `pedido_uuid` único, `tipo` `nao_realizado`, `relato`, `status` (`aberta/resolvida`), `resolvida_por_uuid`, `resolvida_em`, `observacao_empresa` |
+| `servico_email_envios` | último e-mail de "mensagem nova" por `(conversa, destinatário)` |
+
+## Regras de domínio
+
+**Ciclo do pedido** (`pedidos/pedido.entity.ts`)
+
+```
+aberto ─contratar─► contratado ─finalizar (prestador)─► finalizado ─avaliar (cliente)─► avaliado
+  ├─cancelar (cliente)─► cancelado                 └─não realizado (cliente, ≥ 7 dias)─► nao_realizado (+ocorrência)
+  └─30 dias sem contratação─► expirado
+```
+
+- **Criar:** categoria ativa, `endereco.cidadeIbge` válido, `endereco.bairro` e (descrição ou ao menos uma
+  mídia) obrigatórios; `titulo` opcional (padrão: nome da categoria); CEP, se vier, com 8 dígitos. `expira_em = criado + 30 dias`. Na mesma transação gera os avisos (ver abaixo).
+- **Contratar:** só `aberto` e só prestador **com conversa** no pedido. Transação com `SELECT ... FOR UPDATE`
+  no pedido: demais conversas viram `somente_leitura` com mensagem de sistema ("O cliente fechou com outro
+  prestador") e avisos pendentes deixam de sair.
+- **Cancelar:** só `aberto`; conversas viram `somente_leitura`. Depois de contratado não se cancela.
+- **Finalizar:** só o prestador contratado, só `contratado`; o cliente é avisado para avaliar.
+- **Avaliar:** só o cliente, só `finalizado`, uma vez, **nota 1..5**; recalcula `nota_media`/`avaliacoes_qtd`
+  na mesma transação.
+- **Não realizado:** só o cliente, só `contratado` e a partir de **7 dias** após `contratado_em`; cria a
+  ocorrência `aberta`, não gera avaliação nem mexe na nota.
+- **Expirar:** cron diário (3h) marca `aberto` com `expira_em < now()` como `expirado`.
+
+**Avisos em ondas.** Ao criar o pedido, são elegíveis os prestadores `aprovado`, com plano, que atendem a
+categoria **e** a cidade do pedido e não são o próprio cliente. Cada um recebe uma linha em `servico_avisos`
+com `liberar_em = pedido.created_at + plano.atraso_aviso_minutos`. **`liberar_em` governa tudo:** antes dele o
+pedido **não existe** para o prestador (lista, detalhe, mídia e início de conversa respondem 404). Prestador
+aprovado depois do pedido criado não entra. `ServicosCron` (a cada minuto, `FOR UPDATE SKIP LOCKED`) envia os
+avisos vencidos de pedidos ainda abertos: e-mail pelo SMTP da empresa e SMS curto (`"<nome do app>: <texto>"`),
+registrando `enviado_em`, `canal` e `erro`.
+
+**Privacidade.** Antes da contratação o prestador vê só **bairro e cidade**. Depois, cliente e prestador
+contratado veem o telefone um do outro (`GET /servicos/app/pedidos/:uuid/contato`) e o prestador vê o endereço
+completo. Quem não foi contratado nunca recebe telefone nem endereço.
+
+**Prestador.** `pendente` ao salvar o perfil pela primeira vez; a equipe aprova (escolhendo o plano), recusa
+(motivo), suspende (motivo) e reativa; o prestador recebe e-mail em cada mudança. Suspenso/recusado não recebe
+avisos nem vê pedidos novos; conversas em andamento continuam. Editar categorias/cidades não exige nova
+aprovação; documento e nome voltam o status para `pendente`.
+
+**Chat.** A conversa nasce quando o **prestador** (com aviso liberado) envia a primeira mensagem
+("Tenho interesse"); o cliente não inicia. Mensagem = texto e/ou um anexo (foto ou áudio). `somente_leitura`
+não aceita mensagem. Quem recebe sem estar com socket conectado recebe **e-mail agrupado**: no máximo
+**1 a cada 15 min por conversa e destinatário**.
+
+**Mídia.** Limites pelas variáveis `SERVICOS_*`. Formatos: foto jpeg/png/webp/heic; vídeo mp4/webm/mov; áudio
+webm/ogg/m4a/mp3. Fluxo: `solicitar` (valida tipo, formato, tamanho, duração e dono; devolve `uuid` e
+`uploadUrl` pré-assinada de PUT, 15 min) → o app envia direto ao S3 → `confirmar`. Leitura sempre por URL
+assinada de 10 min, só para quem pode ver o dono (cliente do pedido, prestador com aviso liberado,
+participantes da conversa, equipe; portfólio de prestador aprovado: qualquer logado da empresa). O ícone do app
+(`icone_app`) é só PNG e só a equipe envia, pela rota do painel.
+
+## Endpoints
+
+Resposta de sucesso: `{ success: true, data, meta? }` nas rotas do painel; as rotas `/app` e `/publico`
+devolvem o objeto/lista direto. `:uuid` malformado → 404.
+
+### Público (`/servicos/publico`)
+
+| Método e rota | Notas |
+|---|---|
+| `GET /cidades?busca=&uf=` | lista de municípios IBGE (estática) |
+| `GET /categorias` | categorias ativas da empresa |
+| `GET /layout` | `nomeApp`, `corPrimaria`, `iconeUrl`, `limites` de mídia |
+| `GET /manifest.webmanifest` | manifest PWA da empresa (`application/manifest+json`) |
+| `POST /cadastro` | `{ nome, telefone, email?, tipo? }` → 201; cria usuário externo e pessoa |
+
+### App (`/servicos/app`, JWT)
+
+| Método e rota | Notas |
+|---|---|
+| `GET /eu` / `PATCH /eu` | cadastro da pessoa logada |
+| `POST /arquivos/solicitar` | `{ donoTipo, donoUuid?, midia, mime, tamanhoBytes, duracaoSegundos? }` → 201 `{ uuid, uploadUrl }`; nunca aceita `icone_app` |
+| `POST /arquivos/:uuid/confirmar` | confirma o upload |
+| `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
+| `POST /pedidos` | cliente cria: `{ categoriaUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge, bairro, cep?, ... }, arquivosUuids? }` → 201 `{ uuid }` |
+| `GET /pedidos/meus` | pedidos do cliente |
+| `GET /pedidos/:uuid` | detalhe do cliente: pedido, `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoPath`, `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
+| `POST /pedidos/:uuid/cancelar` | só `aberto` |
+| `POST /pedidos/:uuid/contratar` | `{ prestadorUuid }` |
+| `GET /pedidos/:uuid/contato` | telefone (e endereço, para o prestador) após a contratação |
+| `POST /pedidos/:uuid/avaliar` | `{ nota, comentario? }` |
+| `POST /pedidos/:uuid/nao-realizado` | `{ relato? }` |
+| `PUT /prestador` | perfil de prestador: `tipo`, `documento`, `nome`, `nomeFantasia`, `descricao`, `categoriasUuids`, `cidadesIbge`, `fotoArquivoUuid`, `portfolioUuids`; primeira vez → `pendente` |
+| `GET /prestador/pedidos` | pedidos liberados para o prestador (respeita `liberar_em`) |
+| `GET /prestador/pedidos/:uuid` | detalhe (404 antes da onda) |
+| `POST /prestador/pedidos/:uuid/interesse` | `{ texto?, arquivoUuid? }` → 201; cria a conversa |
+| `GET /prestador/trabalhos` | pedidos contratados do prestador |
+| `POST /prestador/trabalhos/:uuid/finalizar` | só o contratado |
+| `GET /prestador/avaliacoes` | avaliações recebidas pelo prestador logado |
+| `GET /conversas` | conversas da pessoa, com não lidas |
+| `GET /conversas/:uuid/mensagens?antesDe=` | histórico paginado |
+| `POST /conversas/:uuid/mensagens` | `{ texto?, arquivoUuid? }` → 201 |
+| `POST /conversas/:uuid/lidas` | marca como lidas |
+
+### Painel (`/servicos/painel`, interno)
+
+| Método e rota | Notas |
+|---|---|
+| `GET /categorias`, `POST /categorias`, `PATCH /categorias/:uuid`, `DELETE /categorias/:uuid` | exclusão só admin |
+| `GET /planos`, `POST /planos`, `PATCH /planos/:uuid`, `DELETE /planos/:uuid` | exclusão só admin |
+| `GET /prestadores?...`, `GET /prestadores/:uuid` | filtros de status, categoria, cidade e busca; detalhe com perfil, portfólio e avaliações |
+| `POST /prestadores/:uuid/aprovar` | `{ planoUuid }` (obrigatório) |
+| `POST /prestadores/:uuid/recusar` · `/suspender` | `{ motivo }` |
+| `POST /prestadores/:uuid/reativar` | volta a `aprovado` |
+| `PATCH /prestadores/:uuid/plano` | `{ planoUuid }` |
+| `GET /pedidos?...`, `GET /pedidos/:uuid` | consulta (status, categoria, cidade, período); detalhe **sem** conversas |
+| `GET /ocorrencias`, `GET /ocorrencias/:uuid`, `POST /ocorrencias/:uuid/resolver` | `{ observacao }` |
+| `GET /avaliacoes`, `POST /avaliacoes/:uuid/ocultar-comentario`, `POST /avaliacoes/:uuid/exibir-comentario` | a nota continua contando |
+| `GET /aparencia`, `PUT /aparencia` | `{ nomeApp (até 60), corPrimaria (#RRGGBB), iconeArquivoUuid? }` |
+| `POST /arquivos/icone-app/solicitar` | `{ midia: "foto", mime: "image/png", tamanhoBytes }` → 201 `{ uuid, uploadUrl }` |
+| `POST /arquivos/icone-app/:uuid/confirmar` | confirma o ícone; depois mande o `uuid` em `PUT /aparencia` |
+
+## Tempo real (Socket.IO)
+
+`ServicosGateway`, namespace **`/servicos`**, mesma porta HTTP do backend. Autenticação **no handshake**
+(`auth: { token }` com o JWT): o token precisa ser válido, a `Origin`/`Tenant` precisa ser da mesma empresa do
+token, o módulo precisa estar ligado e o usuário precisa ter cadastro de pessoa. Cada pessoa entra na sala
+`c:<companyUuid>:p:<pessoaUuid>`. Eventos (só ids e status; o app busca o resto pelo REST, que é a fonte da
+verdade): `mensagem:nova`, `conversa:atualizada`, `pedido:atualizado`, `pedido:liberado`. Sem socket, o app
+faz polling (~10 s na conversa aberta).
+
+## Concorrência
+
+Contratar, cancelar, finalizar, avaliar e registrar "não realizado" travam o pedido com `SELECT ... FOR UPDATE`
+(`pedidos/travarPedido.ts`) e decidem sobre o estado travado. O envio de avisos usa `SKIP LOCKED`. O e-mail
+agrupado reivindica a vaga com um upsert atômico antes de enviar.
+
+## Testes
+
+Integração no banco `kehila` (container `kehila-database`, porta 5437; nunca containers `flow-*`), com
+empresas de teste de uuid fixo apagadas por `company_uuid`. As suítes interferem entre si em paralelo no banco
+compartilhado, então rode com `-i`; `--forceExit` por causa de handles Redis de auth que já existiam.
+
+```bash
+cd backend
+npx jest -i --forceExit src/@modules/servicos src/http/servicos src/@modules/auth src/@modules/notificacao src/http/middleware
+npx tsc --noEmit --incremental false
+```
+
+Prioridades cobertas: isolamento por empresa, `liberar_em` (lista, detalhe, mídia e conversa), contratação
+concorrente, transições de status e permissões, limites de SMS, privacidade de telefone/endereço.
+
+## Limitações conhecidas / pendências
+
+- **Socket em uma instância só.** `estaOnline` e as salas valem na instância atual; com várias réplicas é
+  preciso o `@socket.io/redis-adapter`. O **JWT é validado só no handshake**: token expirado ou usuário
+  removido continua conectado até a conexão cair.
+- **Cada aviso tem uma única tentativa de envio.** Falha grava `erro` e o aviso não é reenviado.
+- **O e-mail agrupado consome a janela de 15 min mesmo quando falha**: a vaga é reivindicada antes do envio,
+  então uma falha silencia novos e-mails da conversa até a janela passar.
+- **SMS dos avisos sem chave liga/desliga** (o spec previa uma variável; não existe).
+- **Etapa 2 não feita:** mensalidade pelo Financeiro/Asaas (Pix/cartão), tolerância de atraso, bloqueio e
+  liberação automáticos (`valor_mensal` e `dias_gratis` já existem no plano, sem uso).
+- **Etapa 3 não feita:** push notification (web push, FCM/APNs) e apps de loja (Capacitor).
+- Lista de cidades IBGE é estática (`cidades/municipios.json`); não há raio em km nem WhatsApp.
+
+Ver também a seção "Serviços (etapa 1)" em [pendências](../../pendencias.md).

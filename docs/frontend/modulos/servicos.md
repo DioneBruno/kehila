@@ -1,0 +1,113 @@
+# Serviços (frontend)
+
+O módulo tem **duas** interfaces:
+
+1. **Painel da empresa**, dentro do `frontend/` atual (seção SERVIÇOS do menu), para a equipe interna.
+2. **App de cliente e prestador**, um projeto Quasar separado em `app-servicos/` (PWA, mobile-first).
+
+Backend: [serviços](../../backend/modulos/servicos.md).
+
+## Painel da empresa (`frontend/`)
+
+- HTTP + tipos: `src/@modules/servicos/` — `categoria.http.ts`, `plano.http.ts`, `prestador.http.ts`,
+  `pedido.http.ts`, `ocorrencia.http.ts`, `avaliacao.http.ts`, `aparencia.http.ts`
+- Service: `pages/servicos/servicos.service.ts` — CRUD e ações com loading/notify, opções de status
+  (`PRESTADOR_STATUS`, `PEDIDO_STATUS`, `OCORRENCIA_STATUS`) e formatadores (`labelDe`, `corDe`,
+  `formatarDataHora`, `formatarDocumento`, `formatarTelefone`); resolve URLs assinadas de mídia e envia o ícone do app
+- Boot: `boot/servicos.boot.ts` → `provide("servicoCategoriaHttp" | "servicoPlanoHttp" | "servicoPrestadorHttp" |
+  "servicoPedidoHttp" | "servicoOcorrenciaHttp" | "servicoAvaliacaoHttp" | "servicoAparenciaHttp")`
+- Menu: seção **SERVIÇOS** em `layouts/menu.ts` (`modulo: "servicos"`, visível a usuário interno de empresa com o
+  módulo ligado; o menu lê `company.modulos` do JWT, então é preciso relogar depois de ligar o módulo)
+
+### Telas
+
+| Rota | Arquivo | Conteúdo |
+|---|---|---|
+| `servicos.prestadores` | `prestadorListar.vue` | lista com filtros de status, categoria, cidade e busca |
+| `servicos.prestadores.detalhe` | `prestadorDetalhe.vue` | perfil, portfólio, avaliações; **aprovar** (escolhe o plano), **recusar** e **suspender** (motivo), **reativar**, trocar plano |
+| `servicos.pedidos` / `.detalhe` | `pedidoListar.vue` / `pedidoDetalhe.vue` | consulta por status, categoria, cidade e período; detalhe sem conversas (chat é privado) |
+| `servicos.ocorrencias` / `.detalhe` | `ocorrenciaListar.vue` / `ocorrenciaDetalhe.vue` | "serviço não realizado"; resolver com observação |
+| `servicos.avaliacoes` | `avaliacaoListar.vue` | lista; ocultar/reexibir comentário (a nota continua contando) |
+| `servicos.categorias` | `categoriaListar.vue` | CRUD com ícone material e ordem; excluir só admin |
+| `servicos.planos` | `planoListar.vue` | CRUD (nome, prioridade, atraso do aviso em minutos; valor e dias grátis para a etapa 2); excluir só admin |
+| `servicos.aparencia` | `aparencia.vue` | nome do app, cor primária (`#RRGGBB`) e ícone PNG (envio por URL pré-assinada) |
+
+### Verificação
+
+O frontend não tem suíte de testes: `npm run lint`, `npx quasar build` e conferência no navegador. O build do
+`vue-tsc` tem erros de tipo pré-existentes em outras páginas (ver [pendências](../../pendencias.md)).
+
+## App de cliente e prestador (`app-servicos/`)
+
+Quasar 2 + Vue 3 + TypeScript + Pinia em modo **PWA**, organizado como o `frontend/` (`@modules/`, `pages/`,
+`boot/`, `stores/`, `components/`). A **marca** (nome, cor, ícone) vem do backend pelo domínio
+(`/servicos/publico/layout`) e o **manifest** é dinâmico (`/servicos/publico/manifest.webmanifest`, ligado em
+`stores/marca.ts`), então a mesma build serve várias empresas. A empresa é resolvida pela `Origin`; o app **não**
+envia `Tenant`.
+
+### Telas
+
+| Rota | Arquivo | Conteúdo |
+|---|---|---|
+| `entrar` / `cadastro` | `pages/entrar.vue`, `pages/cadastro.vue` | login por código SMS (celular) com "confiar neste aparelho"; cadastro rápido |
+| `inicio` | `pages/inicio.vue` | "Preciso de um serviço" / "Quero trabalhar", pedidos ativos, conversas |
+| `pedidos`, `pedidos/novo` | `pages/cliente/meusPedidos.vue`, `novoPedido.vue` | meus pedidos; novo pedido em 3 passos (categoria, descrição com áudio/foto/vídeo, onde e quando) |
+| `pedidos/:uuid` | `pages/cliente/pedido.vue` | interessados com cartão do prestador (foto, nota, descrição, portfólio, comentários), conversar, contratar, cancelar, contato após contratar |
+| `pedidos/:uuid/avaliar`, `.../nao-realizado` | `pages/cliente/avaliar.vue`, `naoRealizado.vue` | nota 1..5 e comentário; "não foi realizado" (a partir de 7 dias da contratação) |
+| `conversas`, `conversas/:uuid` | `pages/conversas.vue`, `conversa.vue` | chat com texto, foto e áudio; tempo real com polling de reserva |
+| `prestador/perfil` | `pages/prestador/queroTrabalhar.vue` | perfil de prestador, categorias, cidades, portfólio, envio para aprovação e status |
+| `prestador/pedidos/:uuid` | `pages/prestador/pedidoDisponivel.vue` | detalhe do pedido liberado e "Tenho interesse" |
+| `trabalhos` | `pages/prestador/trabalhos.vue` | trabalhos contratados e **finalizar** |
+| `prestador/avaliacoes` | `pages/prestador/minhasAvaliacoes.vue` | avaliações recebidas |
+| `perfil` | `pages/perfil.vue` | meus dados |
+
+Componentes: `CapturaMidia` (câmera, reduz foto para ~1600 px), `GravadorAudio` (`MediaRecorder`),
+`PlayerAudio`, `MidiaArquivo`, `CartaoPrestador`, `CodigoSms`, `SeletorCidade`, `StatusPrestador`.
+
+Tempo real: `boot/socket.ts` conecta em `<URL_API>/servicos` com o JWT no handshake e reconecta sozinho;
+`@modules/servicos/aoVivo.ts` assina eventos e refaz a consulta ao reconectar. Enquanto o socket está caído,
+as telas fazem polling.
+
+### Desenvolvimento
+
+Node 22.
+
+```bash
+cd app-servicos
+npm ci
+URL_API=http://localhost:3007 npm run dev   # porta 9100 (PORT para mudar)
+```
+
+Abra **`http://untrampo.localhost:9100`** (e não `localhost:9100`): a empresa é resolvida pela `Origin`, então
+esse domínio precisa estar em `auth_company_domains` da empresa de teste. `*.localhost` conta como contexto
+seguro, então câmera, microfone e service worker funcionam sem HTTPS. A `URL_API` do backend local é a porta
+do `CONTAINER_BACKEND_PORT` do `.env` (ex.: 3007).
+
+Checagem: `npm run lint` e `npx quasar build -m pwa` (o `Dockerfile` usa `SKIP_TYPE_CHECK=true`).
+
+### Build e deploy
+
+- **Build PWA:** `npm run build` → estáticos em `app-servicos/dist/pwa`.
+- **Docker:** `app-servicos/Dockerfile` (build com Node 22, servido por nginx). A URL da API é definida **em
+  runtime**: o `docker-entrypoint.sh` gera `/usr/share/nginx/html/env-config.js` com `window.__env = { URL_API }`
+  a partir da variável de ambiente `URL_API` do container (padrão `http://localhost:3007`), então a mesma imagem
+  serve qualquer ambiente.
+
+  ```bash
+  docker build -t app-servicos ./app-servicos
+  docker run -p 8080:80 -e URL_API=https://api.exemplo.com.br app-servicos
+  ```
+
+  O `nginx.conf` faz fallback de SPA para `index.html` e não deixa em cache `index.html`, `sw.js` e
+  `env-config.js`. Em dev, `urlApi()` usa `window.__env.URL_API`, depois `process.env.URL_API`, depois
+  `http://localhost:3007`.
+- **HTTPS é obrigatório em produção:** PWA instalável, service worker, câmera e microfone exigem contexto
+  seguro. Servidor, DNS e certificado ficam com o dono do produto.
+- **Domínio:** cada empresa aponta o domínio dela para o mesmo build e cadastra esse domínio em
+  `auth_company_domains` **exatamente como a `Origin` que o navegador envia: esquema + host + porta**
+  (`https://app.untrampo.com.br`, ou `http://untrampo.localhost:9100` em dev). Diferença de esquema, `www` ou
+  porta faz o backend não achar a empresa (e o socket recusar a conexão).
+- **CORS do S3:** o bucket precisa liberar `PUT` a partir do domínio do app (upload direto por URL pré-assinada).
+- O proxy reverso da API precisa repassar WebSocket para o namespace `/servicos`.
+- Passos de ligar o módulo, SMS por empresa e migrations: ver
+  [backend › serviços](../../backend/modulos/servicos.md#ligar-o-módulo-para-uma-empresa).
