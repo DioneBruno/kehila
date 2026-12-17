@@ -109,26 +109,35 @@ describe("cadastro do cliente no app e perfil", () => {
     expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE user_uuid = $1`, [users[0].uuid])).toHaveLength(2);
   });
 
-  test("usuário achado pelo e-mail sem telefone ou com telefone mascarado recebe o normalizado", async () => {
-    const semFone = randomUUID();
+  test("usuário achado pelo celular com máscara tem o phone regravado normalizado (login por SMS compara o normalizado)", async () => {
     const mascarado = randomUUID();
-    await dataSource.query(`INSERT INTO auth_users (uuid, name, email) VALUES ($1, 'Teste Cadastro App SemFone', $2)`, [semFone, MAIL(5)]);
-    await dataSource.query(`INSERT INTO auth_users (uuid, name, email, phone) VALUES ($1, 'Teste Cadastro App Mascarado', $2, '(99) 98800-0006')`, [mascarado, MAIL(6)]);
-    await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App SemFone", telefone: TEL(5), email: MAIL(5) });
-    await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Mascarado", telefone: TEL(6), email: MAIL(6) });
-    const [u1] = await dataSource.query(`SELECT phone FROM auth_users WHERE uuid = $1`, [semFone]);
-    const [u2] = await dataSource.query(`SELECT phone FROM auth_users WHERE uuid = $1`, [mascarado]);
-    expect(u1.phone).toBe(TEL(5));
-    expect(u2.phone).toBe(TEL(6));
-    expect(await dataSource.query(`SELECT 1 FROM auth_users WHERE email IN ($1, $2)`, [MAIL(5), MAIL(6)])).toHaveLength(2);
+    await dataSource.query(`INSERT INTO auth_users (uuid, name, phone) VALUES ($1, 'Teste Cadastro App Mascarado', '(99) 98800-0006')`, [mascarado]);
+    await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Mascarado", telefone: TEL(6) });
+    const [u] = await dataSource.query(`SELECT phone FROM auth_users WHERE uuid = $1`, [mascarado]);
+    expect(u.phone).toBe(TEL(6));
+    expect(await dataSource.query(`SELECT 1 FROM auth_users WHERE phone = $1`, [TEL(6)])).toHaveLength(1);
   });
 
-  test("e-mail de usuário com outro celular → 409", async () => {
-    await dataSource.query(`INSERT INTO auth_users (uuid, name, email, phone) VALUES ($1, 'Teste Cadastro App Outro', $2, $3)`, [randomUUID(), MAIL(7), TEL(70)]);
-    const e = await erro(() => cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Sete", telefone: TEL(7), email: MAIL(7) }));
-    expect(e).toEqual({ status: 409, message: "Este e-mail já está ligado a outro celular" });
+  test("e-mail que já pertence a outro auth_users → 409 e esse usuário não é reaproveitado nem alterado", async () => {
+    for (const phone of [null, TEL(70), "(99) 98800-0071"]) {
+      const dono = randomUUID();
+      await dataSource.query(`INSERT INTO auth_users (uuid, name, email, phone) VALUES ($1, 'Teste Cadastro App Dono', $2, $3)`, [dono, MAIL(7), phone]);
+      const e = await erro(() => cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Sete", telefone: TEL(5), email: MAIL(7) }));
+      expect(e).toEqual({ status: 409, message: "Este e-mail já está em uso. Cadastre sem e-mail ou entre com o código." });
+      const [u] = await dataSource.query(`SELECT phone FROM auth_users WHERE uuid = $1`, [dono]);
+      expect(u.phone).toBe(phone);
+      expect(await dataSource.query(`SELECT 1 FROM auth_users_companies WHERE user_uuid = $1`, [dono])).toHaveLength(0);
+      await dataSource.query(`DELETE FROM auth_users WHERE uuid = $1`, [dono]);
+    }
     expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE company_uuid = $1`, [A])).toHaveLength(0);
     expect(enviar.execute).not.toHaveBeenCalled();
+  });
+
+  test("usuário achado pelo celular que já tem aquele e-mail é aceito", async () => {
+    const dono = randomUUID();
+    await dataSource.query(`INSERT INTO auth_users (uuid, name, email, phone) VALUES ($1, 'Teste Cadastro App Mesmo', $2, $3)`, [dono, MAIL(8), TEL(8)]);
+    await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Mesmo", telefone: TEL(8), email: MAIL(8) });
+    expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE user_uuid = $1`, [dono])).toHaveLength(1);
   });
 
   test("valida nome, celular, e-mail e tipo", async () => {

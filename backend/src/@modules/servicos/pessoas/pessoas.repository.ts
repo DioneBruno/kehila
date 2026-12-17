@@ -4,7 +4,7 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { PessoaTipo } from "../shared/servicos.tipos";
 
 export const MSG_CELULAR_JA_CADASTRADO = "Este celular já tem cadastro. Entre com o código.";
-export const MSG_EMAIL_OUTRO_CELULAR = "Este e-mail já está ligado a outro celular";
+export const MSG_EMAIL_EM_USO = "Este e-mail já está em uso. Cadastre sem e-mail ou entre com o código.";
 export const MSG_DOCUMENTO_DUPLICADO = "Este documento já está cadastrado";
 
 export type PessoaServico = {
@@ -130,6 +130,7 @@ export class PessoasRepository {
     try {
       await this.hub.database!.transaction(async (m) => {
         if (usuarioExistenteUuid) {
+          // Achado pelo mesmo número (só dígitos): grava o normalizado, pois o login por SMS compara phone = normalizado.
           await m.query(`UPDATE auth_users SET phone = $2, updated_at = now() WHERE uuid = $1 AND phone IS DISTINCT FROM $2`, [userUuid, nova.telefone]);
         } else {
           await m.query(`INSERT INTO auth_users (uuid, name, email, phone) VALUES ($1, $2, $3, $4)`, [userUuid, nova.nome, nova.email, nova.telefone]);

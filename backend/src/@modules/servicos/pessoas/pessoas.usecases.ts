@@ -3,7 +3,7 @@ import { ApiValidate } from "src/@modules/shared/apiValidate";
 import { cidadePorIbge } from "../cidades/cidades";
 import { normalizarTelefone } from "../shared/telefone";
 import { PessoaTipo } from "../shared/servicos.tipos";
-import { MSG_CELULAR_JA_CADASTRADO, MSG_EMAIL_OUTRO_CELULAR, PessoaAlteracao, PessoaServico, PessoasRepository } from "./pessoas.repository";
+import { MSG_CELULAR_JA_CADASTRADO, MSG_EMAIL_EM_USO, PessoaAlteracao, PessoaServico, PessoasRepository } from "./pessoas.repository";
 
 export type EnviadorDeCodigo = { execute(input: { companyUuid: string; username: string }): Promise<unknown> };
 
@@ -57,14 +57,11 @@ export class CadastrarClienteUsecase {
 
     if (await this.repository.porTelefone(input.companyUuid, telefone)) throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
 
-    let usuario = await this.repository.usuarioPorTelefone(telefone);
-    if (!usuario && email) {
-      const porEmail = await this.repository.usuarioPorEmail(email);
-      if (porEmail) {
-        const outro = normalizarTelefone(porEmail.phone);
-        if (soDigitos(porEmail.phone ?? "") && outro !== telefone) throw new ApiError(MSG_EMAIL_OUTRO_CELULAR, 409);
-        usuario = porEmail;
-      }
+    const usuario = await this.repository.usuarioPorTelefone(telefone);
+    // A rota é pública e não prova posse do e-mail: nunca reaproveita nem altera um usuário achado só por ele.
+    if (email) {
+      const doEmail = await this.repository.usuarioPorEmail(email);
+      if (doEmail && doEmail.uuid !== usuario?.uuid) throw new ApiError(MSG_EMAIL_EM_USO, 409);
     }
     if (usuario && (await this.repository.porUsuario(input.companyUuid, usuario.uuid))) throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
 
