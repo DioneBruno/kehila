@@ -199,8 +199,10 @@ export class PessoasRepository {
   async prestadorDaPessoa(companyUuid: string, pessoaUuid: string) {
     const db = this.hub.database!;
     const [prestador] = await db.query(
-      `SELECT p.uuid, p.status, p.descricao, p.motivo_status, p.plano_uuid, pl.nome AS plano_nome
+      `SELECT p.uuid, p.status, p.descricao, p.motivo_status, p.plano_uuid, pl.nome AS plano_nome,
+              pe.nome_fantasia, pe.foto_arquivo_uuid
          FROM servico_prestadores p
+         JOIN servico_pessoas pe ON pe.uuid = p.pessoa_uuid
          LEFT JOIN servico_planos pl ON pl.uuid = p.plano_uuid
         WHERE p.company_uuid = $1 AND p.pessoa_uuid = $2 AND p.deleted_at IS NULL`,
       [companyUuid, pessoaUuid],
@@ -217,8 +219,15 @@ export class PessoasRepository {
         WHERE prestador_uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL ORDER BY cidade`,
       [prestador.uuid, companyUuid],
     );
+    const portfolio = await db.query(
+      `SELECT uuid FROM servico_arquivos WHERE company_uuid = $1 AND dono_tipo = 'portfolio' AND dono_uuid = $2 AND confirmado AND deleted_at IS NULL ORDER BY created_at`,
+      [companyUuid, prestador.uuid],
+    );
     return {
       uuid: prestador.uuid,
+      nomeFantasia: prestador.nome_fantasia,
+      fotoArquivoUuid: prestador.foto_arquivo_uuid,
+      portfolioUuids: portfolio.map((a: any) => a.uuid),
       status: prestador.status,
       descricao: prestador.descricao,
       motivoStatus: prestador.motivo_status,

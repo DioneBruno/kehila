@@ -27,8 +27,18 @@ import {
 import { PlanosRepository } from "src/@modules/servicos/planos/planos.repository";
 import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "src/@modules/servicos/planos/planos.usecases";
 
+import { AppPrestadorController } from "./appPrestador.controller";
+import { PainelPrestadoresController } from "./painelPrestadores.controller";
+import { PrestadoresRepository } from "src/@modules/servicos/prestadores/prestadores.repository";
+import { PainelPrestadoresUsecase, SalvarPerfilPrestadorUsecase } from "src/@modules/servicos/prestadores/prestadores.usecases";
+import { ServicosAvisosPessoa } from "src/@modules/servicos/avisos/avisarPessoa";
+import { EnviarSmsUsecase } from "src/@modules/notificacao/sms/enviarSms.usecase";
+import { EnviarSmsRepository } from "src/@modules/notificacao/sms/enviarSmsRepository";
+import { EnviarEmailUsecase } from "src/@modules/notificacao/email/enviarEmail.usecase";
+import { EnviarEmailRepository } from "src/@modules/notificacao/email/enviarEmailRepository";
+
 @Module({
-  controllers: [PublicoController, PainelCadastrosController, AppPessoasController, AppArquivosController],
+  controllers: [PublicoController, PainelCadastrosController, PainelPrestadoresController, AppPessoasController, AppPrestadorController, AppArquivosController],
   providers: [
     { provide: CategoriasRepository, useFactory: (hub: ConnectionHub) => new CategoriasRepository(hub), inject: [ConnectionHub] },
     ...[ListarCategoriasUsecase, IncluirCategoriaUsecase, AlterarCategoriaUsecase, DeletarCategoriaUsecase].map((Usecase) => ({
@@ -56,6 +66,23 @@ import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPl
       useFactory: (repository: ArquivosRepository) => new ArquivosService(repository, new ConnectionStorageAwsS3()),
       inject: [ArquivosRepository],
     },
+    { provide: PrestadoresRepository, useFactory: (hub: ConnectionHub) => new PrestadoresRepository(hub), inject: [ConnectionHub] },
+    {
+      provide: SalvarPerfilPrestadorUsecase,
+      useFactory: (repository: PrestadoresRepository, pessoas: PessoasRepository) => new SalvarPerfilPrestadorUsecase(repository, pessoas),
+      inject: [PrestadoresRepository, PessoasRepository],
+    },
+    {
+      provide: ServicosAvisosPessoa,
+      useFactory: (hub: ConnectionHub, config: ConfigServicos) =>
+        new ServicosAvisosPessoa(hub, new EnviarSmsUsecase(new EnviarSmsRepository(hub)), new EnviarEmailUsecase(new EnviarEmailRepository(hub)), config),
+      inject: [ConnectionHub, ConfigServicos],
+    },
+    {
+      provide: PainelPrestadoresUsecase,
+      useFactory: (repository: PrestadoresRepository, avisos: ServicosAvisosPessoa) => new PainelPrestadoresUsecase(repository, avisos),
+      inject: [PrestadoresRepository, ServicosAvisosPessoa],
+    },
     { provide: ConfigServicosRepository, useFactory: (hub: ConnectionHub) => new ConfigServicosRepository(hub), inject: [ConnectionHub] },
     {
       provide: ConfigServicos,
@@ -67,8 +94,8 @@ import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPl
 export class ServicosModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
-    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController);
+    consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController);
     // Externo permitido: sem InternoMiddleware.
-    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppArquivosController);
+    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController);
   }
 }
