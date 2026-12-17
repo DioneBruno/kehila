@@ -4,6 +4,7 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
 import { gerarAvisos } from "./elegiveis";
 import { PedidoEntity } from "./pedido.entity";
+import { travarPedido } from "./travarPedido";
 
 export const DIAS_PARA_EXPIRAR = 30;
 
@@ -32,6 +33,26 @@ export type PedidoNovo = {
 /** Quem precisa saber que o pedido saiu de `aberto`. */
 export type PrestadorAfetado = { companyUuid: string; pessoaUuid: string; pedidoUuid: string; status: PedidoStatus };
 
+export type Contratacao = {
+  titulo: string;
+  status: PedidoStatus;
+  /** Pessoa do prestador contratado. */
+  contratadoPessoaUuid: string;
+  /** Pessoas de todos os prestadores com conversa (inclui o contratado). */
+  prestadoresPessoaUuids: string[];
+};
+
+export type Finalizacao = { titulo: string; status: PedidoStatus; clienteUuid: string; prestadorNome: string };
+
+export type ContatoPedido = {
+  nome: string;
+  telefone: string;
+  whatsappUrl: string;
+  endereco?: { cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string; cidade: string; uf: string };
+};
+
+export const MSG_CONTRATADO = "Prestador contratado! Agora vocês podem ver o telefone um do outro.";
+export const MSG_OUTRO_PRESTADOR = "O cliente fechou com outro prestador";
 export const MSG_ARQUIVO_INVALIDO = "Arquivo inválido";
 export const MSG_PEDIDO_SEM_CONTEUDO = "Conte o que precisa por texto, áudio ou foto";
 
@@ -294,6 +315,95 @@ export class PedidosRepository {
       }
     }
     return afetados;
+  }
+
+  /**
+   * Cliente dono escolhe, entre quem já conversou, o prestador (ainda `aprovado`). As outras conversas viram somente leitura.
+   * Tudo com o pedido travado: duas contratações simultâneas → só uma passa.
+   */
+  async contratar(companyUuid: string, clienteUuid: string, uuid: string, prestadorUuid: string, agora: Date): Promise<Contratacao> {
+    return this.hub.database!.transaction(async (m) => {
+      const pedido = await travarPedido(m, companyUuid, uuid, { cliente: clienteUuid });
+      const novoStatus = pedido.entidade.transicionar("contratar", agora);
+      const conversas = await m.query(
+        `SELECT cv.uuid, cv.prestador_uuid, pr.pessoa_uuid, pr.status AS prestador_status
+           FROM servico_conversas cv JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid AND pr.company_uuid = cv.company_uuid
+          WHERE cv.pedido_uuid = $1 AND cv.company_uuid = $2 AND cv.deleted_at IS NULL`,
+        [uuid, companyUuid],
+      );
+      const escolhida = conversas.find((c: any) => c.prestador_uuid === prestadorUuid);
+      if (!escolhida) throw new ApiError("Converse com o prestador antes de contratar", 400);
+      if (escolhida.prestador_status !== "aprovado") throw new ApiError("Prestador indisponível", 409);
+
+      await m.query(
+        `UPDATE servico_pedidos SET status = $3, prestador_contratado_uuid = $4, contratado_em = now(), updated_at = now()
+          WHERE uuid = $1 AND company_uuid = $2`,
+        [uuid, companyUuid, novoStatus, prestadorUuid],
+      );
+      await m.query(
+        `UPDATE servico_conversas SET status = 'somente_leitura', ultima_mensagem_em = now(), updated_at = now()
+          WHERE pedido_uuid = $1 AND company_uuid = $2 AND uuid <> $3 AND deleted_at IS NULL`,
+        [uuid, companyUuid, escolhida.uuid],
+      );
+      for (const c of conversas) {
+        const texto = c.uuid === escolhida.uuid ? MSG_CONTRATADO : MSG_OUTRO_PRESTADOR;
+        await m.query(
+          `INSERT INTO servico_mensagens (uuid, company_uuid, conversa_uuid, autor_pessoa_uuid, texto, sistema) VALUES ($1, $2, $3, $4, $5, true)`,
+          [randomUUID(), companyUuid, c.uuid, clienteUuid, texto],
+        );
+      }
+      await m.query(`UPDATE servico_conversas SET ultima_mensagem_em = now() WHERE uuid = $1 AND company_uuid = $2`, [escolhida.uuid, companyUuid]);
+      return {
+        titulo: pedido.titulo,
+        status: novoStatus,
+        contratadoPessoaUuid: escolhida.pessoa_uuid,
+        prestadoresPessoaUuids: conversas.map((c: any) => c.pessoa_uuid),
+      };
+    });
+  }
+
+  /** Só o prestador contratado, só `contratado`. */
+  async finalizar(companyUuid: string, pessoaUuid: string, uuid: string, agora: Date): Promise<Finalizacao> {
+    return this.hub.database!.transaction(async (m) => {
+      const pedido = await travarPedido(m, companyUuid, uuid, { prestadorPessoa: pessoaUuid });
+      const novoStatus = pedido.entidade.transicionar("finalizar", agora);
+      await m.query(`UPDATE servico_pedidos SET status = $3, finalizado_em = now(), updated_at = now() WHERE uuid = $1 AND company_uuid = $2`, [uuid, companyUuid, novoStatus]);
+      const [pessoa] = await m.query(`SELECT nome FROM servico_pessoas WHERE uuid = $1 AND company_uuid = $2`, [pessoaUuid, companyUuid]);
+      return { titulo: pedido.titulo, status: novoStatus, clienteUuid: pedido.clienteUuid, prestadorNome: pessoa.nome };
+    });
+  }
+
+  /**
+   * Telefone liberado depois da contratação: o cliente dono vê o prestador contratado; o prestador contratado vê o cliente
+   * e o endereço completo. Qualquer outro caso (inclusive antes de contratar) → null.
+   */
+  async contato(companyUuid: string, pessoaUuid: string, uuid: string): Promise<ContatoPedido | null> {
+    const [p] = await this.hub.database!.query(
+      `SELECT p.cliente_uuid, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
+              pr.pessoa_uuid AS prestador_pessoa_uuid,
+              cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, pp.nome AS prestador_nome, pp.telefone AS prestador_telefone
+         FROM servico_pedidos p
+         JOIN servico_prestadores pr ON pr.uuid = p.prestador_contratado_uuid AND pr.company_uuid = p.company_uuid
+         JOIN servico_pessoas cl ON cl.uuid = p.cliente_uuid
+         JOIN servico_pessoas pp ON pp.uuid = pr.pessoa_uuid
+        WHERE p.uuid = $1 AND p.company_uuid = $2 AND p.deleted_at IS NULL
+          AND p.status IN ('contratado', 'finalizado', 'avaliado', 'nao_realizado')`,
+      [uuid, companyUuid],
+    );
+    if (!p) return null;
+    const whatsapp = (telefone: string) => `https://wa.me/55${telefone}`;
+    if (p.cliente_uuid === pessoaUuid) {
+      return { nome: p.prestador_nome, telefone: p.prestador_telefone, whatsappUrl: whatsapp(p.prestador_telefone) };
+    }
+    if (p.prestador_pessoa_uuid === pessoaUuid) {
+      return {
+        nome: p.cliente_nome,
+        telefone: p.cliente_telefone,
+        whatsappUrl: whatsapp(p.cliente_telefone),
+        endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf },
+      };
+    }
+    return null;
   }
 
   /** Cancelar/expirar: pedido sai de `aberto`; conversas viram somente leitura com mensagem de sistema do cliente. */

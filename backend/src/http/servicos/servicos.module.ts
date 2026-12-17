@@ -42,10 +42,15 @@ import { ServicosCron } from "./servicos.cron";
 import { NotificadorNulo, ServicosNotificador } from "src/@modules/servicos/eventos/servicosEventos";
 import { PedidosRepository } from "src/@modules/servicos/pedidos/pedidos.repository";
 import { CriarPedidoUsecase } from "src/@modules/servicos/pedidos/criarPedido.usecase";
-import { CancelarPedidoUsecase, ExpirarPedidosUsecase } from "src/@modules/servicos/pedidos/acoesPedido.usecases";
+import { CancelarPedidoUsecase, ContratarPrestadorUsecase, ExpirarPedidosUsecase, FinalizarServicoUsecase } from "src/@modules/servicos/pedidos/acoesPedido.usecases";
 import { AvisosRepository } from "src/@modules/servicos/avisos/avisos.repository";
 import { EnviarAvisosUsecase } from "src/@modules/servicos/avisos/enviarAvisos.usecase";
+import { AvaliacoesRepository } from "src/@modules/servicos/avaliacoes/avaliacoes.repository";
+import { AvaliarPedidoUsecase } from "src/@modules/servicos/avaliacoes/avaliacoes.usecases";
+import { OcorrenciasRepository } from "src/@modules/servicos/ocorrencias/ocorrencias.repository";
+import { RegistrarNaoRealizadoUsecase } from "src/@modules/servicos/ocorrencias/ocorrencias.usecases";
 import {
+  ContatoPedidoUsecase,
   DetalharPedidoClienteUsecase,
   DetalharPedidoPrestadorUsecase,
   ListarMeusPedidosUsecase,
@@ -120,6 +125,16 @@ import {
       useFactory: (r: PedidosRepository, n: ServicosNotificador) => new ExpirarPedidosUsecase(r, n),
       inject: [PedidosRepository, "ServicosNotificador"],
     },
+    { provide: ContatoPedidoUsecase, useFactory: (r: PedidosRepository) => new ContatoPedidoUsecase(r), inject: [PedidosRepository] },
+    ...[ContratarPrestadorUsecase, FinalizarServicoUsecase].map((Usecase) => ({
+      provide: Usecase,
+      useFactory: (r: PedidosRepository, n: ServicosNotificador, a: ServicosAvisosPessoa) => new Usecase(r, n, a),
+      inject: [PedidosRepository, "ServicosNotificador", ServicosAvisosPessoa],
+    })),
+    { provide: AvaliacoesRepository, useFactory: (hub: ConnectionHub) => new AvaliacoesRepository(hub), inject: [ConnectionHub] },
+    { provide: AvaliarPedidoUsecase, useFactory: (r: AvaliacoesRepository) => new AvaliarPedidoUsecase(r), inject: [AvaliacoesRepository] },
+    { provide: OcorrenciasRepository, useFactory: (hub: ConnectionHub) => new OcorrenciasRepository(hub), inject: [ConnectionHub] },
+    { provide: RegistrarNaoRealizadoUsecase, useFactory: (r: OcorrenciasRepository) => new RegistrarNaoRealizadoUsecase(r), inject: [OcorrenciasRepository] },
     { provide: CategoriasRepository, useFactory: (hub: ConnectionHub) => new CategoriasRepository(hub), inject: [ConnectionHub] },
     ...[ListarCategoriasUsecase, IncluirCategoriaUsecase, AlterarCategoriaUsecase, DeletarCategoriaUsecase].map((Usecase) => ({
       provide: Usecase,

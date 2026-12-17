@@ -1,0 +1,38 @@
+import { randomUUID } from "crypto";
+import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
+import { travarPedido } from "../pedidos/travarPedido";
+
+export type AvaliacaoNova = { nota: number; comentario: string | null };
+
+export class AvaliacoesRepository {
+  constructor(private readonly hub: ConnectionHub) {}
+
+  /**
+   * Cliente dono, pedido `finalizado`: grava a avaliação, move o pedido para `avaliado` e recalcula a nota do prestador.
+   * O prestador é travado antes do cálculo: duas avaliações simultâneas do mesmo prestador não perdem uma à outra.
+   */
+  async avaliar(companyUuid: string, clienteUuid: string, pedidoUuid: string, nova: AvaliacaoNova, agora: Date) {
+    return this.hub.database!.transaction(async (m) => {
+      const pedido = await travarPedido(m, companyUuid, pedidoUuid, { cliente: clienteUuid });
+      const novoStatus = pedido.entidade.transicionar("avaliar", agora);
+      const prestadorUuid = pedido.prestadorContratadoUuid!;
+      await m.query(`SELECT 1 FROM servico_prestadores WHERE uuid = $1 AND company_uuid = $2 FOR UPDATE`, [prestadorUuid, companyUuid]);
+      await m.query(
+        `INSERT INTO servico_avaliacoes (uuid, company_uuid, pedido_uuid, prestador_uuid, cliente_uuid, nota, comentario) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [randomUUID(), companyUuid, pedidoUuid, prestadorUuid, clienteUuid, nova.nota, nova.comentario],
+      );
+      await m.query(`UPDATE servico_pedidos SET status = $3, updated_at = now() WHERE uuid = $1 AND company_uuid = $2`, [pedidoUuid, companyUuid, novoStatus]);
+      // Todas as avaliações entram na média, inclusive as de comentário oculto.
+      const [nota] = await m.query(
+        `UPDATE servico_prestadores
+            SET nota_media = s.media, avaliacoes_qtd = s.qtd, updated_at = now()
+           FROM (SELECT round(avg(nota)::numeric, 2) AS media, count(*)::int AS qtd FROM servico_avaliacoes
+                  WHERE prestador_uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL) s
+          WHERE uuid = $1 AND company_uuid = $2
+        RETURNING nota_media`,
+        [prestadorUuid, companyUuid],
+      );
+      return { status: novoStatus, notaMedia: Number(nota[0].nota_media) };
+    });
+  }
+}

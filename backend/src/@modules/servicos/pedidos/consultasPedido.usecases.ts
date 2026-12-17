@@ -57,3 +57,13 @@ export class ListarTrabalhosPrestadorUsecase {
     return this.repository.trabalhos(companyUuid, pessoaUuid);
   }
 }
+
+export class ContatoPedidoUsecase {
+  constructor(private readonly repository: PedidosRepository) {}
+
+  async execute(companyUuid: string, pessoaUuid: string, pedidoUuid: string) {
+    const contato = await this.repository.contato(companyUuid, pessoaUuid, pedidoUuid);
+    if (!contato) throw new ApiError("Pedido não encontrado", 404);
+    return contato;
+  }
+}
