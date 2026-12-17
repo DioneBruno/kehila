@@ -157,7 +157,7 @@ export class AluguelHttp {
   async gerarFinanceiro(
     uuid: string,
   ): Promise<{ data: { cobrancaUuid: string; pagamentoUuid: string; linkBoleto: string | null } }> {
-    return this.http.post(`imoveis/alugueis/${uuid}/financeiro`);
+    return this.http.post(`imoveis/alugueis/${uuid}/financeiro`, {});
   }
 
   /** Cancela o boleto e remove a cobrança do financeiro. */
