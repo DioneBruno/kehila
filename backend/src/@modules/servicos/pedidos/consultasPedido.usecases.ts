@@ -30,3 +30,30 @@ export class DetalharPedidoClienteUsecase {
     return { ...detalhe, interessados };
   }
 }
+
+export class ListarPedidosPrestadorUsecase {
+  constructor(private readonly repository: PedidosRepository) {}
+
+  /** Prestador não aprovado, ou sem aviso liberado, recebe lista vazia. */
+  execute(companyUuid: string, pessoaUuid: string) {
+    return this.repository.disponiveis(companyUuid, pessoaUuid);
+  }
+}
+
+export class DetalharPedidoPrestadorUsecase {
+  constructor(private readonly repository: PedidosRepository) {}
+
+  async execute(companyUuid: string, pessoaUuid: string, pedidoUuid: string) {
+    const pedido = await this.repository.detalheDisponivel(companyUuid, pessoaUuid, pedidoUuid);
+    if (!pedido) throw new ApiError("Pedido não encontrado", 404);
+    return pedido;
+  }
+}
+
+export class ListarTrabalhosPrestadorUsecase {
+  constructor(private readonly repository: PedidosRepository) {}
+
+  execute(companyUuid: string, pessoaUuid: string) {
+    return this.repository.trabalhos(companyUuid, pessoaUuid);
+  }
+}

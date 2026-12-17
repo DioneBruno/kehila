@@ -167,6 +167,109 @@ export class PedidosRepository {
     };
   }
 
+  /**
+   * Regra central: o pedido só existe para o prestador com aviso liberado (`liberar_em <= now()`), prestador `aprovado`
+   * e pedido `aberto`. Vale para a lista e para o detalhe.
+   */
+  private static readonly DISPONIVEL = `
+      FROM servico_pedidos p
+      JOIN servico_avisos a ON a.pedido_uuid = p.uuid AND a.company_uuid = p.company_uuid AND a.deleted_at IS NULL AND a.liberar_em <= now()
+      JOIN servico_prestadores pr ON pr.uuid = a.prestador_uuid AND pr.company_uuid = p.company_uuid AND pr.deleted_at IS NULL AND pr.status = 'aprovado'
+      JOIN servico_categorias c ON c.uuid = p.categoria_uuid
+     WHERE p.company_uuid = $1 AND pr.pessoa_uuid = $2 AND p.cliente_uuid <> pr.pessoa_uuid
+       AND p.status = 'aberto' AND p.deleted_at IS NULL`;
+
+  private static readonly JA_CONVERSANDO = `EXISTS (SELECT 1 FROM servico_conversas cv
+                WHERE cv.pedido_uuid = p.uuid AND cv.prestador_uuid = pr.uuid AND cv.company_uuid = p.company_uuid AND cv.deleted_at IS NULL) AS ja_conversando`;
+
+  private async arquivosDosPedidos(companyUuid: string, pedidos: string[]) {
+    if (!pedidos.length) return [];
+    return this.hub.database!.query(
+      `SELECT uuid, dono_uuid, midia FROM servico_arquivos
+        WHERE company_uuid = $1 AND dono_tipo = 'pedido' AND dono_uuid = ANY($2::uuid[]) AND confirmado AND deleted_at IS NULL ORDER BY created_at`,
+      [companyUuid, pedidos],
+    );
+  }
+
+  /** Pedidos abertos liberados para o prestador, do mais recente ao mais antigo. */
+  async disponiveis(companyUuid: string, pessoaUuid: string) {
+    const linhas = await this.hub.database!.query(
+      `SELECT p.uuid, p.titulo, p.quando, p.bairro, p.cidade, p.created_at, c.nome AS categoria_nome, ${PedidosRepository.JA_CONVERSANDO}
+       ${PedidosRepository.DISPONIVEL}
+       ORDER BY p.created_at DESC`,
+      [companyUuid, pessoaUuid],
+    );
+    const arquivos = await this.arquivosDosPedidos(companyUuid, linhas.map((l: any) => l.uuid));
+    return linhas.map((l: any) => {
+      const meus = arquivos.filter((a: any) => a.dono_uuid === l.uuid);
+      const qtd = (midia: MidiaTipo) => meus.filter((a: any) => a.midia === midia).length;
+      return {
+        uuid: l.uuid,
+        titulo: l.titulo,
+        categoria: l.categoria_nome,
+        bairro: l.bairro,
+        cidade: l.cidade,
+        quando: l.quando,
+        criadoEm: l.created_at,
+        midias: { fotos: qtd("foto"), videos: qtd("video"), audios: qtd("audio") },
+        jaConversando: l.ja_conversando as boolean,
+      };
+    });
+  }
+
+  /** Detalhe do pedido liberado para o prestador (endereço só até a cidade), ou null. */
+  async detalheDisponivel(companyUuid: string, pessoaUuid: string, uuid: string) {
+    const [p] = await this.hub.database!.query(
+      `SELECT p.uuid, p.titulo, p.descricao, p.quando, p.bairro, p.cidade, p.uf, p.created_at, c.nome AS categoria_nome, ${PedidosRepository.JA_CONVERSANDO}
+       ${PedidosRepository.DISPONIVEL} AND p.uuid = $3`,
+      [companyUuid, pessoaUuid, uuid],
+    );
+    if (!p) return null;
+    const arquivos = await this.arquivosDosPedidos(companyUuid, [uuid]);
+    return {
+      uuid: p.uuid,
+      titulo: p.titulo,
+      descricao: p.descricao,
+      categoria: p.categoria_nome,
+      quando: p.quando,
+      bairro: p.bairro,
+      cidade: p.cidade,
+      uf: p.uf,
+      criadoEm: p.created_at,
+      arquivos: arquivos.map((a: any) => ({ uuid: a.uuid, midia: a.midia as MidiaTipo })),
+      jaConversando: p.ja_conversando as boolean,
+    };
+  }
+
+  /** Pedidos em que o prestador é o contratado, com endereço completo e telefone do cliente. */
+  async trabalhos(companyUuid: string, pessoaUuid: string) {
+    const linhas = await this.hub.database!.query(
+      `SELECT p.uuid, p.titulo, p.descricao, p.status, p.quando, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
+              p.created_at, p.contratado_em, p.finalizado_em, c.nome AS categoria_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone
+         FROM servico_pedidos p
+         JOIN servico_prestadores pr ON pr.uuid = p.prestador_contratado_uuid AND pr.company_uuid = p.company_uuid AND pr.deleted_at IS NULL
+         JOIN servico_categorias c ON c.uuid = p.categoria_uuid
+         JOIN servico_pessoas cl ON cl.uuid = p.cliente_uuid
+        WHERE p.company_uuid = $1 AND pr.pessoa_uuid = $2 AND p.deleted_at IS NULL
+          AND p.status IN ('contratado', 'finalizado', 'avaliado', 'nao_realizado')
+        ORDER BY p.contratado_em DESC`,
+      [companyUuid, pessoaUuid],
+    );
+    return linhas.map((l: any) => ({
+      uuid: l.uuid,
+      titulo: l.titulo,
+      descricao: l.descricao,
+      status: l.status as PedidoStatus,
+      categoria: l.categoria_nome,
+      quando: l.quando,
+      endereco: { cep: l.cep, logradouro: l.logradouro, numero: l.numero, complemento: l.complemento, bairro: l.bairro, cidade: l.cidade, uf: l.uf },
+      cliente: { nome: l.cliente_nome, telefone: l.cliente_telefone },
+      criadoEm: l.created_at,
+      contratadoEm: l.contratado_em,
+      finalizadoEm: l.finalizado_em,
+    }));
+  }
+
   /** Cancelamento pelo cliente dono (só `aberto`). */
   async cancelar(companyUuid: string, clienteUuid: string, uuid: string, agora: Date): Promise<PrestadorAfetado[]> {
     return this.hub.database!.transaction(async (m) =>

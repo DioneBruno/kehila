@@ -43,7 +43,15 @@ import { NotificadorNulo, ServicosNotificador } from "src/@modules/servicos/even
 import { PedidosRepository } from "src/@modules/servicos/pedidos/pedidos.repository";
 import { CriarPedidoUsecase } from "src/@modules/servicos/pedidos/criarPedido.usecase";
 import { CancelarPedidoUsecase, ExpirarPedidosUsecase } from "src/@modules/servicos/pedidos/acoesPedido.usecases";
-import { DetalharPedidoClienteUsecase, ListarMeusPedidosUsecase } from "src/@modules/servicos/pedidos/consultasPedido.usecases";
+import { AvisosRepository } from "src/@modules/servicos/avisos/avisos.repository";
+import { EnviarAvisosUsecase } from "src/@modules/servicos/avisos/enviarAvisos.usecase";
+import {
+  DetalharPedidoClienteUsecase,
+  DetalharPedidoPrestadorUsecase,
+  ListarMeusPedidosUsecase,
+  ListarPedidosPrestadorUsecase,
+  ListarTrabalhosPrestadorUsecase,
+} from "src/@modules/servicos/pedidos/consultasPedido.usecases";
 
 @Module({
   controllers: [PublicoController, PainelCadastrosController, PainelPrestadoresController, AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController],
@@ -52,6 +60,18 @@ import { DetalharPedidoClienteUsecase, ListarMeusPedidosUsecase } from "src/@mod
     // A Task 13 troca pela implementação com socket.
     { provide: "ServicosNotificador", useFactory: () => new NotificadorNulo() },
     { provide: PedidosRepository, useFactory: (hub: ConnectionHub) => new PedidosRepository(hub), inject: [ConnectionHub] },
+    ...[ListarPedidosPrestadorUsecase, DetalharPedidoPrestadorUsecase, ListarTrabalhosPrestadorUsecase].map((Usecase) => ({
+      provide: Usecase,
+      useFactory: (r: PedidosRepository) => new Usecase(r),
+      inject: [PedidosRepository],
+    })),
+    { provide: AvisosRepository, useFactory: (hub: ConnectionHub) => new AvisosRepository(hub), inject: [ConnectionHub] },
+    {
+      provide: EnviarAvisosUsecase,
+      useFactory: (r: AvisosRepository, hub: ConnectionHub, config: ConfigServicos, n: ServicosNotificador) =>
+        new EnviarAvisosUsecase(r, new EnviarSmsUsecase(new EnviarSmsRepository(hub)), new EnviarEmailUsecase(new EnviarEmailRepository(hub)), config, n),
+      inject: [AvisosRepository, ConnectionHub, ConfigServicos, "ServicosNotificador"],
+    },
     { provide: CriarPedidoUsecase, useFactory: (r: PedidosRepository) => new CriarPedidoUsecase(r), inject: [PedidosRepository] },
     { provide: ListarMeusPedidosUsecase, useFactory: (r: PedidosRepository) => new ListarMeusPedidosUsecase(r), inject: [PedidosRepository] },
     {

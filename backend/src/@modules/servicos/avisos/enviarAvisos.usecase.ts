@@ -1,0 +1,58 @@
+import { ServicosNotificador } from "../eventos/servicosEventos";
+import { AvisoPendente, AvisosRepository, ResultadoEnvio } from "./avisos.repository";
+import { emailAviso, textoSmsAviso } from "./templates";
+
+type Enviador = { execute(input: any): Promise<unknown> };
+type Layout = { layout(companyUuid: string): Promise<{ nomeApp: string }> };
+
+export const LOTE_AVISOS = 200;
+
+/** Envia os avisos vencidos (ondas por plano) por SMS e e-mail, uma tentativa por aviso. */
+export class EnviarAvisosUsecase {
+  constructor(
+    private readonly repository: AvisosRepository,
+    private readonly sms: Enviador,
+    private readonly email: Enviador,
+    private readonly config: Layout,
+    private readonly notificador: ServicosNotificador,
+  ) {}
+
+  async execute(agora: Date, lote = LOTE_AVISOS, companyUuid?: string): Promise<number> {
+    const nomes = new Map<string, string>();
+    const urls = new Map<string, string | null>();
+
+    const enviados = await this.repository.processarVencidos(agora, lote, async (a) => {
+      if (!nomes.has(a.companyUuid)) nomes.set(a.companyUuid, (await this.config.layout(a.companyUuid)).nomeApp);
+      if (!urls.has(a.companyUuid)) urls.set(a.companyUuid, await this.repository.urlApp(a.companyUuid));
+      const url = urls.get(a.companyUuid);
+      return this.enviar(a, { nomeApp: nomes.get(a.companyUuid)!, categoria: a.categoria, bairro: a.bairro, link: url ? `${url}/pedidos/${a.pedidoUuid}` : null });
+    }, companyUuid);
+
+    for (const a of enviados) this.notificador.emitirParaPessoa(a.companyUuid, a.pessoaUuid, "pedido:liberado", { pedidoUuid: a.pedidoUuid });
+    return enviados.length;
+  }
+
+  private async enviar(a: AvisoPendente, dados: Parameters<typeof textoSmsAviso>[0]): Promise<ResultadoEnvio> {
+    const erros: string[] = [];
+    let sms = false;
+    let email = false;
+    if (a.telefone) {
+      try {
+        await this.sms.execute({ companyUuid: a.companyUuid, destinatario: a.telefone, mensagem: textoSmsAviso(dados) });
+        sms = true;
+      } catch (e: any) {
+        erros.push(`sms: ${e?.message ?? e}`);
+      }
+    }
+    if (a.email) {
+      try {
+        const { titulo, mensagem } = emailAviso(dados);
+        await this.email.execute({ companyUuid: a.companyUuid, destinatario: a.email, titulo, mensagem, nomeAmigavel: dados.nomeApp });
+        email = true;
+      } catch (e: any) {
+        erros.push(`email: ${e?.message ?? e}`);
+      }
+    }
+    return { canal: sms ? "sms" : email ? "email" : null, erro: erros.length ? erros.join("; ").slice(0, 500) : null };
+  }
+}
