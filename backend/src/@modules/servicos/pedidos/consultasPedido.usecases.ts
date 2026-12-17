@@ -1,0 +1,32 @@
+import { ApiError } from "src/@modules/shared/apiError";
+import { StorageInterface } from "src/@modules/shared/connections/connectionStorage.interface";
+import { PedidosRepository } from "./pedidos.repository";
+
+const FOTO_EXPIRA_EM_SEGUNDOS = 10 * 60;
+
+export class ListarMeusPedidosUsecase {
+  constructor(private readonly repository: PedidosRepository) {}
+
+  execute(companyUuid: string, clienteUuid: string) {
+    return this.repository.meus(companyUuid, clienteUuid);
+  }
+}
+
+export class DetalharPedidoClienteUsecase {
+  constructor(
+    private readonly repository: PedidosRepository,
+    private readonly storage: StorageInterface,
+  ) {}
+
+  async execute(companyUuid: string, clienteUuid: string, pedidoUuid: string) {
+    const detalhe = await this.repository.detalhe(companyUuid, clienteUuid, pedidoUuid);
+    if (!detalhe) throw new ApiError("Pedido não encontrado", 404);
+    const interessados = await Promise.all(
+      detalhe.interessados.map(async ({ fotoPath, ...i }) => ({
+        ...i,
+        fotoUrl: fotoPath ? await this.storage.generatePresignerUrl(fotoPath, FOTO_EXPIRA_EM_SEGUNDOS) : null,
+      })),
+    );
+    return { ...detalhe, interessados };
+  }
+}

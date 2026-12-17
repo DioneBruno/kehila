@@ -1,0 +1,267 @@
+import dataSource from "src/@infra/database/datasource";
+import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
+import { PessoaServico } from "../../pessoas/pessoas.repository";
+import { CancelarPedidoUsecase, ExpirarPedidosUsecase } from "../acoesPedido.usecases";
+import { DetalharPedidoClienteUsecase, ListarMeusPedidosUsecase } from "../consultasPedido.usecases";
+import { CriarPedidoUsecase } from "../criarPedido.usecase";
+import { PedidosRepository } from "../pedidos.repository";
+
+const id = (n: number) => `b0d90000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const A = id(1);
+const B = id(2);
+const U = { cliente: id(11), ouro: id(12), prata: id(13), basico: id(14), pendente: id(15), outraCidade: id(16), semPlano: id(17), outraCat: id(18), autoPrest: id(19), outraEmp: id(20) };
+const P = { cliente: id(21), ouro: id(22), prata: id(23), basico: id(24), pendente: id(25), outraCidade: id(26), semPlano: id(27), outraCat: id(28), outraEmp: id(30), outroCliente: id(31) };
+const PR = { ouro: id(42), prata: id(43), basico: id(44), pendente: id(45), outraCidade: id(46), semPlano: id(47), outraCat: id(48), clientePrest: id(49), outraEmp: id(50) };
+const PLANO = { ouro: id(61), prata: id(62), basico: id(63), outraEmp: id(64) };
+const CAT = id(71);
+const CAT_OUTRA = id(72);
+const CAT_INATIVA = id(73);
+const CAT_B = id(74);
+const SP = 3550308;
+const CUIABA = 5103403;
+
+const cliente = (uuid = P.cliente) => ({ uuid }) as PessoaServico;
+const endereco = (extra: object = {}) => ({ bairro: "Centro", cidadeIbge: SP, ...extra });
+
+async function erro(fn: () => Promise<unknown>): Promise<{ status: number; message: string } | null> {
+  try {
+    await fn();
+  } catch (e: any) {
+    return { status: e.statusCode, message: e.message };
+  }
+  return null;
+}
+
+async function limpar() {
+  const ids = [A, B];
+  await dataSource.query(`UPDATE servico_pessoas SET foto_arquivo_uuid = NULL WHERE company_uuid = ANY($1)`, [ids]);
+  for (const t of ["servico_mensagens", "servico_arquivos", "servico_conversas", "servico_avisos", "servico_pedidos", "servico_prestador_cidades", "servico_prestador_categorias", "servico_prestadores", "servico_planos", "servico_categorias", "servico_pessoas"]) {
+    await dataSource.query(`DELETE FROM ${t} WHERE company_uuid = ANY($1)`, [ids]);
+  }
+}
+
+describe("pedidos do cliente", () => {
+  const storage = {
+    generatePresignerUrl: jest.fn(async (path: string) => `get:${path}`),
+    generatePresignerPutUrl: jest.fn(),
+    headObject: jest.fn(),
+    remover: jest.fn(),
+    upload: jest.fn(),
+    download: jest.fn(),
+  };
+  const notificador = { emitirParaPessoa: jest.fn(), estaOnline: jest.fn(() => false) };
+  const repo = new PedidosRepository(new ConnectionHub({ database: dataSource }));
+  const criar = new CriarPedidoUsecase(repo);
+  const listar = new ListarMeusPedidosUsecase(repo);
+  const detalhar = new DetalharPedidoClienteUsecase(repo, storage);
+  const cancelar = new CancelarPedidoUsecase(repo, notificador);
+  const expirar = new ExpirarPedidosUsecase(repo, notificador);
+
+  async function arquivo(uuid: string, midia: "foto" | "audio" | "video", opcoes: { dono?: string | null; confirmado?: boolean; por?: string; company?: string; donoTipo?: string } = {}) {
+    await dataSource.query(
+      `INSERT INTO servico_arquivos (uuid, company_uuid, dono_tipo, dono_uuid, midia, path, confirmado, enviado_por_pessoa_uuid) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [uuid, opcoes.company ?? A, opcoes.donoTipo ?? "pedido", opcoes.dono ?? null, midia, `servicos/${uuid}`, opcoes.confirmado ?? true, opcoes.por ?? P.cliente],
+    );
+  }
+
+  async function avisos(pedidoUuid: string) {
+    return dataSource.query(
+      `SELECT prestador_uuid, extract(epoch FROM (a.liberar_em - p.created_at::timestamptz)) / 60 AS minutos
+         FROM servico_avisos a JOIN servico_pedidos p ON p.uuid = a.pedido_uuid WHERE a.pedido_uuid = $1`,
+      [pedidoUuid],
+    );
+  }
+
+  async function pedidoComConversa(prestador = PR.ouro) {
+    const { uuid } = await criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "Preciso", endereco: endereco() });
+    const conversa = id(900 + Math.floor(Math.random() * 90));
+    await dataSource.query(`INSERT INTO servico_conversas (uuid, company_uuid, pedido_uuid, prestador_uuid, status) VALUES ($1, $2, $3, $4, 'ativa')`, [conversa, A, uuid, prestador]);
+    return { uuid, conversa };
+  }
+
+  beforeAll(async () => {
+    await dataSource.initialize();
+    for (const [u, t] of [[A, "test-serv-ped-a"], [B, "test-serv-ped-b"]]) {
+      await dataSource.query(`INSERT INTO auth_companies (uuid, tenant_id, name, cpf_cnpj) VALUES ($1, $2, 'Empresa Teste Servicos Pedidos', '00000000000000') ON CONFLICT DO NOTHING`, [u, t]);
+    }
+    await limpar();
+    let n = 0;
+    for (const u of [...Object.values(U), id(31)]) {
+      await dataSource.query(`INSERT INTO auth_users (uuid, name, phone) VALUES ($1, 'Teste Servicos Pedidos', $2) ON CONFLICT DO NOTHING`, [u, `9997800${String(++n).padStart(4, "0")}`]);
+    }
+  });
+
+  beforeEach(async () => {
+    await limpar();
+    jest.clearAllMocks();
+    const pessoas: [string, string, string][] = [
+      [P.cliente, U.cliente, A], [P.ouro, U.ouro, A], [P.prata, U.prata, A], [P.basico, U.basico, A], [P.pendente, U.pendente, A],
+      [P.outraCidade, U.outraCidade, A], [P.semPlano, U.semPlano, A], [P.outraCat, U.outraCat, A], [P.outraEmp, U.outraEmp, B], [P.outroCliente, id(31), A],
+    ];
+    let n = 0;
+    for (const [p, u, c] of pessoas) {
+      await dataSource.query(`INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone) VALUES ($1, $2, $3, 'PF', 'Pessoa Ped', $4)`, [p, c, u, `9997800${String(++n).padStart(4, "0")}`]);
+    }
+    await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome, ativa) VALUES ($1, $5, 'Cat Ped', true), ($2, $5, 'Outra Cat', true), ($3, $5, 'Inativa', false), ($4, $6, 'Cat B', true)`, [CAT, CAT_OUTRA, CAT_INATIVA, CAT_B, A, B]);
+    await dataSource.query(
+      `INSERT INTO servico_planos (uuid, company_uuid, nome, prioridade, atraso_aviso_minutos, ativo) VALUES ($1, $4, 'Ouro', 1, 0, true), ($2, $4, 'Prata', 2, 30, true), ($3, $4, 'Basico', 3, 120, true), ($5, $6, 'Ouro B', 1, 0, true)`,
+      [PLANO.ouro, PLANO.prata, PLANO.basico, A, PLANO.outraEmp, B],
+    );
+    const prestadores: [string, string, string, string | null, string, string, number][] = [
+      [PR.ouro, P.ouro, A, PLANO.ouro, "aprovado", CAT, SP],
+      [PR.prata, P.prata, A, PLANO.prata, "aprovado", CAT, SP],
+      [PR.basico, P.basico, A, PLANO.basico, "aprovado", CAT, SP],
+      [PR.pendente, P.pendente, A, PLANO.ouro, "pendente", CAT, SP],
+      [PR.outraCidade, P.outraCidade, A, PLANO.ouro, "aprovado", CAT, CUIABA],
+      [PR.semPlano, P.semPlano, A, null, "aprovado", CAT, SP],
+      [PR.outraCat, P.outraCat, A, PLANO.ouro, "aprovado", CAT_OUTRA, SP],
+      [PR.clientePrest, P.cliente, A, PLANO.ouro, "aprovado", CAT, SP],
+      [PR.outraEmp, P.outraEmp, B, PLANO.outraEmp, "aprovado", CAT_B, SP],
+    ];
+    for (const [pr, pessoa, c, plano, status, cat, ibge] of prestadores) {
+      await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status, plano_uuid) VALUES ($1, $2, $3, $4, $5)`, [pr, c, pessoa, status, plano]);
+      await dataSource.query(`INSERT INTO servico_prestador_categorias (uuid, company_uuid, prestador_uuid, categoria_uuid) VALUES (gen_random_uuid(), $1, $2, $3)`, [c, pr, cat]);
+      await dataSource.query(`INSERT INTO servico_prestador_cidades (uuid, company_uuid, prestador_uuid, cidade_ibge, cidade, uf) VALUES (gen_random_uuid(), $1, $2, $3, 'X', 'XX')`, [c, pr, String(ibge)]);
+    }
+  });
+
+  afterAll(async () => {
+    await limpar();
+    await dataSource.query(`DELETE FROM auth_users WHERE uuid = ANY($1)`, [[...Object.values(U), id(31)]]);
+    await dataSource.query(`DELETE FROM auth_companies WHERE uuid IN ($1, $2)`, [A, B]);
+    await dataSource.destroy();
+  });
+
+  describe("criar", () => {
+    test("avisa só prestador aprovado, com plano, da categoria e cidade; ondas 0/30/120 min", async () => {
+      const { uuid } = await criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "Faxina geral", endereco: endereco() });
+      const linhas = await avisos(uuid);
+      const porPrestador = Object.fromEntries(linhas.map((l: any) => [l.prestador_uuid, Math.round(Number(l.minutos))]));
+      // O cliente é prestador aprovado nesta categoria/cidade e mesmo assim não recebe o próprio pedido.
+      expect(porPrestador).toEqual({ [PR.ouro]: 0, [PR.prata]: 30, [PR.basico]: 120 });
+    });
+
+    test("grava o pedido com título padrão da categoria, expira em 30 dias e cidade/uf do IBGE", async () => {
+      const { uuid } = await criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "x", quando: "sexta", endereco: endereco({ cep: "01001-000" }) });
+      const [p] = await dataSource.query(
+        `SELECT titulo, status, quando, cidade, uf, cidade_ibge, cep, round(extract(epoch FROM (expira_em - created_at::timestamptz)) / 86400) AS dias FROM servico_pedidos WHERE uuid = $1`,
+        [uuid],
+      );
+      expect(p).toEqual({ titulo: "Cat Ped", status: "aberto", quando: "sexta", cidade: "São Paulo", uf: "SP", cidade_ibge: "3550308", cep: "01001000", dias: "30" });
+    });
+
+    test("sem descrição e sem arquivo → 400", async () => {
+      expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, endereco: endereco() }))).toEqual({ status: 400, message: "Conte o que precisa por texto, áudio ou foto" });
+    });
+
+    test("só vídeo, sem descrição → 400 e nada é gravado; áudio sozinho basta", async () => {
+      await arquivo(id(101), "video");
+      expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, arquivosUuids: [id(101)], endereco: endereco() }))).toEqual({
+        status: 400,
+        message: "Conte o que precisa por texto, áudio ou foto",
+      });
+      expect(await dataSource.query(`SELECT 1 FROM servico_pedidos WHERE company_uuid = $1`, [A])).toHaveLength(0);
+      expect((await dataSource.query(`SELECT dono_uuid FROM servico_arquivos WHERE uuid = $1`, [id(101)]))[0].dono_uuid).toBeNull();
+
+      await arquivo(id(102), "audio");
+      const { uuid } = await criar.execute(A, cliente(), { categoriaUuid: CAT, arquivosUuids: [id(102)], endereco: endereco() });
+      expect((await dataSource.query(`SELECT dono_uuid FROM servico_arquivos WHERE uuid = $1`, [id(102)]))[0].dono_uuid).toBe(uuid);
+    });
+
+    test("arquivo de outro cliente, não confirmado, já associado, de outra empresa ou de outro dono → 400 e rollback", async () => {
+      await arquivo(id(111), "foto", { por: P.outroCliente });
+      await arquivo(id(112), "foto", { confirmado: false });
+      await arquivo(id(113), "foto", { dono: id(999) });
+      await arquivo(id(114), "foto", { company: B, por: P.outraEmp });
+      await arquivo(id(115), "foto", { donoTipo: "portfolio" });
+      for (const arq of [id(111), id(112), id(113), id(114), id(115)]) {
+        expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "x", arquivosUuids: [arq], endereco: endereco() }))).toEqual({ status: 400, message: "Arquivo inválido" });
+      }
+      // Um arquivo bom junto de um ruim: nada é associado nem criado.
+      await arquivo(id(116), "foto");
+      expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "x", arquivosUuids: [id(116), id(111)], endereco: endereco() }))).toEqual({ status: 400, message: "Arquivo inválido" });
+      expect((await dataSource.query(`SELECT dono_uuid FROM servico_arquivos WHERE uuid = $1`, [id(116)]))[0].dono_uuid).toBeNull();
+      expect(await dataSource.query(`SELECT 1 FROM servico_pedidos WHERE company_uuid = $1`, [A])).toHaveLength(0);
+      expect(await dataSource.query(`SELECT 1 FROM servico_avisos WHERE company_uuid = $1`, [A])).toHaveLength(0);
+    });
+
+    test("cidade inválida e categoria inativa/de outra empresa → 400", async () => {
+      expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "x", endereco: endereco({ cidadeIbge: 1 }) }))).toEqual({ status: 400, message: "Cidade inválida" });
+      for (const cat of [CAT_INATIVA, CAT_B, "nao-uuid"]) {
+        expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: cat, descricao: "x", endereco: endereco() }))).toEqual({ status: 400, message: "Categoria inválida" });
+      }
+    });
+  });
+
+  describe("listar e detalhar", () => {
+    test("meus: só do cliente, com conversas e não lidas (só mensagens de prestador, não sistema)", async () => {
+      const { uuid, conversa } = await pedidoComConversa();
+      await criar.execute(A, cliente(P.outroCliente), { categoriaUuid: CAT, descricao: "de outro", endereco: endereco() });
+      await dataSource.query(
+        `INSERT INTO servico_mensagens (uuid, company_uuid, conversa_uuid, autor_pessoa_uuid, texto, sistema, lida_em) VALUES
+         ($1, $5, $6, $2, 'oi', false, NULL), ($3, $5, $6, $2, 'oi 2', false, NULL), ($4, $5, $6, $2, 'lida', false, now()), ($7, $5, $6, $8, 'do cliente', false, NULL), ($9, $5, $6, $8, 'sistema', true, NULL)`,
+        [id(201), P.ouro, id(202), id(203), A, conversa, id(204), P.cliente, id(205)],
+      );
+      const lista = await listar.execute(A, P.cliente);
+      expect(lista).toHaveLength(1);
+      expect(lista[0]).toMatchObject({ uuid, status: "aberto", conversasQtd: 1, naoLidas: 2 });
+    });
+
+    test("detalhe: interessados com foto assinada, nota e conversa; outro cliente → 404", async () => {
+      const { uuid, conversa } = await pedidoComConversa();
+      await arquivo(id(301), "foto", { por: P.ouro, donoTipo: "foto_pessoa", dono: P.ouro });
+      await dataSource.query(`UPDATE servico_pessoas SET foto_arquivo_uuid = $1, nome = 'Maria' WHERE uuid = $2`, [id(301), P.ouro]);
+      await dataSource.query(`UPDATE servico_prestadores SET nota_media = 4.80, avaliacoes_qtd = 5 WHERE uuid = $1`, [PR.ouro]);
+      const d = await detalhar.execute(A, P.cliente, uuid);
+      expect(d.pedido).toMatchObject({ uuid, status: "aberto", descricao: "Preciso", endereco: { bairro: "Centro", cidade: "São Paulo" } });
+      expect(d.interessados).toEqual([{ prestadorUuid: PR.ouro, nome: "Maria", fotoUrl: `get:servicos/${id(301)}`, notaMedia: 4.8, avaliacoesQtd: 5, conversaUuid: conversa }]);
+      expect(await erro(() => detalhar.execute(A, P.outroCliente, uuid))).toEqual({ status: 404, message: "Pedido não encontrado" });
+      expect(await erro(() => detalhar.execute(B, P.cliente, uuid))).toEqual({ status: 404, message: "Pedido não encontrado" });
+    });
+  });
+
+  describe("cancelar e expirar", () => {
+    test("cancelar: conversas somente leitura + mensagem de sistema do cliente + evento por prestador", async () => {
+      const { uuid, conversa } = await pedidoComConversa(PR.ouro);
+      expect(await cancelar.execute(A, P.cliente, uuid)).toEqual({ status: "cancelado" });
+      const [p] = await dataSource.query(`SELECT status, cancelado_em FROM servico_pedidos WHERE uuid = $1`, [uuid]);
+      expect(p.status).toBe("cancelado");
+      expect(p.cancelado_em).not.toBeNull();
+      expect((await dataSource.query(`SELECT status FROM servico_conversas WHERE uuid = $1`, [conversa]))[0].status).toBe("somente_leitura");
+      const msgs = await dataSource.query(`SELECT texto, sistema, autor_pessoa_uuid FROM servico_mensagens WHERE conversa_uuid = $1`, [conversa]);
+      expect(msgs).toEqual([{ texto: "O cliente cancelou o pedido", sistema: true, autor_pessoa_uuid: P.cliente }]);
+      expect(notificador.emitirParaPessoa).toHaveBeenCalledWith(A, P.ouro, "pedido:atualizado", { pedidoUuid: uuid, status: "cancelado" });
+    });
+
+    test("cancelar: só o dono (404) e só aberto (409)", async () => {
+      const { uuid } = await pedidoComConversa();
+      expect(await erro(() => cancelar.execute(A, P.outroCliente, uuid))).toEqual({ status: 404, message: "Pedido não encontrado" });
+      await cancelar.execute(A, P.cliente, uuid);
+      expect(await erro(() => cancelar.execute(A, P.cliente, uuid))).toEqual({ status: 409, message: "Pedido não está mais aberto" });
+      const { uuid: contratado } = await pedidoComConversa();
+      await dataSource.query(`UPDATE servico_pedidos SET status = 'contratado', contratado_em = now() WHERE uuid = $1`, [contratado]);
+      expect(await erro(() => cancelar.execute(A, P.cliente, contratado))).toEqual({ status: 409, message: "Pedido não está mais aberto" });
+    });
+
+    test("expirar: só aberto vencido; mesmo efeito do cancelamento com a mensagem 'O pedido expirou'", async () => {
+      const vencido = await pedidoComConversa(PR.ouro);
+      const novo = await pedidoComConversa(PR.prata);
+      const vencidoContratado = await pedidoComConversa(PR.basico);
+      await dataSource.query(`UPDATE servico_pedidos SET expira_em = now() - interval '1 day' WHERE uuid = ANY($1)`, [[vencido.uuid, vencidoContratado.uuid]]);
+      await dataSource.query(`UPDATE servico_pedidos SET status = 'contratado' WHERE uuid = $1`, [vencidoContratado.uuid]);
+
+      await expirar.execute();
+
+      const status = async (u: string) => (await dataSource.query(`SELECT status FROM servico_pedidos WHERE uuid = $1`, [u]))[0].status;
+      expect(await status(vencido.uuid)).toBe("expirado");
+      expect(await status(novo.uuid)).toBe("aberto");
+      expect(await status(vencidoContratado.uuid)).toBe("contratado");
+      expect((await dataSource.query(`SELECT status FROM servico_conversas WHERE uuid = $1`, [vencido.conversa]))[0].status).toBe("somente_leitura");
+      expect((await dataSource.query(`SELECT status FROM servico_conversas WHERE uuid = $1`, [novo.conversa]))[0].status).toBe("ativa");
+      const msgs = await dataSource.query(`SELECT texto, sistema, autor_pessoa_uuid FROM servico_mensagens WHERE conversa_uuid = $1`, [vencido.conversa]);
+      expect(msgs).toEqual([{ texto: "O pedido expirou", sistema: true, autor_pessoa_uuid: P.cliente }]);
+      expect(notificador.emitirParaPessoa).toHaveBeenCalledTimes(1);
+      expect(notificador.emitirParaPessoa).toHaveBeenCalledWith(A, P.ouro, "pedido:atualizado", { pedidoUuid: vencido.uuid, status: "expirado" });
+    });
+  });
+});

@@ -1,0 +1,231 @@
+import { randomUUID } from "crypto";
+import { ApiError } from "src/@modules/shared/apiError";
+import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
+import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
+import { gerarAvisos } from "./elegiveis";
+import { PedidoEntity } from "./pedido.entity";
+
+export const DIAS_PARA_EXPIRAR = 30;
+
+export type EnderecoPedido = {
+  cep: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  cidadeIbge: string;
+};
+
+export type PedidoNovo = {
+  companyUuid: string;
+  clienteUuid: string;
+  categoriaUuid: string;
+  titulo: string;
+  descricao: string | null;
+  quando: string | null;
+  endereco: EnderecoPedido;
+  arquivosUuids: string[];
+};
+
+/** Quem precisa saber que o pedido saiu de `aberto`. */
+export type PrestadorAfetado = { companyUuid: string; pessoaUuid: string; pedidoUuid: string; status: PedidoStatus };
+
+export const MSG_ARQUIVO_INVALIDO = "Arquivo inválido";
+export const MSG_PEDIDO_SEM_CONTEUDO = "Conte o que precisa por texto, áudio ou foto";
+
+export class PedidosRepository {
+  constructor(private readonly hub: ConnectionHub) {}
+
+  /** Nome da categoria ativa da empresa, ou null. */
+  async nomeCategoriaAtiva(companyUuid: string, categoriaUuid: string): Promise<string | null> {
+    const [linha] = await this.hub.database!.query(
+      `SELECT nome FROM servico_categorias WHERE uuid = $1 AND company_uuid = $2 AND ativa AND deleted_at IS NULL`,
+      [categoriaUuid, companyUuid],
+    );
+    return linha ? linha.nome : null;
+  }
+
+  /** Cria o pedido, associa os arquivos e gera os avisos, tudo numa transação. */
+  async criar(novo: PedidoNovo): Promise<string> {
+    const uuid = randomUUID();
+    await this.hub.database!.transaction(async (m) => {
+      const e = novo.endereco;
+      await m.query(
+        `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, titulo, descricao, quando,
+                                      cep, logradouro, numero, complemento, bairro, cidade, uf, cidade_ibge, status, expira_em)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'aberto', now() + $16 * interval '1 day')`,
+        [uuid, novo.companyUuid, novo.clienteUuid, novo.categoriaUuid, novo.titulo, novo.descricao, novo.quando,
+         e.cep, e.logradouro, e.numero, e.complemento, e.bairro, e.cidade, e.uf, e.cidadeIbge, DIAS_PARA_EXPIRAR],
+      );
+
+      let midias: MidiaTipo[] = [];
+      if (novo.arquivosUuids.length) {
+        // UPDATE ... RETURNING no driver do TypeORM devolve [linhas, quantidade].
+        const [associados] = await m.query(
+          `UPDATE servico_arquivos SET dono_uuid = $1, updated_at = now()
+            WHERE company_uuid = $2 AND uuid = ANY($3::uuid[]) AND dono_tipo = 'pedido' AND dono_uuid IS NULL
+              AND confirmado AND enviado_por_pessoa_uuid = $4 AND deleted_at IS NULL
+            RETURNING midia`,
+          [uuid, novo.companyUuid, novo.arquivosUuids, novo.clienteUuid],
+        );
+        if (associados.length !== novo.arquivosUuids.length) throw new ApiError(MSG_ARQUIVO_INVALIDO, 400);
+        midias = associados.map((l: any) => l.midia);
+      }
+      // Vídeo sozinho não basta para explicar o pedido.
+      if (!novo.descricao && !midias.some((midia) => midia === "audio" || midia === "foto")) throw new ApiError(MSG_PEDIDO_SEM_CONTEUDO, 400);
+
+      await gerarAvisos(m, { uuid, companyUuid: novo.companyUuid, categoriaUuid: novo.categoriaUuid, cidadeIbge: e.cidadeIbge, clienteUuid: novo.clienteUuid });
+    });
+    return uuid;
+  }
+
+  async meus(companyUuid: string, clienteUuid: string) {
+    const linhas = await this.hub.database!.query(
+      `SELECT p.uuid, p.titulo, p.status, p.quando, p.bairro, p.cidade, p.uf, p.created_at, p.expira_em, c.nome AS categoria_nome,
+              (SELECT count(*) FROM servico_conversas cv
+                WHERE cv.pedido_uuid = p.uuid AND cv.company_uuid = p.company_uuid AND cv.deleted_at IS NULL)::int AS conversas_qtd,
+              (SELECT count(*) FROM servico_mensagens m
+                 JOIN servico_conversas cv ON cv.uuid = m.conversa_uuid
+                 JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid
+                WHERE cv.pedido_uuid = p.uuid AND cv.company_uuid = p.company_uuid AND cv.deleted_at IS NULL
+                  AND m.deleted_at IS NULL AND m.sistema = false AND m.lida_em IS NULL AND m.autor_pessoa_uuid = pr.pessoa_uuid)::int AS nao_lidas
+         FROM servico_pedidos p
+         JOIN servico_categorias c ON c.uuid = p.categoria_uuid
+        WHERE p.company_uuid = $1 AND p.cliente_uuid = $2 AND p.deleted_at IS NULL
+        ORDER BY p.created_at DESC`,
+      [companyUuid, clienteUuid],
+    );
+    return linhas.map((l: any) => ({
+      uuid: l.uuid,
+      titulo: l.titulo,
+      status: l.status as PedidoStatus,
+      quando: l.quando,
+      categoriaNome: l.categoria_nome,
+      bairro: l.bairro,
+      cidade: l.cidade,
+      uf: l.uf,
+      criadoEm: l.created_at,
+      expiraEm: l.expira_em,
+      conversasQtd: l.conversas_qtd,
+      naoLidas: l.nao_lidas,
+    }));
+  }
+
+  /** Pedido com tudo, só para o cliente dono. */
+  async detalhe(companyUuid: string, clienteUuid: string, uuid: string) {
+    const [p] = await this.hub.database!.query(
+      `SELECT p.*, c.nome AS categoria_nome
+         FROM servico_pedidos p JOIN servico_categorias c ON c.uuid = p.categoria_uuid
+        WHERE p.uuid = $1 AND p.company_uuid = $2 AND p.cliente_uuid = $3 AND p.deleted_at IS NULL`,
+      [uuid, companyUuid, clienteUuid],
+    );
+    if (!p) return null;
+    const arquivos = await this.hub.database!.query(
+      `SELECT uuid, midia, duracao_segundos FROM servico_arquivos
+        WHERE company_uuid = $1 AND dono_tipo = 'pedido' AND dono_uuid = $2 AND confirmado AND deleted_at IS NULL ORDER BY created_at`,
+      [companyUuid, uuid],
+    );
+    const interessados = await this.hub.database!.query(
+      `SELECT pr.uuid AS prestador_uuid, pe.nome, pr.nota_media, pr.avaliacoes_qtd, cv.uuid AS conversa_uuid, cv.status AS conversa_status,
+              ar.path AS foto_path
+         FROM servico_conversas cv
+         JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid
+         JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid
+         LEFT JOIN servico_arquivos ar ON ar.uuid = pe.foto_arquivo_uuid AND ar.deleted_at IS NULL AND ar.confirmado
+        WHERE cv.pedido_uuid = $1 AND cv.company_uuid = $2 AND cv.deleted_at IS NULL
+        ORDER BY cv.created_at`,
+      [uuid, companyUuid],
+    );
+    return {
+      pedido: {
+        uuid: p.uuid,
+        titulo: p.titulo,
+        descricao: p.descricao,
+        quando: p.quando,
+        status: p.status as PedidoStatus,
+        categoriaUuid: p.categoria_uuid,
+        categoriaNome: p.categoria_nome,
+        endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf, cidadeIbge: p.cidade_ibge },
+        prestadorContratadoUuid: p.prestador_contratado_uuid,
+        criadoEm: p.created_at,
+        contratadoEm: p.contratado_em,
+        finalizadoEm: p.finalizado_em,
+        canceladoEm: p.cancelado_em,
+        expiraEm: p.expira_em,
+      },
+      arquivos: arquivos.map((a: any) => ({ uuid: a.uuid, midia: a.midia as MidiaTipo, duracaoSegundos: a.duracao_segundos })),
+      interessados: interessados.map((i: any) => ({
+        prestadorUuid: i.prestador_uuid,
+        nome: i.nome,
+        fotoPath: i.foto_path as string | null,
+        notaMedia: i.nota_media === null ? null : Number(i.nota_media),
+        avaliacoesQtd: i.avaliacoes_qtd,
+        conversaUuid: i.conversa_uuid,
+      })),
+    };
+  }
+
+  /** Cancelamento pelo cliente dono (só `aberto`). */
+  async cancelar(companyUuid: string, clienteUuid: string, uuid: string, agora: Date): Promise<PrestadorAfetado[]> {
+    return this.hub.database!.transaction(async (m) =>
+      this.encerrar(m, companyUuid, uuid, clienteUuid, "cancelar", "O cliente cancelou o pedido", agora),
+    );
+  }
+
+  /** Expira, um a um, os pedidos abertos vencidos de todas as empresas. */
+  async expirarVencidos(agora: Date): Promise<PrestadorAfetado[]> {
+    const vencidos = await this.hub.database!.query(
+      `SELECT uuid, company_uuid FROM servico_pedidos WHERE status = 'aberto' AND expira_em < now() AND deleted_at IS NULL`,
+    );
+    const afetados: PrestadorAfetado[] = [];
+    for (const v of vencidos) {
+      try {
+        afetados.push(
+          ...(await this.hub.database!.transaction(async (m) => this.encerrar(m, v.company_uuid, v.uuid, null, "expirar", "O pedido expirou", agora))),
+        );
+      } catch (e: any) {
+        // Alguém cancelou/contratou entre a consulta e o lock: não expira.
+        if (e?.statusCode !== 409) throw e;
+      }
+    }
+    return afetados;
+  }
+
+  /** Cancelar/expirar: pedido sai de `aberto`; conversas viram somente leitura com mensagem de sistema do cliente. */
+  private async encerrar(m: any, companyUuid: string, uuid: string, clienteUuid: string | null, acao: "cancelar" | "expirar", mensagem: string, agora: Date) {
+    const [p] = await m.query(
+      `SELECT status, contratado_em, cliente_uuid, expira_em < now() AS vencido FROM servico_pedidos
+        WHERE uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL AND ($3::uuid IS NULL OR cliente_uuid = $3) FOR UPDATE`,
+      [uuid, companyUuid, clienteUuid],
+    );
+    if (!p) throw new ApiError("Pedido não encontrado", 404);
+    const novoStatus = new PedidoEntity(p.status, p.contratado_em).transicionar(acao, agora);
+    // expirar: o pedido só vence se ainda estiver vencido com o lock em mãos.
+    if (acao === "expirar" && !p.vencido) throw new ApiError("Pedido ainda não expirou", 409);
+    await m.query(
+      `UPDATE servico_pedidos SET status = $3, cancelado_em = CASE WHEN $4 THEN now() ELSE cancelado_em END, updated_at = now()
+        WHERE uuid = $1 AND company_uuid = $2`,
+      [uuid, companyUuid, novoStatus, acao === "cancelar"],
+    );
+    const [conversas] = await m.query(
+      `UPDATE servico_conversas SET status = 'somente_leitura', ultima_mensagem_em = now(), updated_at = now()
+        WHERE pedido_uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL
+        RETURNING uuid, prestador_uuid`,
+      [uuid, companyUuid],
+    );
+    for (const c of conversas) {
+      await m.query(
+        `INSERT INTO servico_mensagens (uuid, company_uuid, conversa_uuid, autor_pessoa_uuid, texto, sistema) VALUES ($1, $2, $3, $4, $5, true)`,
+        [randomUUID(), companyUuid, c.uuid, p.cliente_uuid, mensagem],
+      );
+    }
+    if (!conversas.length) return [];
+    const pessoas = await m.query(
+      `SELECT pessoa_uuid FROM servico_prestadores WHERE company_uuid = $1 AND uuid = ANY($2::uuid[])`,
+      [companyUuid, conversas.map((c: any) => c.prestador_uuid)],
+    );
+    return pessoas.map((l: any): PrestadorAfetado => ({ companyUuid, pessoaUuid: l.pessoa_uuid, pedidoUuid: uuid, status: novoStatus }));
+  }
+}

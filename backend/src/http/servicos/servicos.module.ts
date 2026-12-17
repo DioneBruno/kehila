@@ -37,9 +37,38 @@ import { EnviarSmsRepository } from "src/@modules/notificacao/sms/enviarSmsRepos
 import { EnviarEmailUsecase } from "src/@modules/notificacao/email/enviarEmail.usecase";
 import { EnviarEmailRepository } from "src/@modules/notificacao/email/enviarEmailRepository";
 
+import { AppPedidosController } from "./appPedidos.controller";
+import { ServicosCron } from "./servicos.cron";
+import { NotificadorNulo, ServicosNotificador } from "src/@modules/servicos/eventos/servicosEventos";
+import { PedidosRepository } from "src/@modules/servicos/pedidos/pedidos.repository";
+import { CriarPedidoUsecase } from "src/@modules/servicos/pedidos/criarPedido.usecase";
+import { CancelarPedidoUsecase, ExpirarPedidosUsecase } from "src/@modules/servicos/pedidos/acoesPedido.usecases";
+import { DetalharPedidoClienteUsecase, ListarMeusPedidosUsecase } from "src/@modules/servicos/pedidos/consultasPedido.usecases";
+
 @Module({
-  controllers: [PublicoController, PainelCadastrosController, PainelPrestadoresController, AppPessoasController, AppPrestadorController, AppArquivosController],
+  controllers: [PublicoController, PainelCadastrosController, PainelPrestadoresController, AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController],
   providers: [
+    ServicosCron,
+    // A Task 13 troca pela implementação com socket.
+    { provide: "ServicosNotificador", useFactory: () => new NotificadorNulo() },
+    { provide: PedidosRepository, useFactory: (hub: ConnectionHub) => new PedidosRepository(hub), inject: [ConnectionHub] },
+    { provide: CriarPedidoUsecase, useFactory: (r: PedidosRepository) => new CriarPedidoUsecase(r), inject: [PedidosRepository] },
+    { provide: ListarMeusPedidosUsecase, useFactory: (r: PedidosRepository) => new ListarMeusPedidosUsecase(r), inject: [PedidosRepository] },
+    {
+      provide: DetalharPedidoClienteUsecase,
+      useFactory: (r: PedidosRepository) => new DetalharPedidoClienteUsecase(r, new ConnectionStorageAwsS3()),
+      inject: [PedidosRepository],
+    },
+    {
+      provide: CancelarPedidoUsecase,
+      useFactory: (r: PedidosRepository, n: ServicosNotificador) => new CancelarPedidoUsecase(r, n),
+      inject: [PedidosRepository, "ServicosNotificador"],
+    },
+    {
+      provide: ExpirarPedidosUsecase,
+      useFactory: (r: PedidosRepository, n: ServicosNotificador) => new ExpirarPedidosUsecase(r, n),
+      inject: [PedidosRepository, "ServicosNotificador"],
+    },
     { provide: CategoriasRepository, useFactory: (hub: ConnectionHub) => new CategoriasRepository(hub), inject: [ConnectionHub] },
     ...[ListarCategoriasUsecase, IncluirCategoriaUsecase, AlterarCategoriaUsecase, DeletarCategoriaUsecase].map((Usecase) => ({
       provide: Usecase,
@@ -96,6 +125,6 @@ export class ServicosModule implements NestModule {
     consumer.apply(DominioMiddleware, ModuloServicosMiddleware).forRoutes(PublicoController);
     consumer.apply(JwtAuthMiddleware, InternoMiddleware, ModuloServicosMiddleware).forRoutes(PainelCadastrosController, PainelPrestadoresController);
     // Externo permitido: sem InternoMiddleware.
-    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController);
+    consumer.apply(JwtAuthMiddleware, ModuloServicosMiddleware).forRoutes(AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController);
   }
 }
