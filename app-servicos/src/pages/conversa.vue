@@ -95,7 +95,7 @@ const motivoSomenteLeitura = computed(() => {
     case "finalizado":
     case "avaliado":
     case "nao_realizado":
-      return "O cliente fechou com outro prestador. Não é mais possível enviar mensagens.";
+      return "Este pedido foi fechado com outro prestador. Não é mais possível enviar mensagens.";
     default:
       return "Esta conversa foi encerrada. Não é mais possível enviar mensagens.";
   }

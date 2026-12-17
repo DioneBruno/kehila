@@ -42,6 +42,8 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ pronto: [midia: MidiaPendente] }>();
 
+const MIMES_VIDEO = ["video/mp4", "video/webm", "video/quicktime"];
+
 const cameraFoto = ref<HTMLInputElement | null>(null);
 const galeriaFoto = ref<HTMLInputElement | null>(null);
 const entradaVideo = ref<HTMLInputElement | null>(null);
@@ -81,7 +83,8 @@ async function prepararVideo(arquivo: File, limites: Limites): Promise<MidiaPend
   if (duracao > limites.videoMaxSeg) throw new Error(`O vídeo pode ter no máximo ${limites.videoMaxSeg} segundos.`);
   if (arquivo.size > limites.videoMaxMb * 1024 * 1024) throw new Error(`O vídeo pode ter no máximo ${limites.videoMaxMb} MB.`);
   const mime = mimeBase(arquivo.type);
-  if (!mime) throw new Error("Não foi possível identificar o formato do vídeo.");
+  // Mesma lista e mesma mensagem do backend (arquivos.service).
+  if (!MIMES_VIDEO.includes(mime)) throw new Error("Formato não aceito");
   return novaMidia({ midia: "video", blob: arquivo, mime, duracao: Math.ceil(duracao) });
 }
 </script>

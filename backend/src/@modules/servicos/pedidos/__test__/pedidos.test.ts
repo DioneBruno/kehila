@@ -35,7 +35,7 @@ async function erro(fn: () => Promise<unknown>): Promise<{ status: number; messa
 async function limpar() {
   const ids = [A, B];
   await dataSource.query(`UPDATE servico_pessoas SET foto_arquivo_uuid = NULL WHERE company_uuid = ANY($1)`, [ids]);
-  for (const t of ["servico_mensagens", "servico_arquivos", "servico_conversas", "servico_avisos", "servico_pedidos", "servico_prestador_cidades", "servico_prestador_categorias", "servico_prestadores", "servico_planos", "servico_categorias", "servico_pessoas"]) {
+  for (const t of ["servico_avaliacoes", "servico_mensagens", "servico_arquivos", "servico_conversas", "servico_avisos", "servico_pedidos", "servico_prestador_cidades", "servico_prestador_categorias", "servico_prestadores", "servico_planos", "servico_categorias", "servico_pessoas"]) {
     await dataSource.query(`DELETE FROM ${t} WHERE company_uuid = ANY($1)`, [ids]);
   }
 }
@@ -215,9 +215,45 @@ describe("pedidos do cliente", () => {
       await dataSource.query(`UPDATE servico_prestadores SET nota_media = 4.80, avaliacoes_qtd = 5 WHERE uuid = $1`, [PR.ouro]);
       const d = await detalhar.execute(A, P.cliente, uuid);
       expect(d.pedido).toMatchObject({ uuid, status: "aberto", descricao: "Preciso", endereco: { bairro: "Centro", cidade: "São Paulo" } });
-      expect(d.interessados).toEqual([{ prestadorUuid: PR.ouro, nome: "Maria", fotoUrl: `get:servicos/${id(301)}`, notaMedia: 4.8, avaliacoesQtd: 5, conversaUuid: conversa }]);
+      expect(d.interessados).toEqual([{ prestadorUuid: PR.ouro, nome: "Maria", fotoUrl: `get:servicos/${id(301)}`, notaMedia: 4.8, avaliacoesQtd: 5, conversaUuid: conversa, descricao: null, portfolioUuids: [], comentarios: [] }]);
       expect(await erro(() => detalhar.execute(A, P.outroCliente, uuid))).toEqual({ status: 404, message: "Pedido não encontrado" });
       expect(await erro(() => detalhar.execute(B, P.cliente, uuid))).toEqual({ status: 404, message: "Pedido não encontrado" });
+    });
+  });
+
+  describe("detalhe: dados do cartão do prestador", () => {
+    test("descrição, portfólio (sem excluído/não confirmado) e até 3 comentários (sem oculto, vazio ou excluído)", async () => {
+      const { uuid } = await pedidoComConversa();
+      await dataSource.query(`UPDATE servico_prestadores SET descricao = 'Faço de tudo' WHERE uuid = $1`, [PR.ouro]);
+      await arquivo(id(401), "foto", { por: P.ouro, donoTipo: "portfolio", dono: PR.ouro });
+      await arquivo(id(402), "foto", { por: P.ouro, donoTipo: "portfolio", dono: PR.ouro });
+      await arquivo(id(403), "foto", { por: P.ouro, donoTipo: "portfolio", dono: PR.ouro });
+      await arquivo(id(404), "foto", { por: P.ouro, donoTipo: "portfolio", dono: PR.ouro, confirmado: false });
+      await dataSource.query(`UPDATE servico_arquivos SET deleted_at = now() WHERE uuid = $1`, [id(403)]);
+      // 6 avaliações: 1 oculta, 1 sem comentário, 1 excluída, 4 válidas (a mais antiga fica de fora pelo limite de 3).
+      const aval = [
+        { n: 1, nota: 5, texto: "mais antiga", oculto: false, vazio: false, excluida: false, dias: 10 },
+        { n: 2, nota: 4, texto: "b", oculto: false, vazio: false, excluida: false, dias: 4 },
+        { n: 3, nota: 3, texto: "c", oculto: false, vazio: false, excluida: false, dias: 3 },
+        { n: 4, nota: 2, texto: "d", oculto: false, vazio: false, excluida: false, dias: 2 },
+        { n: 5, nota: 1, texto: "oculto", oculto: true, vazio: false, excluida: false, dias: 1 },
+        { n: 6, nota: 5, texto: "  ", oculto: false, vazio: true, excluida: false, dias: 1 },
+        { n: 7, nota: 5, texto: "excluida", oculto: false, vazio: false, excluida: true, dias: 1 },
+      ];
+      for (const a of aval) {
+        const ped = (await criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: `p${a.n}`, endereco: endereco() })).uuid;
+        await dataSource.query(
+          `INSERT INTO servico_avaliacoes (uuid, company_uuid, pedido_uuid, prestador_uuid, cliente_uuid, nota, comentario, comentario_oculto, created_at, deleted_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() - ($9 || ' days')::interval, CASE WHEN $10 THEN now() END)`,
+          [id(500 + a.n), A, ped, PR.ouro, P.cliente, a.nota, a.texto, a.oculto, String(a.dias), a.excluida],
+        );
+      }
+      const [i] = (await detalhar.execute(A, P.cliente, uuid)).interessados;
+      expect(i.descricao).toBe("Faço de tudo");
+      expect(i.portfolioUuids.sort()).toEqual([id(401), id(402)]);
+      expect(i.comentarios.map((c: any) => c.comentario)).toEqual(["d", "c", "b"]);
+      expect(i.comentarios[0]).toMatchObject({ nota: 2 });
+      expect(i.comentarios[0].criadaEm).toBeInstanceOf(Date);
     });
   });
 

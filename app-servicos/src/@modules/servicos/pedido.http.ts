@@ -34,10 +34,13 @@ export interface PedidoResumo {
 export interface Interessado {
   prestadorUuid: string;
   nome: string;
+  descricao: string | null;
   fotoUrl: string | null;
   notaMedia: number | null;
   avaliacoesQtd: number;
   conversaUuid: string;
+  portfolioUuids: string[];
+  comentarios: { nota: number; comentario: string; criadaEm: string }[];
 }
 
 export interface PedidoDetalhe {

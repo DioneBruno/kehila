@@ -149,7 +149,7 @@ export class PedidosRepository {
       [companyUuid, uuid],
     );
     const interessados = await this.hub.database!.query(
-      `SELECT pr.uuid AS prestador_uuid, pe.nome, pr.nota_media, pr.avaliacoes_qtd, cv.uuid AS conversa_uuid, cv.status AS conversa_status,
+      `SELECT pr.uuid AS prestador_uuid, pe.nome, pr.descricao, pr.nota_media, pr.avaliacoes_qtd, cv.uuid AS conversa_uuid, cv.status AS conversa_status,
               ar.path AS foto_path
          FROM servico_conversas cv
          JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid
@@ -159,6 +159,28 @@ export class PedidosRepository {
         ORDER BY cv.created_at`,
       [uuid, companyUuid],
     );
+    const prestadores = interessados.map((i: any) => i.prestador_uuid);
+    // Uma consulta por tipo de dado para todos os interessados (sem N+1).
+    const portfolio = prestadores.length
+      ? await this.hub.database!.query(
+          `SELECT dono_uuid, uuid FROM servico_arquivos
+            WHERE company_uuid = $1 AND dono_tipo = 'portfolio' AND dono_uuid = ANY($2::uuid[]) AND confirmado AND deleted_at IS NULL
+            ORDER BY created_at, uuid`,
+          [companyUuid, prestadores],
+        )
+      : [];
+    const comentarios = prestadores.length
+      ? await this.hub.database!.query(
+          `SELECT prestador_uuid, nota, comentario, criada_em FROM (
+             SELECT prestador_uuid, nota, comentario, created_at AS criada_em,
+                    row_number() OVER (PARTITION BY prestador_uuid ORDER BY created_at DESC, uuid DESC) AS posicao
+               FROM servico_avaliacoes
+              WHERE company_uuid = $1 AND prestador_uuid = ANY($2::uuid[]) AND deleted_at IS NULL
+                AND comentario_oculto = false AND comentario IS NOT NULL AND btrim(comentario) <> ''
+           ) t WHERE posicao <= 3 ORDER BY prestador_uuid, criada_em DESC`,
+          [companyUuid, prestadores],
+        )
+      : [];
     return {
       pedido: {
         uuid: p.uuid,
@@ -180,10 +202,15 @@ export class PedidosRepository {
       interessados: interessados.map((i: any) => ({
         prestadorUuid: i.prestador_uuid,
         nome: i.nome,
+        descricao: i.descricao as string | null,
         fotoPath: i.foto_path as string | null,
         notaMedia: i.nota_media === null ? null : Number(i.nota_media),
         avaliacoesQtd: i.avaliacoes_qtd,
         conversaUuid: i.conversa_uuid,
+        portfolioUuids: portfolio.filter((a: any) => a.dono_uuid === i.prestador_uuid).map((a: any) => a.uuid as string),
+        comentarios: comentarios
+          .filter((c: any) => c.prestador_uuid === i.prestador_uuid)
+          .map((c: any) => ({ nota: Number(c.nota), comentario: c.comentario as string, criadaEm: c.criada_em as Date })),
       })),
     };
   }
