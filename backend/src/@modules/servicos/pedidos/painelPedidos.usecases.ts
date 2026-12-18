@@ -36,12 +36,14 @@ export class PainelPedidosUsecase {
   async listar(companyUuid: string, q: Record<string, unknown>) {
     if (q.status && !STATUS.includes(q.status as PedidoStatus)) throw new ApiError("Status inválido", 400);
     if (q.categoria && (typeof q.categoria !== "string" || !UUID.test(q.categoria))) throw new ApiError("Categoria inválida", 400);
+    if (q.servico && (typeof q.servico !== "string" || !UUID.test(q.servico))) throw new ApiError("Serviço inválido", 400);
     if (q.cidadeIbge && (typeof q.cidadeIbge !== "string" || !/^\d{1,7}$/.test(q.cidadeIbge))) throw new ApiError("Cidade inválida", 400);
     const de = dataIso(q.de, "Data inicial inválida");
     const ate = dataIso(q.ate, "Data final inválida");
     const { data, total } = await this.repository.listar(companyUuid, {
       status: (q.status || undefined) as PedidoStatus | undefined,
       categoriaUuid: (q.categoria as string) || undefined,
+      servicoUuid: (q.servico as string) || undefined,
       cidadeIbge: (q.cidadeIbge as string) || undefined,
       de,
       ate,

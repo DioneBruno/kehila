@@ -5,6 +5,8 @@ import { PessoaServico } from "../../pessoas/pessoas.repository";
 import { CancelarPedidoUsecase, ExpirarPedidosUsecase } from "../acoesPedido.usecases";
 import { DetalharPedidoClienteUsecase, ListarMeusPedidosUsecase } from "../consultasPedido.usecases";
 import { CriarPedidoUsecase } from "../criarPedido.usecase";
+import { PainelPedidosRepository } from "../painelPedidos.repository";
+import { PainelPedidosUsecase } from "../painelPedidos.usecases";
 import { PedidosRepository } from "../pedidos.repository";
 
 const id = (n: number) => `b0d90000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -77,7 +79,7 @@ describe("pedidos do cliente", () => {
 
   let contadorConversa = 0;
   async function pedidoComConversa(prestador = PR.ouro) {
-    const { uuid } = await criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "Preciso", endereco: endereco() });
+    const { uuid } = await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "Preciso", endereco: endereco() });
     const conversa = id(900 + ++contadorConversa);
     await dataSource.query(`INSERT INTO servico_conversas (uuid, company_uuid, pedido_uuid, prestador_uuid, status) VALUES ($1, $2, $3, $4, 'ativa')`, [conversa, A, uuid, prestador]);
     return { uuid, conversa };
@@ -139,29 +141,31 @@ describe("pedidos do cliente", () => {
 
   describe("criar", () => {
     test("avisa só prestador aprovado, com plano, da categoria e cidade; ondas 0/30/120 min", async () => {
-      const { uuid } = await criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "Faxina geral", endereco: endereco() });
+      const { uuid } = await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "Faxina geral", endereco: endereco() });
       const linhas = await avisos(uuid);
       const porPrestador = Object.fromEntries(linhas.map((l: any) => [l.prestador_uuid, Math.round(Number(l.minutos))]));
       // O cliente é prestador aprovado nesta categoria/cidade e mesmo assim não recebe o próprio pedido.
       expect(porPrestador).toEqual({ [PR.ouro]: 0, [PR.prata]: 30, [PR.basico]: 120 });
     });
 
-    test("grava o pedido com título padrão da categoria, expira em 30 dias e cidade/uf do IBGE", async () => {
-      const { uuid } = await criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "x", quando: "sexta", endereco: endereco({ cep: "01001-000" }) });
+    test("grava o pedido com título padrão do serviço, expira em 30 dias e cidade/uf do IBGE", async () => {
+      const { uuid } = await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", quando: "sexta", endereco: endereco({ cep: "01001-000" }) });
       const [p] = await dataSource.query(
         `SELECT titulo, status, quando, cidade, uf, cidade_ibge, cep, round(extract(epoch FROM (expira_em - created_at::timestamptz)) / 86400) AS dias FROM servico_pedidos WHERE uuid = $1`,
         [uuid],
       );
-      expect(p).toEqual({ titulo: "Cat Ped", status: "aberto", quando: "sexta", cidade: "São Paulo", uf: "SP", cidade_ibge: "3550308", cep: "01001000", dias: "30" });
+      expect(p).toEqual({ titulo: "Servico", status: "aberto", quando: "sexta", cidade: "São Paulo", uf: "SP", cidade_ibge: "3550308", cep: "01001000", dias: "30" });
+      const [gravado] = await dataSource.query(`SELECT servico_uuid, categoria_uuid FROM servico_pedidos WHERE uuid = $1`, [uuid]);
+      expect(gravado).toEqual({ servico_uuid: SERVICO[CAT], categoria_uuid: CAT });
     });
 
     test("sem descrição e sem arquivo → 400", async () => {
-      expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, endereco: endereco() }))).toEqual({ status: 400, message: "Conte o que precisa por texto, áudio ou foto" });
+      expect(await erro(() => criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: endereco() }))).toEqual({ status: 400, message: "Conte o que precisa por texto, áudio ou foto" });
     });
 
     test("só vídeo, sem descrição → 400 e nada é gravado; áudio sozinho basta", async () => {
       await arquivo(id(101), "video");
-      expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, arquivosUuids: [id(101)], endereco: endereco() }))).toEqual({
+      expect(await erro(() => criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], arquivosUuids: [id(101)], endereco: endereco() }))).toEqual({
         status: 400,
         message: "Conte o que precisa por texto, áudio ou foto",
       });
@@ -169,7 +173,7 @@ describe("pedidos do cliente", () => {
       expect((await dataSource.query(`SELECT dono_uuid FROM servico_arquivos WHERE uuid = $1`, [id(101)]))[0].dono_uuid).toBeNull();
 
       await arquivo(id(102), "audio");
-      const { uuid } = await criar.execute(A, cliente(), { categoriaUuid: CAT, arquivosUuids: [id(102)], endereco: endereco() });
+      const { uuid } = await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], arquivosUuids: [id(102)], endereco: endereco() });
       expect((await dataSource.query(`SELECT dono_uuid FROM servico_arquivos WHERE uuid = $1`, [id(102)]))[0].dono_uuid).toBe(uuid);
     });
 
@@ -180,28 +184,50 @@ describe("pedidos do cliente", () => {
       await arquivo(id(114), "foto", { company: B, por: P.outraEmp });
       await arquivo(id(115), "foto", { donoTipo: "portfolio" });
       for (const arq of [id(111), id(112), id(113), id(114), id(115)]) {
-        expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "x", arquivosUuids: [arq], endereco: endereco() }))).toEqual({ status: 400, message: "Arquivo inválido" });
+        expect(await erro(() => criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", arquivosUuids: [arq], endereco: endereco() }))).toEqual({ status: 400, message: "Arquivo inválido" });
       }
       // Um arquivo bom junto de um ruim: nada é associado nem criado.
       await arquivo(id(116), "foto");
-      expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "x", arquivosUuids: [id(116), id(111)], endereco: endereco() }))).toEqual({ status: 400, message: "Arquivo inválido" });
+      expect(await erro(() => criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", arquivosUuids: [id(116), id(111)], endereco: endereco() }))).toEqual({ status: 400, message: "Arquivo inválido" });
       expect((await dataSource.query(`SELECT dono_uuid FROM servico_arquivos WHERE uuid = $1`, [id(116)]))[0].dono_uuid).toBeNull();
       expect(await dataSource.query(`SELECT 1 FROM servico_pedidos WHERE company_uuid = $1`, [A])).toHaveLength(0);
       expect(await dataSource.query(`SELECT 1 FROM servico_avisos WHERE company_uuid = $1`, [A])).toHaveLength(0);
     });
 
-    test("cidade inválida e categoria inativa/de outra empresa → 400", async () => {
-      expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "x", endereco: endereco({ cidadeIbge: 1 }) }))).toEqual({ status: 400, message: "Cidade inválida" });
-      for (const cat of [CAT_INATIVA, CAT_B, "nao-uuid"]) {
-        expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: cat, descricao: "x", endereco: endereco() }))).toEqual({ status: 400, message: "Categoria inválida" });
+    test("cidade inválida; serviço inativo, de grupo ou categoria inativos, de outra empresa ou uuid inválido → 400", async () => {
+      expect(await erro(() => criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco({ cidadeIbge: 1 }) }))).toEqual({ status: 400, message: "Cidade inválida" });
+      const servicoInativo = id(150);
+      const grupoInativo = id(151);
+      await dataSource.query(`INSERT INTO servico_grupos (uuid, company_uuid, categoria_uuid, nome, ativo) VALUES ($1, $2, $3, 'G inativo', false)`, [grupoInativo, A, CAT]);
+      await dataSource.query(`INSERT INTO servico_servicos (uuid, company_uuid, grupo_uuid, nome, ativo) VALUES ($1, $2, $3, 'S inativo', true)`, [servicoInativo, A, grupoInativo]);
+      const desativado = id(152);
+      await dataSource.query(`INSERT INTO servico_servicos (uuid, company_uuid, grupo_uuid, nome, ativo) SELECT $1, company_uuid, grupo_uuid, 'S off', false FROM servico_servicos WHERE uuid = $2`, [desativado, SERVICO[CAT]]);
+      for (const servico of [SERVICO[CAT_INATIVA], SERVICO[CAT_B], servicoInativo, desativado, "nao-uuid", undefined]) {
+        expect(await erro(() => criar.execute(A, cliente(), { servicoUuid: servico, descricao: "x", endereco: endereco() }))).toEqual({ status: 400, message: "Serviço inválido" });
       }
+    });
+
+    test("painel: filtra por serviço e por categoria, e expõe o serviço", async () => {
+      const painel = new PainelPedidosUsecase(new PainelPedidosRepository(new ConnectionHub({ database: dataSource })));
+      const { uuid } = await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco() });
+      await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT_OUTRA], descricao: "y", endereco: endereco() });
+      const porServico = await painel.listar(A, { servico: SERVICO[CAT] });
+      expect(porServico.data.map((p: any) => p.uuid)).toEqual([uuid]);
+      expect(porServico.data[0].servico).toEqual({ uuid: SERVICO[CAT], nome: "Servico" });
+      expect((await painel.listar(A, { categoria: CAT_OUTRA })).data).toHaveLength(1);
+      expect((await painel.obter(A, uuid)).servico).toEqual({ uuid: SERVICO[CAT], nome: "Servico" });
+      expect(await erro(() => painel.listar(A, { servico: "x" }))).toEqual({ status: 400, message: "Serviço inválido" });
+    });
+
+    test("categoriaUuid no corpo sem servicoUuid → 400", async () => {
+      expect(await erro(() => criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: "x", endereco: endereco() }))).toEqual({ status: 400, message: "Serviço inválido" });
     });
   });
 
   describe("listar e detalhar", () => {
     test("meus: só do cliente, com conversas e não lidas (só mensagens de prestador, não sistema)", async () => {
       const { uuid, conversa } = await pedidoComConversa();
-      await criar.execute(A, cliente(P.outroCliente), { categoriaUuid: CAT, descricao: "de outro", endereco: endereco() });
+      await criar.execute(A, cliente(P.outroCliente), { servicoUuid: SERVICO[CAT], descricao: "de outro", endereco: endereco() });
       await dataSource.query(
         `INSERT INTO servico_mensagens (uuid, company_uuid, conversa_uuid, autor_pessoa_uuid, texto, sistema, lida_em) VALUES
          ($1, $5, $6, $2, 'oi', false, NULL), ($3, $5, $6, $2, 'oi 2', false, NULL), ($4, $5, $6, $2, 'lida', false, now()), ($7, $5, $6, $8, 'do cliente', false, NULL), ($9, $5, $6, $8, 'sistema', true, NULL)`,
@@ -245,7 +271,7 @@ describe("pedidos do cliente", () => {
         { n: 7, nota: 5, texto: "excluida", oculto: false, vazio: false, excluida: true, dias: 1 },
       ];
       for (const a of aval) {
-        const ped = (await criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: `p${a.n}`, endereco: endereco() })).uuid;
+        const ped = (await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: `p${a.n}`, endereco: endereco() })).uuid;
         await dataSource.query(
           `INSERT INTO servico_avaliacoes (uuid, company_uuid, pedido_uuid, prestador_uuid, cliente_uuid, nota, comentario, comentario_oculto, created_at, deleted_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() - ($9 || ' days')::interval, CASE WHEN $10 THEN now() END)`,

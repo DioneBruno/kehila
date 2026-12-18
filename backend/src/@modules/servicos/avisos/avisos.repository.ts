@@ -8,7 +8,7 @@ export type AvisoPendente = {
   pessoaUuid: string;
   telefone: string | null;
   email: string | null;
-  categoria: string;
+  servico: string;
   bairro: string;
 };
 
@@ -33,10 +33,10 @@ export class AvisosRepository {
     return this.hub.database!.transaction(async (m) => {
       const linhas = await m.query(
         `SELECT a.uuid, a.company_uuid, a.pedido_uuid, p.status AS pedido_status, pe.uuid AS pessoa_uuid, pe.telefone, pe.email,
-                c.nome AS categoria, p.bairro
+                s.nome AS servico, p.bairro
            FROM servico_avisos a
            JOIN servico_pedidos p ON p.uuid = a.pedido_uuid AND p.company_uuid = a.company_uuid
-           JOIN servico_categorias c ON c.uuid = p.categoria_uuid
+           JOIN servico_servicos s ON s.uuid = p.servico_uuid
            JOIN servico_prestadores pr ON pr.uuid = a.prestador_uuid AND pr.company_uuid = a.company_uuid AND pr.status = 'aprovado' AND pr.deleted_at IS NULL
            JOIN servico_pessoas pe ON pe.uuid = pr.pessoa_uuid AND pe.company_uuid = a.company_uuid AND pe.deleted_at IS NULL
           WHERE a.liberar_em <= COALESCE($1::timestamptz, now()) AND a.enviado_em IS NULL AND a.deleted_at IS NULL AND p.deleted_at IS NULL
@@ -60,7 +60,7 @@ export class AvisosRepository {
           pessoaUuid: l.pessoa_uuid,
           telefone: l.telefone,
           email: l.email,
-          categoria: l.categoria,
+          servico: l.servico,
           bairro: l.bairro,
         }));
     });

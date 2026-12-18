@@ -39,7 +39,7 @@ describe("envio dos avisos em ondas", () => {
 
   const cliente = { uuid: P.cliente } as PessoaServico;
   const avisoDe = async (pedido: string, prestador: string) => (await dataSource.query(`SELECT * FROM servico_avisos WHERE pedido_uuid = $1 AND prestador_uuid = $2`, [pedido, prestador]))[0];
-  const novoPedido = async () => (await criar.execute(A, cliente, { categoriaUuid: CAT, descricao: "Preciso", endereco: { bairro: "Centro", cidadeIbge: SP } })).uuid;
+  const novoPedido = async () => (await criar.execute(A, cliente, { servicoUuid: SERVICO[CAT], descricao: "Preciso", endereco: { bairro: "Centro", cidadeIbge: SP } })).uuid;
   const daquiA = (min: number) => new Date(Date.now() + min * 60_000);
 
   beforeAll(async () => {
@@ -67,6 +67,7 @@ describe("envio dos avisos em ondas", () => {
     }
     await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome, ativa) VALUES ($1, $2, 'Eletricista', true), ($3, $4, 'Eletricista B', true)`, [CAT, A, CAT_B, B]);
     SERVICO = await criarServicosNasCategorias([CAT, CAT_B]);
+    await dataSource.query(`UPDATE servico_servicos SET nome = 'Geladeira' WHERE uuid = $1`, [SERVICO[CAT]]);
     await dataSource.query(`INSERT INTO servico_planos (uuid, company_uuid, nome, prioridade, atraso_aviso_minutos, ativo) VALUES ($1, $3, 'Ouro', 1, 0, true), ($2, $3, 'Prata', 2, 30, true)`, [PLANO.ouro, PLANO.prata, A]);
     for (const [pr, pessoa, plano] of [[PR.ouro, P.ouro, PLANO.ouro], [PR.prata, P.prata, PLANO.prata]]) {
       await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status, plano_uuid) VALUES ($1, $2, $3, 'aprovado', $4)`, [pr, A, pessoa, plano]);
@@ -90,7 +91,7 @@ describe("envio dos avisos em ondas", () => {
     expect(sms.execute).toHaveBeenCalledWith({
       companyUuid: A,
       destinatario: expect.stringMatching(/^\d{10,11}$/),
-      mensagem: `App Teste: novo pedido de Eletricista em Centro. Veja: https://${DOMINIO}/pedidos/${pedido}`,
+      mensagem: `App Teste: novo pedido de Geladeira em Centro. Veja: https://${DOMINIO}/pedidos/${pedido}`,
     });
     expect(email.execute).toHaveBeenCalledTimes(1);
     expect(email.execute).toHaveBeenCalledWith(expect.objectContaining({ destinatario: "ouro@teste.com", nomeAmigavel: "App Teste" }));
@@ -106,6 +107,15 @@ describe("envio dos avisos em ondas", () => {
     expect(await usecase.execute({ agora: daquiA(31), empresas: [A] })).toBe(1);
     expect(sms.execute).toHaveBeenCalledTimes(2);
     expect((await avisoDe(pedido, PR.prata)).canal).toBe("sms");
+  });
+
+  test("prestador com outro serviço do mesmo grupo não recebe aviso", async () => {
+    const irmao = id(240);
+    await dataSource.query(`INSERT INTO servico_servicos (uuid, company_uuid, grupo_uuid, nome) SELECT $1, company_uuid, grupo_uuid, 'Fogao' FROM servico_servicos WHERE uuid = $2`, [irmao, SERVICO[CAT]]);
+    await dataSource.query(`UPDATE servico_prestador_servicos SET servico_uuid = $1 WHERE prestador_uuid = $2`, [irmao, PR.prata]);
+    const pedido = await novoPedido();
+    expect(await avisoDe(pedido, PR.ouro)).toBeDefined();
+    expect(await avisoDe(pedido, PR.prata)).toBeUndefined();
   });
 
   test("descarta o aviso de pedido que não está mais aberto", async () => {
@@ -146,7 +156,7 @@ describe("envio dos avisos em ondas", () => {
     await dataSource.query(`INSERT INTO servico_prestador_servicos (uuid, company_uuid, prestador_uuid, servico_uuid) VALUES (gen_random_uuid(), $1, $2, $3)`, [B, PR.ouroB, SERVICO[CAT_B]]);
     await dataSource.query(`INSERT INTO servico_prestador_cidades (uuid, company_uuid, prestador_uuid, cidade_ibge, cidade, uf) VALUES (gen_random_uuid(), $1, $2, $3, 'X', 'XX')`, [B, PR.ouroB, String(SP)]);
     const pedidoA = await novoPedido();
-    const pedidoB = (await criar.execute(B, { uuid: P.clienteB } as PessoaServico, { categoriaUuid: CAT_B, descricao: "Preciso", endereco: { bairro: "Centro", cidadeIbge: SP } })).uuid;
+    const pedidoB = (await criar.execute(B, { uuid: P.clienteB } as PessoaServico, { servicoUuid: SERVICO[CAT_B], descricao: "Preciso", endereco: { bairro: "Centro", cidadeIbge: SP } })).uuid;
     config.layout.mockImplementation(async (c: string) => {
       if (c === A) throw new Error("config quebrada");
       return { nomeApp: "App B" };

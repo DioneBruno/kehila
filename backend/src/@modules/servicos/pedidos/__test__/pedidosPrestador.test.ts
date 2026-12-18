@@ -45,7 +45,7 @@ describe("pedidos para o prestador", () => {
 
   /** Pedido criado há `minutos` minutos (created_at e liberar_em recuados juntos). */
   async function pedidoHa(minutos: number, extra: { descricao?: string } = {}) {
-    const { uuid } = await criar.execute(A, cliente(), { categoriaUuid: CAT, descricao: extra.descricao ?? "Preciso de ajuda", endereco: { bairro: "Centro", cidadeIbge: SP, logradouro: "Rua Secreta", numero: "123" } });
+    const { uuid } = await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: extra.descricao ?? "Preciso de ajuda", endereco: { bairro: "Centro", cidadeIbge: SP, logradouro: "Rua Secreta", numero: "123" } });
     await dataSource.query(`UPDATE servico_pedidos SET created_at = now() - $2 * interval '1 minute' WHERE uuid = $1`, [uuid, minutos]);
     await dataSource.query(`UPDATE servico_avisos a SET liberar_em = p.created_at + pl.atraso_aviso_minutos * interval '1 minute'
         FROM servico_pedidos p, servico_prestadores pr, servico_planos pl
@@ -113,7 +113,7 @@ describe("pedidos para o prestador", () => {
       VALUES (gen_random_uuid(), $1, 'pedido', $2, 'foto', 'a', true, $3), (gen_random_uuid(), $1, 'pedido', $2, 'foto', 'b', true, $3), (gen_random_uuid(), $1, 'pedido', $2, 'audio', 'c', true, $3)`, [A, novo, P.cliente]);
     const lista = await listar.execute(A, P.ouro);
     expect(lista.map((p: any) => p.uuid)).toEqual([novo, velho]);
-    expect(lista[0]).toMatchObject({ categoria: "Cat PP", bairro: "Centro", cidade: "São Paulo", midias: { fotos: 2, videos: 0, audios: 1 }, jaConversando: false });
+    expect(lista[0]).toMatchObject({ categoria: "Cat PP", servico: "Servico", bairro: "Centro", cidade: "São Paulo", midias: { fotos: 2, videos: 0, audios: 1 }, jaConversando: false });
   });
 
   test("detalhe mostra só bairro, cidade e uf, com os arquivos", async () => {
@@ -123,7 +123,7 @@ describe("pedidos para o prestador", () => {
     expect(d).toMatchObject({ bairro: "Centro", cidade: "São Paulo", uf: "SP", arquivos: [{ uuid: id(900), midia: "foto" }] });
     const texto = JSON.stringify(d);
     expect(texto).not.toContain("Rua Secreta");
-    expect(Object.keys(d).sort()).toEqual(["arquivos", "bairro", "categoria", "cidade", "criadoEm", "descricao", "jaConversando", "quando", "titulo", "uf", "uuid"]);
+    expect(Object.keys(d).sort()).toEqual(["arquivos", "bairro", "categoria", "cidade", "criadoEm", "descricao", "jaConversando", "quando", "servico", "titulo", "uf", "uuid"]);
     expect(texto).not.toContain("telefone");
   });
 

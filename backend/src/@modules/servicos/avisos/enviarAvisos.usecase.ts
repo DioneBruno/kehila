@@ -44,7 +44,7 @@ export class EnviarAvisosUsecase {
       let resultado: ResultadoEnvio;
       try {
         const { nomeApp, url } = await dadosDaEmpresa(a.companyUuid);
-        resultado = await this.enviar(a, comSms, { nomeApp, categoria: a.categoria, bairro: a.bairro, link: url ? `${url}/pedidos/${a.pedidoUuid}` : null });
+        resultado = await this.enviar(a, comSms, { nomeApp, servico: a.servico, bairro: a.bairro, link: url ? `${url}/pedidos/${a.pedidoUuid}` : null });
       } catch (e: any) {
         resultado = { canal: null, erro: `aviso: ${e?.message ?? e}`.slice(0, 500) };
       }

@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { ApiError } from "src/@modules/shared/apiError";
+import { ArvoreRepository } from "../arvore/arvore.repository";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
 import { gerarAvisos } from "./elegiveis";
@@ -23,6 +24,7 @@ export type EnderecoPedido = {
 export type PedidoNovo = {
   companyUuid: string;
   clienteUuid: string;
+  servicoUuid: string;
   categoriaUuid: string;
   titulo: string;
   descricao: string | null;
@@ -61,13 +63,9 @@ export const MSG_PEDIDO_SEM_CONTEUDO = "Conte o que precisa por texto, áudio ou
 export class PedidosRepository {
   constructor(private readonly hub: ConnectionHub) {}
 
-  /** Nome da categoria ativa da empresa, ou null. */
-  async nomeCategoriaAtiva(companyUuid: string, categoriaUuid: string): Promise<string | null> {
-    const [linha] = await this.hub.database!.query(
-      `SELECT nome FROM servico_categorias WHERE uuid = $1 AND company_uuid = $2 AND ativa AND deleted_at IS NULL`,
-      [categoriaUuid, companyUuid],
-    );
-    return linha ? linha.nome : null;
+  /** Serviço visível (ele, o grupo e a categoria ativos) da empresa, com a categoria de origem; ou null. */
+  servicoVisivel(companyUuid: string, servicoUuid: string): Promise<{ nome: string; categoriaUuid: string } | null> {
+    return new ArvoreRepository(this.hub).servicoVisivel(companyUuid, servicoUuid);
   }
 
   /** Cria o pedido, associa os arquivos e gera os avisos, tudo numa transação. */
@@ -76,11 +74,11 @@ export class PedidosRepository {
     await this.hub.database!.transaction(async (m) => {
       const e = novo.endereco;
       await m.query(
-        `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, titulo, descricao, quando,
+        `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo, descricao, quando,
                                       cep, logradouro, numero, complemento, bairro, cidade, uf, cidade_ibge, status, expira_em)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'aberto', now() + $16 * interval '1 day')`,
+         VALUES ($1, $2, $3, $4, $17, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'aberto', now() + $16 * interval '1 day')`,
         [uuid, novo.companyUuid, novo.clienteUuid, novo.categoriaUuid, novo.titulo, novo.descricao, novo.quando,
-         e.cep, e.logradouro, e.numero, e.complemento, e.bairro, e.cidade, e.uf, e.cidadeIbge, DIAS_PARA_EXPIRAR],
+         e.cep, e.logradouro, e.numero, e.complemento, e.bairro, e.cidade, e.uf, e.cidadeIbge, DIAS_PARA_EXPIRAR, novo.servicoUuid],
       );
 
       let midias: MidiaTipo[] = [];
@@ -99,14 +97,14 @@ export class PedidosRepository {
       // Vídeo sozinho não basta para explicar o pedido.
       if (!novo.descricao && !midias.some((midia) => midia === "audio" || midia === "foto")) throw new ApiError(MSG_PEDIDO_SEM_CONTEUDO, 400);
 
-      await gerarAvisos(m, { uuid, companyUuid: novo.companyUuid, categoriaUuid: novo.categoriaUuid, cidadeIbge: e.cidadeIbge, clienteUuid: novo.clienteUuid });
+      await gerarAvisos(m, { uuid, companyUuid: novo.companyUuid, servicoUuid: novo.servicoUuid, cidadeIbge: e.cidadeIbge, clienteUuid: novo.clienteUuid });
     });
     return uuid;
   }
 
   async meus(companyUuid: string, clienteUuid: string) {
     const linhas = await this.hub.database!.query(
-      `SELECT p.uuid, p.titulo, p.status, p.quando, p.bairro, p.cidade, p.uf, p.created_at, p.expira_em, c.nome AS categoria_nome,
+      `SELECT p.uuid, p.titulo, p.status, p.quando, p.bairro, p.cidade, p.uf, p.created_at, p.expira_em, c.nome AS categoria_nome, p.servico_uuid, s.nome AS servico_nome,
               (SELECT count(*) FROM servico_conversas cv
                 WHERE cv.pedido_uuid = p.uuid AND cv.company_uuid = p.company_uuid AND cv.deleted_at IS NULL)::int AS conversas_qtd,
               (SELECT count(*) FROM servico_mensagens m
@@ -116,6 +114,7 @@ export class PedidosRepository {
                   AND m.deleted_at IS NULL AND m.sistema = false AND m.lida_em IS NULL AND m.autor_pessoa_uuid = pr.pessoa_uuid)::int AS nao_lidas
          FROM servico_pedidos p
          JOIN servico_categorias c ON c.uuid = p.categoria_uuid
+         JOIN servico_servicos s ON s.uuid = p.servico_uuid
         WHERE p.company_uuid = $1 AND p.cliente_uuid = $2 AND p.deleted_at IS NULL
         ORDER BY p.created_at DESC`,
       [companyUuid, clienteUuid],
@@ -126,6 +125,8 @@ export class PedidosRepository {
       status: l.status as PedidoStatus,
       quando: l.quando,
       categoriaNome: l.categoria_nome,
+      servicoUuid: l.servico_uuid,
+      servicoNome: l.servico_nome,
       bairro: l.bairro,
       cidade: l.cidade,
       uf: l.uf,
@@ -139,8 +140,8 @@ export class PedidosRepository {
   /** Pedido com tudo, só para o cliente dono. */
   async detalhe(companyUuid: string, clienteUuid: string, uuid: string) {
     const [p] = await this.hub.database!.query(
-      `SELECT p.*, c.nome AS categoria_nome
-         FROM servico_pedidos p JOIN servico_categorias c ON c.uuid = p.categoria_uuid
+      `SELECT p.*, c.nome AS categoria_nome, s.nome AS servico_nome
+         FROM servico_pedidos p JOIN servico_categorias c ON c.uuid = p.categoria_uuid JOIN servico_servicos s ON s.uuid = p.servico_uuid
         WHERE p.uuid = $1 AND p.company_uuid = $2 AND p.cliente_uuid = $3 AND p.deleted_at IS NULL`,
       [uuid, companyUuid, clienteUuid],
     );
@@ -192,6 +193,8 @@ export class PedidosRepository {
         status: p.status as PedidoStatus,
         categoriaUuid: p.categoria_uuid,
         categoriaNome: p.categoria_nome,
+        servicoUuid: p.servico_uuid,
+        servicoNome: p.servico_nome,
         endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf, cidadeIbge: p.cidade_ibge },
         prestadorContratadoUuid: p.prestador_contratado_uuid,
         criadoEm: p.created_at,
@@ -226,6 +229,7 @@ export class PedidosRepository {
       JOIN servico_avisos a ON a.pedido_uuid = p.uuid AND a.company_uuid = p.company_uuid AND a.deleted_at IS NULL AND a.liberar_em <= now()
       JOIN servico_prestadores pr ON pr.uuid = a.prestador_uuid AND pr.company_uuid = p.company_uuid AND pr.deleted_at IS NULL AND pr.status = 'aprovado'
       JOIN servico_categorias c ON c.uuid = p.categoria_uuid
+      JOIN servico_servicos s ON s.uuid = p.servico_uuid
      WHERE p.company_uuid = $1 AND pr.pessoa_uuid = $2 AND p.cliente_uuid <> pr.pessoa_uuid
        AND p.status = 'aberto' AND p.deleted_at IS NULL`;
 
@@ -244,7 +248,7 @@ export class PedidosRepository {
   /** Pedidos abertos liberados para o prestador, do mais recente ao mais antigo. */
   async disponiveis(companyUuid: string, pessoaUuid: string) {
     const linhas = await this.hub.database!.query(
-      `SELECT p.uuid, p.titulo, p.quando, p.bairro, p.cidade, p.created_at, c.nome AS categoria_nome, ${PedidosRepository.JA_CONVERSANDO}
+      `SELECT p.uuid, p.titulo, p.quando, p.bairro, p.cidade, p.created_at, c.nome AS categoria_nome, s.nome AS servico_nome, ${PedidosRepository.JA_CONVERSANDO}
        ${PedidosRepository.DISPONIVEL}
        ORDER BY p.created_at DESC`,
       [companyUuid, pessoaUuid],
@@ -257,6 +261,7 @@ export class PedidosRepository {
         uuid: l.uuid,
         titulo: l.titulo,
         categoria: l.categoria_nome,
+        servico: l.servico_nome,
         bairro: l.bairro,
         cidade: l.cidade,
         quando: l.quando,
@@ -270,7 +275,7 @@ export class PedidosRepository {
   /** Detalhe do pedido liberado para o prestador (endereço só até a cidade), ou null. */
   async detalheDisponivel(companyUuid: string, pessoaUuid: string, uuid: string) {
     const [p] = await this.hub.database!.query(
-      `SELECT p.uuid, p.titulo, p.descricao, p.quando, p.bairro, p.cidade, p.uf, p.created_at, c.nome AS categoria_nome, ${PedidosRepository.JA_CONVERSANDO}
+      `SELECT p.uuid, p.titulo, p.descricao, p.quando, p.bairro, p.cidade, p.uf, p.created_at, c.nome AS categoria_nome, s.nome AS servico_nome, ${PedidosRepository.JA_CONVERSANDO}
        ${PedidosRepository.DISPONIVEL} AND p.uuid = $3`,
       [companyUuid, pessoaUuid, uuid],
     );
@@ -281,6 +286,7 @@ export class PedidosRepository {
       titulo: p.titulo,
       descricao: p.descricao,
       categoria: p.categoria_nome,
+      servico: p.servico_nome,
       quando: p.quando,
       bairro: p.bairro,
       cidade: p.cidade,
@@ -295,10 +301,11 @@ export class PedidosRepository {
   async trabalhos(companyUuid: string, pessoaUuid: string) {
     const linhas = await this.hub.database!.query(
       `SELECT p.uuid, p.titulo, p.descricao, p.status, p.quando, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
-              p.created_at, p.contratado_em, p.finalizado_em, c.nome AS categoria_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone
+              p.created_at, p.contratado_em, p.finalizado_em, c.nome AS categoria_nome, s.nome AS servico_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone
          FROM servico_pedidos p
          JOIN servico_prestadores pr ON pr.uuid = p.prestador_contratado_uuid AND pr.company_uuid = p.company_uuid AND pr.deleted_at IS NULL
          JOIN servico_categorias c ON c.uuid = p.categoria_uuid
+         JOIN servico_servicos s ON s.uuid = p.servico_uuid
          JOIN servico_pessoas cl ON cl.uuid = p.cliente_uuid
         WHERE p.company_uuid = $1 AND pr.pessoa_uuid = $2 AND p.deleted_at IS NULL
           AND p.status IN ('contratado', 'finalizado', 'avaliado', 'nao_realizado')
@@ -311,6 +318,7 @@ export class PedidosRepository {
       descricao: l.descricao,
       status: l.status as PedidoStatus,
       categoria: l.categoria_nome,
+      servico: l.servico_nome,
       quando: l.quando,
       endereco: { cep: l.cep, logradouro: l.logradouro, numero: l.numero, complemento: l.complemento, bairro: l.bairro, cidade: l.cidade, uf: l.uf },
       cliente: { nome: l.cliente_nome, telefone: l.cliente_telefone },

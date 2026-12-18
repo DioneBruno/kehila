@@ -1,5 +1,6 @@
 import dataSource from "src/@infra/database/datasource";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
+import { criarServicosNasCategorias } from "../../__test__/arvore.fixture";
 import { AvaliacoesRepository } from "../../avaliacoes/avaliacoes.repository";
 import { AvaliarPedidoUsecase } from "../../avaliacoes/avaliacoes.usecases";
 import { OcorrenciasRepository } from "../../ocorrencias/ocorrencias.repository";
@@ -39,6 +40,8 @@ async function limpar() {
   }
 }
 
+let SERVICO: string;
+
 describe("contratar, finalizar, avaliar, não realizado e contato", () => {
   const hub = new ConnectionHub({ database: dataSource });
   const repo = new PedidosRepository(hub);
@@ -58,7 +61,7 @@ describe("contratar, finalizar, avaliar, não realizado e contato", () => {
   let contador = 0;
   /** Pedido aberto do cliente, com conversa para cada prestador informado. */
   async function pedido(prestadores: string[] = [PR.p1, PR.p2]) {
-    const { uuid } = await criar.execute(A, cliente, { categoriaUuid: CAT, descricao: "Preciso", endereco: { bairro: "Centro", cidadeIbge: 3550308, logradouro: "Rua X", numero: "10", complemento: "ap 3" } });
+    const { uuid } = await criar.execute(A, cliente, { servicoUuid: SERVICO, descricao: "Preciso", endereco: { bairro: "Centro", cidadeIbge: 3550308, logradouro: "Rua X", numero: "10", complemento: "ap 3" } });
     const conversas: Record<string, string> = {};
     for (const pr of prestadores) {
       conversas[pr] = id(900 + ++contador);
@@ -95,6 +98,7 @@ describe("contratar, finalizar, avaliar, não realizado e contato", () => {
       await dataSource.query(`INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone) VALUES ($1, $2, $3, 'PF', $4, $5)`, [P[k], A, U[k], nome, `1199790${String(++n).padStart(4, "0")}`]);
     }
     await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome, ativa) VALUES ($1, $2, 'Cat Contr', true)`, [CAT, A]);
+    SERVICO = (await criarServicosNasCategorias([CAT]))[CAT];
     await dataSource.query(`INSERT INTO servico_planos (uuid, company_uuid, nome, prioridade, atraso_aviso_minutos, ativo) VALUES ($1, $2, 'Ouro', 1, 0, true)`, [PLANO, A]);
     for (const k of ["p1", "p2", "p3"] as const) {
       await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status, plano_uuid) VALUES ($1, $2, $3, 'aprovado', $4)`, [PR[k], A, P[k], PLANO]);
@@ -139,7 +143,7 @@ describe("contratar, finalizar, avaliar, não realizado e contato", () => {
     test("avisa depois do commit: SMS ao contratado e pedido:atualizado para todos com conversa", async () => {
       const p = await pedido();
       expect(await contratar.execute(A, P.cliente, p.uuid, { prestadorUuid: PR.p2 })).toEqual({ status: "contratado" });
-      expect(avisos.avisar).toHaveBeenCalledWith(A, P.p2, expect.objectContaining({ texto: "você foi contratado para Cat Contr!" }));
+      expect(avisos.avisar).toHaveBeenCalledWith(A, P.p2, expect.objectContaining({ texto: "você foi contratado para Servico!" }));
       const emitidos = notificador.emitirParaPessoa.mock.calls.map((c: any[]) => [c[1], c[2], c[3]]);
       expect(emitidos).toEqual(expect.arrayContaining([[P.p1, "pedido:atualizado", { pedidoUuid: p.uuid, status: "contratado" }], [P.p2, "pedido:atualizado", { pedidoUuid: p.uuid, status: "contratado" }]]));
       expect(emitidos).toHaveLength(2);

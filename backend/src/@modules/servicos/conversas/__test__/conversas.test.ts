@@ -57,7 +57,7 @@ describe("conversas e mensagens", () => {
   let cancelar: CancelarPedidoUsecase;
 
   async function pedidoHa(minutos: number, titulo = "Pia entupida") {
-    const { uuid } = await criarPedido.execute(A, cliente(), { categoriaUuid: CAT, titulo, descricao: "Preciso de ajuda", endereco: { bairro: "Centro", cidadeIbge: SP } });
+    const { uuid } = await criarPedido.execute(A, cliente(), { servicoUuid: SERVICO[CAT], titulo, descricao: "Preciso de ajuda", endereco: { bairro: "Centro", cidadeIbge: SP } });
     await dataSource.query(`UPDATE servico_pedidos SET created_at = now() - $2 * interval '1 minute' WHERE uuid = $1`, [uuid, minutos]);
     await dataSource.query(`UPDATE servico_avisos a SET liberar_em = p.created_at + pl.atraso_aviso_minutos * interval '1 minute'
         FROM servico_pedidos p, servico_prestadores pr, servico_planos pl

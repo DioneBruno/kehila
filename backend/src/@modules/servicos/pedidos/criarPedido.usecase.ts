@@ -15,11 +15,11 @@ export class CriarPedidoUsecase {
   constructor(private readonly repository: PedidosRepository) {}
 
   async execute(companyUuid: string, cliente: PessoaServico, body: any): Promise<{ uuid: string }> {
-    const categoriaUuid = texto(body?.categoriaUuid);
-    const nomeCategoria = UUID.test(categoriaUuid) ? await this.repository.nomeCategoriaAtiva(companyUuid, categoriaUuid.toLowerCase()) : null;
-    if (!nomeCategoria) throw new ApiError("Categoria inválida", 400);
+    const servicoUuid = texto(body?.servicoUuid).toLowerCase();
+    const servico = UUID.test(servicoUuid) ? await this.repository.servicoVisivel(companyUuid, servicoUuid) : null;
+    if (!servico) throw new ApiError("Serviço inválido", 400);
 
-    const titulo = opcional(body.titulo, 120, "Título muito longo") ?? nomeCategoria;
+    const titulo = opcional(body.titulo, 120, "Título muito longo") ?? servico.nome;
     const descricao = opcional(body.descricao, 5000, "Descrição muito longa");
     const quando = opcional(body.quando, 60, "Informe o quando em até 60 caracteres");
 
@@ -42,7 +42,8 @@ export class CriarPedidoUsecase {
     const uuid = await this.repository.criar({
       companyUuid,
       clienteUuid: cliente.uuid,
-      categoriaUuid: categoriaUuid.toLowerCase(),
+      servicoUuid,
+      categoriaUuid: servico.categoriaUuid,
       titulo,
       descricao,
       quando,
