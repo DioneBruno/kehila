@@ -121,6 +121,20 @@ export class ServicosService {
     return r !== null;
   }
 
+  /** Sobe a imagem direto no storage (URL assinada) e confirma; devolve o uuid para salvar na categoria. */
+  async enviarImagemCategoria(arquivo: File): Promise<string | null> {
+    return this.executar(async () => {
+      const { uuid, uploadUrl } = await this.$categoriaHttp.solicitarImagem(arquivo.type, arquivo.size);
+      const resposta = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": arquivo.type }, body: arquivo });
+      if (!resposta.ok) {
+        this.$q.notify({ type: "negative", message: "Falha ao enviar a imagem" });
+        throw new Error("upload");
+      }
+      await this.$categoriaHttp.confirmarImagem(uuid);
+      return uuid;
+    });
+  }
+
   async excluirCategoria(uuid: string) {
     if (!(await this.$confirmacao.execute("Excluir esta categoria? Esta ação não pode ser desfeita.")))
       return false;
