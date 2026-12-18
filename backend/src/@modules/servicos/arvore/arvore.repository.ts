@@ -184,7 +184,7 @@ export class ArvoreRepository {
   /**
    * Na mesma transação do INSERT, liga o serviço novo a quem tinha todos os serviços visíveis do grupo
    * (grupo sem visíveis não liga ninguém), pulando quem já está no limite de serviços visíveis.
-   * O grupo fica travado (FOR SHARE) para não ser excluído nem receber outro serviço no meio.
+   * O grupo fica travado (FOR SHARE) só para não ser excluído no meio; o lock compartilhado não impede outro incluirServico em paralelo no mesmo grupo.
    */
   async incluirServico(companyUuid: string, grupoUuid: string, dados: ItemDados): Promise<{ uuid: string; ligados: number }> {
     const uuid = randomUUID();

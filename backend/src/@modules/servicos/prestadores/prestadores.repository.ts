@@ -173,8 +173,9 @@ export class PrestadoresRepository {
   }
 
   /**
-   * Trava (FOR SHARE) os serviços enviados e exige que todos estejam visíveis: um serviço excluído
-   * ou desativado em paralelo espera este salvar terminar, ou faz o salvar falhar com 400.
+   * Trava (FOR SHARE) os serviços enviados e exige que todos estejam visíveis: a linha do serviço (não
+   * a do grupo/categoria) fica travada, então excluir ou desativar o próprio serviço em paralelo espera este
+   * salvar terminar, ou faz o salvar falhar com 400.
    */
   private async travarServicosVisiveis(m: EntityManager, companyUuid: string, servicosUuids: string[]): Promise<void> {
     const visiveis: { uuid: string }[] = await m.query(

@@ -41,7 +41,7 @@
 
 As migrations **não** rodam sozinhas (`backend/start.sh`). Rode `npm run migration:run` **antes** de subir o
 código novo. São 16 migrations do módulo, timestamps `1793000000100..1793000001600`, mais 3 do login com
-Google (`1793000001700..1793000001900`) 1 da imagem de categoria (`1793000002000`) e 1 da árvore de serviços (`1793000002100`), tabela abaixo:
+Google (`1793000001700..1793000001900`), 1 da imagem de categoria (`1793000002000`) e 1 da árvore de serviços (`1793000002100`), tabela abaixo:
 
 | Migration | Cria |
 |---|---|
@@ -382,18 +382,18 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `POST /arquivos/:uuid/confirmar` | confirma o upload |
 | `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
 | `POST /pedidos` | cliente cria: `{ servicoUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge, bairro, cep?, ... }, arquivosUuids? }` → 201 `{ uuid }` |
-| `GET /pedidos/meus` | pedidos do cliente (traz `servico: { uuid, nome }` e a categoria) |
-| `GET /pedidos/:uuid` | detalhe do cliente: pedido, `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoUrl` (URL assinada ou `null`), `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
+| `GET /pedidos/meus` | pedidos do cliente (traz `servicoUuid` e `servicoNome` planos, mais `categoriaNome`) |
+| `GET /pedidos/:uuid` | detalhe do cliente: pedido (com `servicoUuid`/`servicoNome` planos e `categoriaUuid`/`categoriaNome`), `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoUrl` (URL assinada ou `null`), `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
 | `POST /pedidos/:uuid/cancelar` | só `aberto` |
 | `POST /pedidos/:uuid/contratar` | `{ prestadorUuid }`; sem celular confirmado → 409 `CELULAR_NECESSARIO` |
 | `GET /pedidos/:uuid/contato` | telefone (e endereço, para o prestador) após a contratação |
 | `POST /pedidos/:uuid/avaliar` | `{ nota, comentario? }` |
 | `POST /pedidos/:uuid/nao-realizado` | `{ relato? }` |
 | `PUT /prestador` | (sem celular confirmado → 409 `CELULAR_NECESSARIO`) perfil de prestador: `tipo`, `documento`, `nome`, `nomeFantasia`, `descricao`, `servicosUuids` (1..300), `cidadesIbge`, `fotoArquivoUuid`, `portfolioUuids`; primeira vez → `pendente`; o perfil (`GET /eu`/prestador) devolve `servicos: [{ uuid, nome }]` |
-| `GET /prestador/pedidos` | pedidos liberados para o prestador (respeita `liberar_em`) |
-| `GET /prestador/pedidos/:uuid` | detalhe (404 antes da onda) |
+| `GET /prestador/pedidos` | pedidos liberados para o prestador (respeita `liberar_em`); `servico` é o nome (string) |
+| `GET /prestador/pedidos/:uuid` | detalhe (404 antes da onda); `servico` é o nome (string) |
 | `POST /prestador/pedidos/:uuid/interesse` | `{ texto }` (obrigatório; sem anexo) → 201; cria a conversa |
-| `GET /prestador/trabalhos` | pedidos contratados do prestador |
+| `GET /prestador/trabalhos` | pedidos contratados do prestador; `servico` é o nome (string) |
 | `POST /prestador/trabalhos/:uuid/finalizar` | só o contratado |
 | `GET /prestador/avaliacoes` | avaliações recebidas pelo prestador logado |
 | `GET /conversas` | conversas da pessoa, com não lidas |
