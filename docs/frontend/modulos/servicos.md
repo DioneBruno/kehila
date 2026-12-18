@@ -30,7 +30,7 @@ Backend: [serviços](../../backend/modulos/servicos.md).
 | `servicos.avaliacoes` | `avaliacaoListar.vue` | lista; ocultar/reexibir comentário (a nota continua contando) |
 | `servicos.categorias` | `categoriaListar.vue` | CRUD com ícone material e ordem; excluir só admin |
 | `servicos.planos` | `planoListar.vue` | CRUD (nome, prioridade, atraso do aviso em minutos; valor e dias grátis para a etapa 2); excluir só admin |
-| `servicos.aparencia` | `aparencia.vue` | nome do app, cor primária (`#RRGGBB`) e ícone PNG (envio por URL pré-assinada) |
+| `servicos.aparencia` | `aparencia.vue` | nome do app, cor primária (`#RRGGBB`), ícone PNG (envio por URL pré-assinada) e **Client ID do Google** (opcional; vazio usa o do ambiente; ver [Google Cloud](../../backend/modulos/servicos.md#google-cloud-passo-a-passo)) |
 
 ### Verificação
 
@@ -49,7 +49,7 @@ envia `Tenant`.
 
 | Rota | Arquivo | Conteúdo |
 |---|---|---|
-| `entrar` / `cadastro` | `pages/entrar.vue`, `pages/cadastro.vue` | login por código SMS (celular); o aparelho fica sempre como dispositivo confiável (`trustDevice: true`, sem opção na tela); cadastro rápido só com nome, celular e tipo (o e-mail é informado depois, no Perfil) |
+| `entrar` / `cadastro` | `pages/entrar.vue`, `pages/cadastro.vue` | login por código SMS (celular) ou **Entrar com Google** (botão abaixo do "ou", só se a empresa tem Client ID); o aparelho fica sempre como dispositivo confiável (`trustDevice: true`, sem opção na tela); cadastro rápido só com nome, celular e tipo (o e-mail é informado depois, no Perfil) |
 | `inicio` | `pages/inicio.vue` | modo cliente: botão "Pedir um serviço" e os pedidos abertos; modo prestador: mostra `pages/prestador/pedidosParaMim.vue` |
 | (dentro de `inicio`) | `pages/prestador/pedidosParaMim.vue` | pedidos liberados para o prestador (sem rota própria; é o início no modo prestador) |
 | `pedidos`, `pedidos/novo` | `pages/cliente/meusPedidos.vue`, `novoPedido.vue` | meus pedidos; novo pedido em 3 passos (categoria, descrição com áudio/foto/vídeo, onde e quando) |
@@ -60,10 +60,22 @@ envia `Tenant`.
 | `prestador/pedidos/:uuid` | `pages/prestador/pedidoDisponivel.vue` | detalhe do pedido liberado e "Tenho interesse" |
 | `trabalhos` | `pages/prestador/trabalhos.vue` | trabalhos contratados e **finalizar** |
 | `prestador/avaliacoes` | `pages/prestador/minhasAvaliacoes.vue` | avaliações recebidas |
-| `perfil` | `pages/perfil.vue` | meus dados |
+| `perfil` | `pages/perfil.vue` | meus dados; **Celular** vazio com botão "Confirmar celular" para quem entrou pelo Google; seção "Entrar com Google" (botão de conectar) enquanto `temGoogle` é falso e a empresa tem Client ID |
 
 Componentes: `CapturaMidia` (câmera, reduz foto para ~1600 px), `GravadorAudio` (`MediaRecorder`),
-`PlayerAudio`, `MidiaArquivo`, `CartaoPrestador`, `CodigoSms`, `SeletorCidade`, `StatusPrestador`.
+`PlayerAudio`, `MidiaArquivo`, `CartaoPrestador`, `CodigoSms`, `SeletorCidade`, `StatusPrestador`, `BotaoGoogle`,
+`ConfirmarCelular`.
+
+**Google.** `BotaoGoogle` (props `clientId`, `texto`; emite `credential`) carrega o script do Google Identity Services
+(`@modules/servicos/google.ts`) e renderiza o botão oficial; se o script não carrega mostra "Não foi possível carregar o
+login do Google." e some quando a empresa não tem Client ID (`marca.googleClientId`). Em `entrar`, o `credential` vai
+para `sessao.entrarComGoogle` (`POST /servicos/publico/google`, tratado como rota de login no `boot/axios.ts`, sem
+refresh de 401); com sucesso abre o `inicio`. `ConfirmarCelular` é um diálogo em dois passos (celular → código SMS de 6
+dígitos), aberto por `abrir()` que resolve `true` se confirmou. Ele abre sozinho quando uma ação recebe o **409
+`CELULAR_NECESSARIO`** (`celularNecessario(error)` em `boot/axios.ts`, que também suprime a notificação de erro): em
+`cliente/pedido.vue` (contratar) e `prestador/queroTrabalhar.vue` (enviar perfil), e a ação é repetida depois de
+confirmar. Quem não tem celular vê o campo vazio no perfil (`formatarTelefone` aceita nulo), com o hint "Confirme um
+celular para contratar e oferecer serviços".
 
 Sessão: `boot/axios.ts` trata o 401. Com `deviceToken` guardado, troca-o por um token novo **uma vez** (promessa
 única para as requisições simultâneas) e repete a requisição; só se falhar limpa a sessão e vai para `/entrar`.

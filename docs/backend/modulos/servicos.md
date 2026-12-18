@@ -34,12 +34,14 @@
    (remetente "Vonage APIs"). O SMTP já era por empresa (gateway `email`) com fallback em `NOTIFICACAO_SMTP_*`.
 4. **Aparência** (nome, cor e ícone do app) pela tela do painel; sem isso o app usa o nome da empresa e a cor
    `#1976d2`.
-5. Criar **categorias** e **planos** no painel. Prestador só recebe pedidos com plano atribuído.
+5. **Login com Google (opcional):** ver [Google Cloud, passo a passo](#google-cloud-passo-a-passo).
+6. Criar **categorias** e **planos** no painel. Prestador só recebe pedidos com plano atribuído.
 
 ## Deploy
 
 As migrations **não** rodam sozinhas (`backend/start.sh`). Rode `npm run migration:run` **antes** de subir o
-código novo. São 16 migrations, timestamps `1793000000100..1793000001600`:
+código novo. São 16 migrations do módulo, timestamps `1793000000100..1793000001600`, mais 3 do login com
+Google (`1793000001700..1793000001900`, tabela abaixo):
 
 | Migration | Cria |
 |---|---|
@@ -59,6 +61,9 @@ código novo. São 16 migrations, timestamps `1793000000100..1793000001600`:
 | `1793000001400-create-servico_ocorrencias` | `servico_ocorrencias` |
 | `1793000001500-create-servico_email_envios` | `servico_email_envios` (janela do e-mail agrupado) |
 | `1793000001600-index-servico_conversas_prestador` | índice em `servico_conversas(prestador_uuid)` |
+| `1793000001700-create-auth_user_identidades` | `auth_user_identidades` (contas Google ligadas a `auth_users`) |
+| `1793000001800-servico_pessoas-telefone-opcional` | `servico_pessoas.telefone` passa a aceitar `NULL` |
+| `1793000001900-servico_config-google_client_id` | coluna `servico_config.google_client_id` |
 
 Observações de release:
 
@@ -102,7 +107,8 @@ Outras variáveis usadas pelo módulo (já existentes, agora também documentada
 | `NOTIFICACAO_SMTP_HOST/PORT/SECURE/USER/PASS` | fallback do e-mail (avisos, mensagens) quando a empresa não tem gateway `email` |
 | `AUTH_TRUSTED_DEVICE_DAYS` | validade do dispositivo confiável do app (padrão 30 dias) |
 | `STORAGE_*` | S3 da mídia |
-| `REDIS_URL` | cache dos módulos, limites de SMS, limite do cadastro público e códigos de login |
+| `REDIS_URL` | cache dos módulos, limites de SMS, limite do cadastro público, códigos de login e de confirmação de celular |
+| `SERVICOS_GOOGLE_CLIENT_ID` | Client ID do Google usado pelas empresas que não informam o próprio em Aparência (vazio e sem Client ID da empresa → login com Google desligado) |
 
 Os limites de mídia também chegam ao app em `GET /servicos/publico/layout`.
 
@@ -148,6 +154,103 @@ com mensagem em português.
   `servico_pessoas` ativas.
 - A mesma pessoa pode ser cliente e prestador (flags `eh_cliente`/`eh_prestador`).
 
+## Login com Google
+
+"Entrar com Google" usa o Google Identity Services: o app mostra o botão do Google, recebe um **ID token**
+(`credential`) e o manda ao backend, que o valida com `google-auth-library` (`VerificadorGoogleOAuth`, assinatura e
+`audience` = Client ID da empresa). O botão só aparece se a empresa tem Client ID (`googleClientId` em
+`GET /publico/layout`, `null` desliga).
+
+**Client ID.** Vem de `servico_config.google_client_id` (painel → Serviços → Aparência, formato
+`<número>-<texto>.apps.googleusercontent.com`; outro formato → 400 "Client ID do Google inválido"; vazio salva `null`)
+ou, sem ele, de `SERVICOS_GOOGLE_CLIENT_ID`. Sem nenhum dos dois, as rotas respondem 404.
+
+### Tabela `auth_user_identidades`
+
+`uuid`, `created_at/updated_at/deleted_at`, `user_uuid` (FK `auth_users`, `ON DELETE CASCADE`), `provedor`
+(`google`), `sub`, `email` (e-mail do Google na hora do vínculo, só informativo). Dois índices únicos parciais
+(`deleted_at IS NULL`): `(provedor, sub)` (uma conta Google só liga a um cadastro) e `(user_uuid, provedor)` (um
+cadastro só tem uma conta Google). A tabela é de `auth`, não do módulo: serve a qualquer módulo no futuro.
+
+### Regra: vínculo pelo `sub`, nunca pelo e-mail
+
+A conta é achada **só pelo `sub`** do Google. Se o `sub` é novo e o e-mail já existe em `auth_users`, o backend
+**não junta** as contas: responde 409. Motivo: `auth_users` é compartilhado com os outros módulos (igrejas,
+Imóveis, Portal de Eventos), onde o e-mail pode nunca ter sido confirmado; juntar por e-mail deixaria quem cadastrou
+o e-mail de outra pessoa tomar a conta dela. Quem já tem conta conecta o Google **depois de entrar pelo celular**
+(`POST /app/eu/google`), provando a posse da conta existente. Só e-mail **verificado** pelo Google
+(`email_verified`) é aceito.
+
+### Google Cloud, passo a passo
+
+Cada empresa pode ter o próprio Client ID (recomendado: a tela de consentimento mostra o nome dela) ou todas usarem o
+do ambiente (`SERVICOS_GOOGLE_CLIENT_ID`).
+
+1. No [Google Cloud Console](https://console.cloud.google.com), crie ou escolha um projeto.
+2. **APIs e serviços → Tela de permissão OAuth**: configure o app (nome, e-mail de suporte, logotipo opcional).
+   Tipo **Externo**; escopos básicos (`openid`, `email`, `profile`) não exigem verificação. Enquanto estiver em
+   "Teste", só os e-mails cadastrados como usuários de teste conseguem entrar; **publique** o app para abrir ao público.
+3. **APIs e serviços → Credenciais → Criar credenciais → ID do cliente OAuth**, tipo de aplicativo
+   **"Aplicativo da Web"**.
+4. Em **Origens JavaScript autorizadas**, adicione a origem do app de cada empresa **exatamente como o navegador a
+   envia: esquema + host + porta**, sem barra no fim e sem caminho (`https://app.untrampo.com.br`; em dev,
+   `http://localhost:9100`). Diferença de esquema, `www` ou porta faz o botão falhar. Se a empresa abre o app por
+   mais de um domínio, cadastre todos.
+5. **URIs de redirecionamento não são necessários** (o fluxo devolve o token por JavaScript, sem redirecionar).
+6. Crie e copie o **ID do cliente** (`...apps.googleusercontent.com`; o segredo do cliente não é usado).
+7. Cole o ID em **painel → Serviços → Aparência → Client ID do Google** e salve (ou defina
+   `SERVICOS_GOOGLE_CLIENT_ID` no backend para valer para todas as empresas sem ID próprio). O botão aparece no app
+   no próximo carregamento do layout. Para desligar, esvazie o campo (e a variável, se houver).
+
+### Rotas
+
+| Rota | Corpo | Resposta e erros |
+|---|---|---|
+| `POST /servicos/publico/google` | `{ credential, trustDevice? }` | 200 `{ token, deviceToken? }` (igual ao login por código; `deviceToken` só com `trustDevice: true`). 404 "Login com Google não está disponível"; 401 "Não foi possível validar sua conta Google" (token inválido, sem `sub`/e-mail ou e-mail não verificado); 409 "Este e-mail já tem conta. Entre pelo celular e conecte o Google no seu perfil."; 403 "Não foi possível entrar com esta conta Google" (usuário removido); 429 "Muitas tentativas. Tente mais tarde." (limite do cadastro por IP e por empresa, só quando cria conta) |
+| `POST /servicos/app/eu/google` (JWT) | `{ credential }` | 204. Mesmos 404/401; 409 "Esta conta Google já está ligada a outro cadastro"; 409 "Seu cadastro já tem uma conta Google". Repetir com a conta já ligada ao próprio usuário é 204 sem mudar nada |
+| `POST /servicos/app/eu/celular` (JWT) | `{ telefone }` | 200 `{ telefone }` (mascarado). 400 "Celular inválido"; 409 "Seu celular já está confirmado"; 409 "Este celular já tem cadastro. Entre por ele."; 429 "Muitas tentativas. Tente mais tarde." |
+| `POST /servicos/app/eu/celular/confirmar` (JWT) | `{ codigo }` | 200 `{ pessoa }` com o telefone gravado. 400 "Código inválido ou expirado"; 409 "Seu celular já está confirmado"; 409 "Este celular já tem cadastro. Entre por ele." |
+
+`GET /servicos/app/eu` passa a devolver também `temGoogle` (boolean).
+
+**Primeiro acesso.** Cria numa transação o `auth_users` (nome e e-mail do Google; sem telefone, CPF ou senha), o
+vínculo com a empresa como usuário externo, a `servico_pessoas` (cliente PF, **sem telefone**) e a identidade. Dois
+primeiros acessos simultâneos com o mesmo `sub` terminam na mesma conta. Acessos seguintes só garantem o vínculo e a
+pessoa na empresa (conta que veio de outra empresa/módulo ganha o vínculo aqui).
+
+### Celular só ao contratar ou oferecer
+
+Quem entra pelo Google navega sem celular. Os portões, que respondem **409** com `data.codigo = "CELULAR_NECESSARIO"`
+e mensagem "Confirme seu celular para continuar" (`exigirCelular`), são só:
+
+- **contratar** um prestador (`POST /pedidos/:uuid/contratar`), depois da checagem de posse do pedido (quem não é
+  dono continua com 404);
+- **virar prestador** (`PUT /prestador`).
+
+Criar pedido, conversar etc. não exigem. O painel e as listagens aceitam `telefone` nulo (aparece vazio).
+
+### Confirmação do celular
+
+1. `POST /app/eu/celular`: normaliza o número (10 ou 11 dígitos), recusa se já é de outra pessoa da empresa ou de
+   outro usuário vinculado à empresa e envia o SMS ("<nome do app>: seu código para confirmar o celular é NNNNNN").
+2. O código (6 dígitos) fica no Redis em `servicos_celular:<empresa>:<pessoa>` junto com o número pretendido, vale
+   **600 s** (a validade **não** é renovada por palpite) e aceita **5 palpites**;
+   o quinto errado descarta o código. Pedir de novo troca o código e o número.
+3. `POST /app/eu/celular/confirmar`: com o código certo grava o número em `servico_pessoas.telefone` e em
+   `auth_users.phone` numa transação (o índice único parcial `(company_uuid, telefone)` resolve a corrida entre duas
+   pessoas: 409). O código certo vale uma vez só.
+
+Limites: **5 pedidos de código por hora por pessoa** (a rota aceita qualquer número, então o limite por número do
+SMS não basta) e, por número, os limites do SMS de login (1 a cada 60 s e 5 por hora). Se o SMS falha, o pedido da
+pessoa e a reserva do número são devolvidos. Trocar um celular **já confirmado** está fora do escopo (409).
+
+### Contador atômico no cache
+
+`ConnectionCacheInterface.incrementar(chave, campo, ttlSegundos, por = 1)` (Redis: script Lua com `HINCRBY` e
+`EXPIRE` só se a chave ainda não tem validade) devolve o novo valor. É atômico, então rajadas paralelas não furam os
+limites, e não renova o TTL. Usado pelo limite do cadastro (`LimiteCadastroServicos`, que desfaz com `por = -1` ao
+barrar), pelos pedidos e palpites do celular e pelos contadores de SMS.
+
 ## Tabelas
 
 Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), `created_at`, `updated_at`,
@@ -157,11 +260,11 @@ Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), 
 |---|---|
 | `servico_categorias` | `nome` (único por empresa, sem diferenciar maiúsculas, entre ativas), `icone` (nome de ícone material), `ordem`, `ativa` |
 | `servico_planos` | `nome`, `prioridade` (1 = mais alta; única entre ativos), `atraso_aviso_minutos`, `valor_mensal` e `dias_gratis` (usados só na etapa 2), `ativo` |
-| `servico_pessoas` | `user_uuid` (único por empresa), `tipo` PF/PJ, `documento` (só dígitos; nulo para cliente, obrigatório para prestador; único), `nome`, `nome_fantasia`, `telefone`, `email`, `endereco_*`, `cidade_ibge`, `eh_cliente`, `eh_prestador`, `foto_arquivo_uuid` |
+| `servico_pessoas` | `user_uuid` (único por empresa), `tipo` PF/PJ, `documento` (só dígitos; nulo para cliente, obrigatório para prestador; único), `nome`, `nome_fantasia`, `telefone` (**nulo** para quem entrou pelo Google e ainda não confirmou o celular), `email`, `endereco_*`, `cidade_ibge`, `eh_cliente`, `eh_prestador`, `foto_arquivo_uuid` |
 | `servico_prestadores` | 1:1 com a pessoa: `descricao`, `status` (`pendente/aprovado/recusado/suspenso`), `motivo_status`, `plano_uuid`, `aprovado_em/por`, `nota_media`, `avaliacoes_qtd` |
 | `servico_prestador_categorias` / `servico_prestador_cidades` | categorias e cidades atendidas (cidade por código IBGE, lista estática em `cidades/municipios.json`) |
 | `servico_arquivos` | toda mídia: `dono_tipo` (`pedido/portfolio/mensagem/foto_pessoa/icone_app`), `midia` (`foto/video/audio`), `path`, `mime`, `tamanho_bytes`, `duracao_segundos`, `confirmado` |
-| `servico_config` | aparência por empresa: nome do app, cor primária, ícone |
+| `servico_config` | aparência por empresa: nome do app, cor primária, ícone, `google_client_id` (nulo → usa `SERVICOS_GOOGLE_CLIENT_ID`) |
 | `servico_pedidos` | `cliente_uuid`, `categoria_uuid`, `titulo`, `descricao`, `quando`, `endereco_*`, `status`, `prestador_contratado_uuid`, `contratado_em`, `finalizado_em`, `cancelado_em`, `expira_em` |
 | `servico_avisos` | fila de ondas: único `(pedido_uuid, prestador_uuid)`, `liberar_em`, `enviado_em`, `canal`, `erro` |
 | `servico_conversas` | único `(pedido_uuid, prestador_uuid)`, `status` (`ativa/somente_leitura`), `ultima_mensagem_em` |
@@ -240,15 +343,18 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 |---|---|
 | `GET /cidades?busca=&uf=` | lista de municípios IBGE (estática) |
 | `GET /categorias` | categorias ativas da empresa |
-| `GET /layout` | `nomeApp`, `corPrimaria`, `iconeUrl`, `limites` de mídia |
+| `GET /layout` | `nomeApp`, `corPrimaria`, `iconeUrl`, `googleClientId` (ou `null`), `limites` de mídia |
 | `GET /manifest.webmanifest` | manifest PWA da empresa (`application/manifest+json`); com `Origin` (sem header `platform`) os ícones padrão, `start_url` e `scope` saem absolutos nessa origem (`https://app.exemplo/icons/icon-192x192.png`), senão relativos |
 | `POST /cadastro` | `{ nome, telefone, tipo? }` → 201; cria usuário externo e pessoa (e-mail não é aceito; 409/429, ver acima) |
+| `POST /google` | `{ credential, trustDevice? }` → 200 `{ token, deviceToken? }` (ver [Login com Google](#login-com-google)) |
 
 ### App (`/servicos/app`, JWT)
 
 | Método e rota | Notas |
 |---|---|
-| `GET /eu` / `PATCH /eu` | cadastro da pessoa logada |
+| `GET /eu` / `PATCH /eu` | cadastro da pessoa logada (`GET` inclui `temGoogle`) |
+| `POST /eu/google` | `{ credential }` → 204; conecta a conta Google ao cadastro logado |
+| `POST /eu/celular` · `POST /eu/celular/confirmar` | `{ telefone }` → `{ telefone }` mascarado; `{ codigo }` → `{ pessoa }` (ver [Login com Google](#login-com-google)) |
 | `POST /arquivos/solicitar` | `{ donoTipo, donoUuid?, midia, mime, tamanhoBytes, duracaoSegundos? }` → 201 `{ uuid, uploadUrl }`; nunca aceita `icone_app` |
 | `POST /arquivos/:uuid/confirmar` | confirma o upload |
 | `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
@@ -256,11 +362,11 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /pedidos/meus` | pedidos do cliente |
 | `GET /pedidos/:uuid` | detalhe do cliente: pedido, `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoUrl` (URL assinada ou `null`), `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
 | `POST /pedidos/:uuid/cancelar` | só `aberto` |
-| `POST /pedidos/:uuid/contratar` | `{ prestadorUuid }` |
+| `POST /pedidos/:uuid/contratar` | `{ prestadorUuid }`; sem celular confirmado → 409 `CELULAR_NECESSARIO` |
 | `GET /pedidos/:uuid/contato` | telefone (e endereço, para o prestador) após a contratação |
 | `POST /pedidos/:uuid/avaliar` | `{ nota, comentario? }` |
 | `POST /pedidos/:uuid/nao-realizado` | `{ relato? }` |
-| `PUT /prestador` | perfil de prestador: `tipo`, `documento`, `nome`, `nomeFantasia`, `descricao`, `categoriasUuids`, `cidadesIbge`, `fotoArquivoUuid`, `portfolioUuids`; primeira vez → `pendente` |
+| `PUT /prestador` | (sem celular confirmado → 409 `CELULAR_NECESSARIO`) perfil de prestador: `tipo`, `documento`, `nome`, `nomeFantasia`, `descricao`, `categoriasUuids`, `cidadesIbge`, `fotoArquivoUuid`, `portfolioUuids`; primeira vez → `pendente` |
 | `GET /prestador/pedidos` | pedidos liberados para o prestador (respeita `liberar_em`) |
 | `GET /prestador/pedidos/:uuid` | detalhe (404 antes da onda) |
 | `POST /prestador/pedidos/:uuid/interesse` | `{ texto }` (obrigatório; sem anexo) → 201; cria a conversa |
@@ -286,7 +392,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /pedidos?...`, `GET /pedidos/:uuid` | consulta (status, categoria, cidade, período); detalhe **sem** conversas |
 | `GET /ocorrencias`, `GET /ocorrencias/:uuid`, `POST /ocorrencias/:uuid/resolver` | `{ observacao }` |
 | `GET /avaliacoes`, `POST /avaliacoes/:uuid/ocultar-comentario`, `POST /avaliacoes/:uuid/exibir-comentario` | a nota continua contando |
-| `GET /aparencia`, `PUT /aparencia` | `{ nomeApp (até 60), corPrimaria (#RRGGBB), iconeArquivoUuid? }` |
+| `GET /aparencia`, `PUT /aparencia` | `{ nomeApp (até 60), corPrimaria (#RRGGBB), iconeArquivoUuid?, googleClientId? }` |
 | `POST /arquivos/icone-app/solicitar` | `{ midia: "foto", mime: "image/png", tamanhoBytes }` → 201 `{ uuid, uploadUrl }` |
 | `POST /arquivos/icone-app/:uuid/confirmar` | confirma o ícone; depois mande o `uuid` em `PUT /aparencia` |
 
@@ -333,6 +439,10 @@ concorrente, transições de status e permissões, limites de SMS, privacidade d
 - **Etapa 2 não feita:** mensalidade pelo Financeiro/Asaas (Pix/cartão), tolerância de atraso, bloqueio e
   liberação automáticos (`valor_mensal` e `dias_gratis` já existem no plano, sem uso).
 - **Etapa 3 não feita:** push notification (web push, FCM/APNs) e apps de loja (Capacitor).
+- **Login com Google:** não há como desconectar o Google do cadastro; não há junção assistida de contas (e-mail
+  que já tem conta → 409, o usuário entra pelo celular e conecta); o painel não tem login com Google; trocar um
+  celular já confirmado não é possível; um vínculo/pessoa **removido pela empresa** (soft delete) é **recriado** pelo
+  login com Google (e pelo cadastro por SMS) — política de produto a definir.
 - Lista de cidades IBGE é estática (`cidades/municipios.json`); não há raio em km nem integração com WhatsApp
   (o app só abre o link `wa.me` com o telefone liberado).
 

@@ -151,6 +151,11 @@ Lacunas conhecidas dos [documentos do imóvel](backend/modulos/imoveis.md#docume
   validado só no handshake.
 - Cada aviso de pedido tem uma única tentativa de envio; o e-mail agrupado de mensagem nova consome a janela
   de 15 min mesmo quando falha.
+- Login com Google: sem **desconectar** o Google do cadastro; sem **junção assistida** de contas (e-mail que já tem
+  conta responde 409; o usuário entra pelo celular e conecta); sem login com Google no **painel**; sem **trocar
+  celular já confirmado**.
+- Login com Google/cadastro por SMS **recriam** vínculo e pessoa removidos pela empresa (soft delete): decidir a
+  política de produto (bloquear quem a empresa removeu ou permitir o retorno).
 - Etapa 2 (mensalidade Asaas) e etapa 3 (push/apps de loja) ainda não foram feitas.
 - Menores que ficaram da revisão final (dez/2026):
   - Login/SMS: reserva de SMS não atômica (trocar por `INCR`/`SET NX`); enumeração de telefone pelo login e
