@@ -124,14 +124,9 @@ export class ServicosService {
   /** Sobe a imagem direto no storage (URL assinada) e confirma; devolve o uuid para salvar na categoria. */
   async enviarImagemCategoria(arquivo: File): Promise<string | null> {
     return this.executar(async () => {
-      const { uuid, uploadUrl } = await this.$categoriaHttp.solicitarImagem(arquivo.type, arquivo.size);
-      const resposta = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": arquivo.type }, body: arquivo });
-      if (!resposta.ok) {
-        this.$q.notify({ type: "negative", message: "Falha ao enviar a imagem" });
-        throw new Error("upload");
-      }
-      await this.$categoriaHttp.confirmarImagem(uuid);
-      return uuid;
+      const { uuid } = await this.$categoriaHttp.enviarImagem(arquivo);
+      // Erro da API volta resolvido (validateStatus) e já foi avisado pelo interceptor.
+      return uuid ?? null;
     });
   }
 
@@ -251,18 +246,9 @@ export class ServicosService {
   /** solicitar -> PUT direto na URL presignada (sem Authorization) -> confirmar. Devolve o uuid do arquivo. */
   async enviarIcone(arquivo: File): Promise<string | null> {
     return this.executar(async () => {
-      const { uuid, uploadUrl } = await this.$aparenciaHttp.solicitarIcone(arquivo.size);
-      const resposta = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": "image/png" },
-        body: arquivo,
-      });
-      if (!resposta.ok) {
-        this.$q.notify({ type: "negative", message: "Falha ao enviar o ícone" });
-        throw new Error("upload");
-      }
-      await this.$aparenciaHttp.confirmarIcone(uuid);
-      return uuid;
+      const { uuid } = await this.$aparenciaHttp.enviarIcone(arquivo);
+      // Erro da API volta resolvido (validateStatus) e já foi avisado pelo interceptor.
+      return uuid ?? null;
     });
   }
 }

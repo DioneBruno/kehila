@@ -73,7 +73,8 @@ Observações de release:
   [pendências](../../pendencias.md) B1); aplique em bancos já existentes.
 - **Storage S3** obrigatório (mesmas variáveis `STORAGE_*` da imagem de login): toda a mídia vai para
   `servicos/<company_uuid>/<dono_tipo>/<uuid>.<ext>`. O bucket precisa de **CORS liberando `PUT`** a partir do
-  domínio do app, porque o upload é por URL pré-assinada direto do navegador.
+  domínio do **app**, porque a mídia do app sobe por URL pré-assinada direto do navegador. O **painel** não
+  precisa: o ícone do app e a imagem de categoria passam pelo backend (multipart, como no Imóveis).
 - **HTTPS obrigatório em produção** para o PWA (service worker, câmera, microfone). Servidor, DNS e certificado
   ficam com o dono do produto.
 - Backend e socket usam a **mesma porta HTTP** (namespace `/servicos`); o proxy reverso precisa repassar
@@ -339,8 +340,11 @@ webm/ogg/m4a/mp3. Fluxo: `solicitar` (valida tipo, formato, tamanho, duração e
 ainda sem pedido conta por 24 h se confirmado e só nos primeiros 15 min se nunca foi confirmado. Leitura sempre por URL
 assinada de 10 min, só para quem pode ver o dono (cliente do pedido, prestador com aviso liberado,
 participantes da conversa, equipe; portfólio de prestador aprovado: qualquer logado da empresa). O ícone do app
-(`icone_app`) é só PNG e só a equipe envia, pela rota do painel; a imagem de categoria (`categoria`) também é só da
-equipe, em JPG, PNG ou WebP (sem HEIC, porque aparece no app em qualquer navegador).
+(`icone_app`) e a imagem de categoria (`categoria`) são da empresa: só a equipe envia, pelo painel, e o arquivo
+**passa pelo backend** (multipart no campo `arquivo`), que confere o formato pelos bytes iniciais e o limite de
+foto, grava no storage e registra o arquivo já confirmado (falha no storage desfaz o registro). Ícone só PNG;
+categoria em JPG, PNG ou WebP (sem HEIC, porque aparece no app em qualquer navegador). Esses dois tipos nunca
+usam `solicitar`/`confirmar`.
 
 ## Endpoints
 
@@ -393,7 +397,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | Método e rota | Notas |
 |---|---|
 | `GET /categorias`, `POST /categorias`, `PATCH /categorias/:uuid`, `DELETE /categorias/:uuid` | exclusão só admin. Corpo: `nome`, `icone`, `ordem`, `ativa`, `imagemArquivoUuid` (ausente mantém; `null`/vazio remove; uuid de arquivo `categoria` confirmado da empresa, senão 400 "Imagem inválida"). A lista traz `imagemUrl` |
-| `POST /categorias/imagem/solicitar` → `POST /categorias/imagem/:uuid/confirmar` | upload da imagem da categoria: `{ mime, tamanhoBytes }`, só JPG, PNG ou WebP ("Envie a imagem em JPG, PNG ou WebP"), limite de foto (`SERVICOS_FOTO_MAX_MB`); vira arquivo `categoria` sem pessoa |
+| `POST /categorias/imagem` | multipart, campo `arquivo` → 201 `{ uuid }`: só JPG, PNG ou WebP pelos bytes ("Envie a imagem em JPG, PNG ou WebP"), limite de foto (`SERVICOS_FOTO_MAX_MB`); vira arquivo `categoria` confirmado, sem pessoa. Depois mande o `uuid` em `imagemArquivoUuid` |
 | `GET /planos`, `POST /planos`, `PATCH /planos/:uuid`, `DELETE /planos/:uuid` | exclusão só admin |
 | `GET /prestadores?...`, `GET /prestadores/:uuid` | filtros de status, categoria, cidade e busca; detalhe com perfil, portfólio e avaliações |
 | `POST /prestadores/:uuid/aprovar` | `{ planoUuid }` (obrigatório) |
@@ -404,8 +408,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /ocorrencias`, `GET /ocorrencias/:uuid`, `POST /ocorrencias/:uuid/resolver` | `{ observacao }` |
 | `GET /avaliacoes`, `POST /avaliacoes/:uuid/ocultar-comentario`, `POST /avaliacoes/:uuid/exibir-comentario` | a nota continua contando |
 | `GET /aparencia`, `PUT /aparencia` | `{ nomeApp (até 60), corPrimaria (#RRGGBB), iconeArquivoUuid?, googleClientId? }` |
-| `POST /arquivos/icone-app/solicitar` | `{ midia: "foto", mime: "image/png", tamanhoBytes }` → 201 `{ uuid, uploadUrl }` |
-| `POST /arquivos/icone-app/:uuid/confirmar` | confirma o ícone; depois mande o `uuid` em `PUT /aparencia` |
+| `POST /arquivos/icone-app` | multipart, campo `arquivo` → 201 `{ uuid }`: só PNG pelos bytes ("Envie o ícone em PNG"), limite de foto; depois mande o `uuid` em `PUT /aparencia` |
 
 ## Tempo real (Socket.IO)
 

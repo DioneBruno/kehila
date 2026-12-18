@@ -33,15 +33,13 @@ export class CategoriaHttp {
     return this.http.patch(`servicos/painel/categorias/${uuid}`, input);
   }
 
-  async solicitarImagem(
-    mime: string,
-    tamanhoBytes: number,
-  ): Promise<{ uuid: string; uploadUrl: string }> {
-    return this.http.post("servicos/painel/categorias/imagem/solicitar", { mime, tamanhoBytes });
-  }
-
-  async confirmarImagem(uuid: string) {
-    return this.http.post(`servicos/painel/categorias/imagem/${uuid}/confirmar`, {});
+  /** Envia a imagem ao backend (multipart, como no Imóveis); ele grava no storage e devolve o uuid. */
+  async enviarImagem(arquivo: File): Promise<{ uuid: string }> {
+    const form = new FormData();
+    form.append("arquivo", arquivo);
+    return this.http.post("servicos/painel/categorias/imagem", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
   }
 
   async deletar(uuid: string) {

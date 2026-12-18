@@ -8,7 +8,12 @@ export type Aparencia = {
   googleClientId: string | null;
 };
 
-export type AparenciaInput = { nomeApp: string; corPrimaria: string; iconeArquivoUuid?: string | null; googleClientId?: string | null };
+export type AparenciaInput = {
+  nomeApp: string;
+  corPrimaria: string;
+  iconeArquivoUuid?: string | null;
+  googleClientId?: string | null;
+};
 
 export class AparenciaHttp {
   constructor(readonly http: HttpClient) {}
@@ -21,11 +26,12 @@ export class AparenciaHttp {
     return this.http.put("servicos/painel/aparencia", input);
   }
 
-  async solicitarIcone(tamanhoBytes: number): Promise<{ uuid: string; uploadUrl: string }> {
-    return this.http.post("servicos/painel/arquivos/icone-app/solicitar", { mime: "image/png", tamanhoBytes });
-  }
-
-  async confirmarIcone(uuid: string) {
-    return this.http.post(`servicos/painel/arquivos/icone-app/${uuid}/confirmar`, {});
+  /** Envia o ícone ao backend (multipart, como no Imóveis); ele grava no storage e devolve o uuid. */
+  async enviarIcone(arquivo: File): Promise<{ uuid: string }> {
+    const form = new FormData();
+    form.append("arquivo", arquivo);
+    return this.http.post("servicos/painel/arquivos/icone-app", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
   }
 }
