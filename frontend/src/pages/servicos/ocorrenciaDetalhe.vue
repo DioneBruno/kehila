@@ -80,12 +80,35 @@
                 {{ m.sistema ? "Sistema" : autor(m.autorPessoaUuid) }} · {{ formatarDataHora(m.criadoEm) }}
               </div>
               <div v-if="m.texto" style="white-space: pre-wrap">{{ m.texto }}</div>
-              <q-chip v-if="m.arquivo" dense square icon="attach_file" :label="`Anexo (${m.arquivo.midia})`" />
+              <template v-if="m.arquivo">
+                <template v-if="urls[m.arquivo.uuid]">
+                  <q-img
+                    v-if="m.arquivo.midia === 'foto'"
+                    :src="urls[m.arquivo.uuid]"
+                    style="width: 160px; height: 160px; cursor: zoom-in"
+                    fit="cover"
+                    class="rounded-borders q-mt-xs"
+                    @click="ampliada = urls[m.arquivo.uuid] ?? ''"
+                  />
+                  <video v-else-if="m.arquivo.midia === 'video'" :src="urls[m.arquivo.uuid]" controls class="q-mt-xs" style="width: 240px; max-height: 180px" />
+                  <audio v-else :src="urls[m.arquivo.uuid]" controls class="q-mt-xs" />
+                </template>
+                <q-chip v-else dense square icon="attach_file" :label="`Anexo (${m.arquivo.midia}) indisponível`" />
+              </template>
             </div>
           </q-card-section>
         </q-card>
       </div>
     </div>
+
+    <q-dialog :model-value="!!ampliada" @update:model-value="(aberto: boolean) => !aberto && (ampliada = '')">
+      <q-card style="max-width: 90vw">
+        <q-img :src="ampliada" fit="contain" style="max-height: 85vh; min-width: 300px" />
+        <q-card-actions align="right">
+          <q-btn v-close-popup flat no-caps label="Fechar" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -109,9 +132,14 @@ export default defineComponent({
     const $service = new ServicosService();
     const ocorrencia = ref<OcorrenciaDetalhe | null>(null);
     const observacao = ref("");
+    const urls = ref<Record<string, string>>({});
+    const ampliada = ref("");
 
     async function carregar() {
       ocorrencia.value = await $service.buscarOcorrencia($route.params.uuid as string);
+      const uuids = (ocorrencia.value?.mensagens ?? []).flatMap((m) => (m.arquivo ? [m.arquivo.uuid] : []));
+      const lista = uuids.length ? await $service.urlsDeArquivos(uuids) : [];
+      urls.value = Object.fromEntries(lista.map((u) => [u.uuid, u.url]));
     }
 
     async function resolver() {
@@ -131,7 +159,7 @@ export default defineComponent({
 
     onMounted(() => void carregar());
 
-    return { ocorrencia, observacao, resolver, autor, OCORRENCIA_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
+    return { ocorrencia, observacao, urls, ampliada, resolver, autor, OCORRENCIA_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
   },
 });
 </script>
