@@ -1,15 +1,7 @@
 import type { RouteRecordRaw } from "vue-router";
 
 const routes: RouteRecordRaw[] = [
-  {
-    path: "/",
-    component: () => import("layouts/PublicoLayout.vue"),
-    meta: { publica: true },
-    children: [
-      { path: "entrar", name: "entrar", meta: { publica: true }, component: () => import("pages/entrar.vue") },
-      { path: "cadastro", name: "cadastro", meta: { publica: true }, component: () => import("pages/cadastro.vue") },
-    ],
-  },
+  // O AppLayout vem antes: o "/" (início) precisa casar com ele, não com o PublicoLayout sem filho na raiz.
   {
     path: "/",
     component: () => import("layouts/AppLayout.vue"),
@@ -33,6 +25,14 @@ const routes: RouteRecordRaw[] = [
       { path: "prestador/pedidos/:uuid", name: "prestador-pedido", meta: { semAbas: true }, component: () => import("pages/prestador/pedidoDisponivel.vue"), props: true },
       { path: "prestador/avaliacoes", name: "minhas-avaliacoes", meta: { semAbas: true }, component: () => import("pages/prestador/minhasAvaliacoes.vue") },
       { path: "perfil", name: "perfil", component: () => import("pages/perfil.vue") },
+    ],
+  },
+  {
+    path: "/",
+    component: () => import("layouts/PublicoLayout.vue"),
+    children: [
+      { path: "entrar", name: "entrar", meta: { publica: true }, component: () => import("pages/entrar.vue") },
+      { path: "cadastro", name: "cadastro", meta: { publica: true }, component: () => import("pages/cadastro.vue") },
     ],
   },
   { path: "/:catchAll(.*)*", redirect: { name: "inicio" } },
