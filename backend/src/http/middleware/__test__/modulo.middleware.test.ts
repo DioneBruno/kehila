@@ -51,6 +51,7 @@ const fakeCache = () => {
     }),
     findKey: jest.fn(async (k: string) => store[k] ?? null),
     deleteKey: jest.fn(),
+    incrementar: jest.fn(),
   };
 };
 
@@ -107,6 +108,7 @@ describe("exigirModulo", () => {
       saveObject: jest.fn().mockRejectedValue(new Error("x")),
       findKey: jest.fn().mockRejectedValue(new Error("x")),
       deleteKey: jest.fn(),
+      incrementar: jest.fn(),
     };
     await expect(exigirModulo(repo, cache, "c1", "igreja")).resolves.toBeUndefined();
   });

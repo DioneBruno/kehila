@@ -9,6 +9,12 @@ function cacheFake() {
     saveObject: async (k: string, o: object) => void dados.set(k, Object.fromEntries(Object.entries(o).map(([c, v]) => [c, String(v)]))),
     findKey: async (k: string) => dados.get(k) ?? null,
     deleteKey: async (k: string) => void dados.delete(k),
+    incrementar: async (k: string, campo: string, _ttl: number, por = 1) => {
+      const h = dados.get(k) ?? {};
+      h[campo] = String((Number(h[campo]) || 0) + por);
+      dados.set(k, h);
+      return Number(h[campo]);
+    },
   };
 }
 

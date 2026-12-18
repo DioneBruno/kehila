@@ -14,17 +14,6 @@ const SMS_INTERVALO_SEGUNDOS = 60;
 const CACHE_TTL_SECONDS = 60 * 15; // 15 minutos
 export const MAX_TENTATIVAS_CODIGO = 5;
 
-type ContadorSms = { total: number; inicio: number };
-
-/** O Redis (HGETALL) devolve os campos como texto: converte para número ao ler. */
-function lerContadorSms(salvo: any): ContadorSms | null {
-  if (!salvo) return null;
-  const total = Number(salvo.total);
-  const inicio = Number(salvo.inicio);
-  if (!Number.isFinite(total) || !Number.isFinite(inicio)) return null;
-  return { total, inicio };
-}
-
 export class GenerateTokenAuthenticationRandomCodeRepository {
   constructor(readonly connectionHub: ConnectionHub) {}
 
@@ -73,14 +62,13 @@ export class GenerateTokenAuthenticationRandomCodeRepository {
     return { ...result, tentativas: Number(result.tentativas) || 0 } as { code: string; userUuid: string; tentativas?: number };
   }
 
-  async registrarTentativaInvalida(companyUuid: string, username: string, cached: { code: string; userUuid: string; tentativas?: number }) {
+  /**
+   * Conta um palpite de forma atômica e devolve o número dele (1, 2, ...). Chamado ANTES de comparar o código:
+   * assim uma rajada de palpites paralelos não passa do limite. Não renova a validade do código.
+   */
+  async contarTentativa(companyUuid: string, username: string): Promise<number> {
     const key = `auth_random_code:${companyUuid}:${username}`;
-    const tentativas = (Number(cached.tentativas) || 0) + 1;
-    if (tentativas >= MAX_TENTATIVAS_CODIGO) {
-      await this.connectionHub.cache!.deleteKey(key);
-      return;
-    }
-    await this.connectionHub.cache!.saveObject(key, { ...cached, tentativas }, CACHE_TTL_SECONDS);
+    return this.connectionHub.cache!.incrementar(key, "tentativas", CACHE_TTL_SECONDS);
   }
 
   async removerCodigoDoCache(companyUuid: string, username: string): Promise<void> {
@@ -148,20 +136,18 @@ export class GenerateTokenAuthenticationRandomCodeRepository {
   }
 
   // Limites de SMS por telefone: 1 a cada 60 s e no máximo 5 por hora. Reserva o envio quando permitido.
+  // Contadores atômicos (HINCRBY no Redis): uma rajada de pedidos paralelos não passa dos limites.
   async reservarEnvioSms(companyUuid: string, telefone: string): Promise<void> {
     const cache = this.connectionHub.cache!;
     const keyUltimo = `auth_sms_ultimo:${companyUuid}:${telefone}`;
     const keyLimite = `auth_sms_limite:${companyUuid}:${telefone}`;
-    if (await cache.findKey(keyUltimo)) throw new ApiError("Aguarde para pedir um novo código", 429);
-
-    const agora = Date.now();
-    const contador = lerContadorSms(await cache.findKey(keyLimite));
-    if (contador && contador.total >= SMS_MAX_POR_HORA) throw new ApiError("Aguarde para pedir um novo código", 429);
-
-    const inicio = contador?.inicio ?? agora;
-    const restante = Math.max(1, Math.ceil((inicio + SMS_JANELA_SEGUNDOS * 1000 - agora) / 1000));
-    await cache.saveObject(keyLimite, { total: (contador?.total ?? 0) + 1, inicio }, restante);
-    await cache.saveObject(keyUltimo, { em: agora }, SMS_INTERVALO_SEGUNDOS);
+    if ((await cache.incrementar(keyUltimo, "total", SMS_INTERVALO_SEGUNDOS)) > 1) throw new ApiError("Aguarde para pedir um novo código", 429);
+    if ((await cache.incrementar(keyLimite, "total", SMS_JANELA_SEGUNDOS)) > SMS_MAX_POR_HORA) {
+      // Barrado pela hora: desfaz a contagem e a vaga dos 60 s (nenhum SMS sai).
+      await cache.incrementar(keyLimite, "total", SMS_JANELA_SEGUNDOS, -1);
+      await cache.deleteKey(keyUltimo);
+      throw new ApiError("Aguarde para pedir um novo código", 429);
+    }
   }
 
   // Desfaz a reserva quando o SMS não chegou a sair: libera o intervalo de 60 s e devolve a tentativa da hora.
@@ -169,10 +155,6 @@ export class GenerateTokenAuthenticationRandomCodeRepository {
     const cache = this.connectionHub.cache!;
     const keyLimite = `auth_sms_limite:${companyUuid}:${telefone}`;
     await cache.deleteKey(`auth_sms_ultimo:${companyUuid}:${telefone}`);
-    const contador = lerContadorSms(await cache.findKey(keyLimite));
-    if (!contador) return;
-    const restante = Math.max(1, Math.ceil((contador.inicio + SMS_JANELA_SEGUNDOS * 1000 - Date.now()) / 1000));
-    if (contador.total <= 1) await cache.deleteKey(keyLimite);
-    else await cache.saveObject(keyLimite, { ...contador, total: contador.total - 1 }, restante);
+    if ((await cache.incrementar(keyLimite, "total", SMS_JANELA_SEGUNDOS, -1)) <= 0) await cache.deleteKey(keyLimite);
   }
 }

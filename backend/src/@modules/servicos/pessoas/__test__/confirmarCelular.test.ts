@@ -15,11 +15,12 @@ const A = "b0d70000-0000-4000-8000-000000000ca1";
 const B = "b0d70000-0000-4000-8000-000000000cb1";
 const NOME_USER = "Teste Servicos Celular";
 const TEL = (n: number) => `9998810${String(n).padStart(4, "0")}`;
-const TELEFONES = Array.from({ length: 20 }, (_, i) => TEL(i + 1));
+const TELEFONES = Array.from({ length: 40 }, (_, i) => TEL(i + 1));
 
 const MSG_TEM_CADASTRO = "Este celular já tem cadastro. Entre por ele.";
 const MSG_INVALIDO = "Código inválido ou expirado";
 const MSG_JA_CONFIRMADO = "Seu celular já está confirmado";
+const MSG_MUITAS = "Muitas tentativas. Tente mais tarde.";
 
 async function erro(fn: () => Promise<unknown>): Promise<{ status: number; message: string } | null> {
   try {
@@ -43,7 +44,7 @@ describe("confirmar celular (quem entrou pelo Google)", () => {
   const chavesRedis = (company: string) => [...TELEFONES.flatMap((t) => [`auth_sms_ultimo:${company}:${t}`, `auth_sms_limite:${company}:${t}`])];
   const limparRedis = async () => {
     for (const k of [...chavesRedis(A), ...chavesRedis(B)]) await client.del(k);
-    const codigos = await client.keys(`servicos_celular:${A}:*`);
+    const codigos = await client.keys(`servicos_celular*:${A}:*`);
     for (const k of codigos) await client.del(k);
   };
   const ultimoCodigo = () => enviados[enviados.length - 1].mensagem.match(/(\d{6})$/)![1];
@@ -183,6 +184,34 @@ describe("confirmar celular (quem entrou pelo Google)", () => {
       expect(enviados).toHaveLength(1);
     });
 
+    test("limite por pessoa: 5 pedidos por hora mesmo trocando de número; o 6º → 429 sem SMS", async () => {
+      const p = await novaPessoa();
+      for (let i = 0; i < 5; i++) await usecase.pedir(A, p, TEL(20 + i));
+      expect(await erro(() => usecase.pedir(A, p, TEL(25)))).toEqual({ status: 429, message: MSG_MUITAS });
+      expect(enviados).toHaveLength(5);
+      const ttl = await client.ttl(`servicos_celular_pedidos:${A}:${p.uuid}`);
+      expect(ttl).toBeGreaterThan(3590);
+      expect(ttl).toBeLessThanOrEqual(3600);
+      // Outra pessoa não é afetada.
+      await usecase.pedir(A, await novaPessoa(), TEL(26));
+      expect(enviados).toHaveLength(6);
+    });
+
+    test("limite por pessoa em rajada: 8 pedidos paralelos para números diferentes → só 5 SMS", async () => {
+      const p = await novaPessoa();
+      const r = await Promise.all(Array.from({ length: 8 }, (_, i) => erro(() => usecase.pedir(A, p, TEL(30 + i)))));
+      expect(r.filter((x) => x === null)).toHaveLength(5);
+      expect(r.filter((x) => x?.status === 429)).toHaveLength(3);
+      expect(enviados).toHaveLength(5);
+    });
+
+    test("limite por número em rajada: 6 pedidos paralelos de pessoas diferentes ao mesmo número → 1 SMS", async () => {
+      const ps = await Promise.all(Array.from({ length: 6 }, () => novaPessoa()));
+      const r = await Promise.all(ps.map((p) => erro(() => usecase.pedir(A, p, TEL(38)))));
+      expect(r.filter((x) => x === null)).toHaveLength(1);
+      expect(enviados).toHaveLength(1);
+    });
+
     test("quem já tem celular → 409 'Seu celular já está confirmado', sem SMS", async () => {
       const p = await novaPessoa({ telefone: TEL(7), phoneUsuario: TEL(7) });
       expect(await erro(() => usecase.pedir(A, p, TEL(8)))).toEqual({ status: 409, message: MSG_JA_CONFIRMADO });
@@ -236,6 +265,40 @@ describe("confirmar celular (quem entrou pelo Google)", () => {
       expect(await client.exists(`servicos_celular:${A}:${p.uuid}`)).toBe(0);
       expect(await erro(() => usecase.confirmar(A, p, certo))).toEqual({ status: 400, message: MSG_INVALIDO });
       expect(await gravado(p)).toEqual({ telefone: null, phone: null });
+    });
+
+    test("rajada de 10 erros em paralelo: descarta o código depois de 5 e o certo passa a falhar", async () => {
+      const p = await novaPessoa();
+      await usecase.pedir(A, p, TEL(39));
+      const certo = ultimoCodigo();
+      const errado = certo === "000000" ? "111111" : "000000";
+      const r = await Promise.all(Array.from({ length: 10 }, () => erro(() => usecase.confirmar(A, p, errado))));
+      expect(r.every((x) => x?.status === 400 && x.message === MSG_INVALIDO)).toBe(true);
+      expect(await client.hGet(`servicos_celular:${A}:${p.uuid}`, "code")).toBeNull();
+      expect(await erro(() => usecase.confirmar(A, p, certo))).toEqual({ status: 400, message: MSG_INVALIDO });
+      expect(await gravado(p)).toEqual({ telefone: null, phone: null });
+    });
+
+    test("rajada com o código certo no meio de muitos errados: no máximo 5 palpites são conferidos", async () => {
+      const p = await novaPessoa();
+      await usecase.pedir(A, p, TEL(40));
+      const certo = ultimoCodigo();
+      const errado = certo === "000000" ? "111111" : "000000";
+      // 20 errados disparados antes do certo: o certo chega como 21º palpite e não pode ser conferido.
+      const palpites = [...Array.from({ length: 20 }, () => errado), certo];
+      await Promise.all(palpites.map((c) => erro(() => usecase.confirmar(A, p, c))));
+      expect(await gravado(p)).toEqual({ telefone: null, phone: null });
+    });
+
+    test("erro não renova a validade do código", async () => {
+      const p = await novaPessoa();
+      await usecase.pedir(A, p, TEL(37));
+      const chave = `servicos_celular:${A}:${p.uuid}`;
+      await client.expire(chave, 100);
+      const errado = ultimoCodigo() === "000000" ? "111111" : "000000";
+      await erro(() => usecase.confirmar(A, p, errado));
+      expect(await client.ttl(chave)).toBeLessThanOrEqual(100);
+      expect(await client.hGet(chave, "tentativas")).toBe("1");
     });
 
     test("corrida: outra pessoa da empresa ocupa o número entre pedir e confirmar → 409, nada gravado", async () => {

@@ -3,6 +3,11 @@ import { RedisClientType } from "redis";
 import { ApiDate } from "src/@modules/shared/apiDate";
 import { ConnectionCacheInterface } from "src/@modules/shared/connections/connectionCache.interface";
 
+const SCRIPT_INCREMENTAR = `
+local valor = redis.call('HINCRBY', KEYS[1], ARGV[1], ARGV[2])
+if redis.call('TTL', KEYS[1]) < 0 then redis.call('EXPIRE', KEYS[1], ARGV[3]) end
+return valor`;
+
 export class ConnectionCacheRedis implements ConnectionCacheInterface {
   constructor(readonly client: RedisClientType) {}
   async findKey(key: string): Promise<any> {
@@ -27,5 +32,14 @@ export class ConnectionCacheRedis implements ConnectionCacheInterface {
 
   async deleteKey(key: string): Promise<void> {
     await this.client.DEL(key);
+  }
+
+  async incrementar(key: string, campo: string, expireSecondsIfNew: number, por = 1): Promise<number> {
+    // Um script Lua roda inteiro no Redis sem intercalar outros comandos: soma e validade num passo só.
+    const resultado = await this.client.eval(SCRIPT_INCREMENTAR, {
+      keys: [key],
+      arguments: [campo, String(Math.trunc(por)), String(Math.max(1, Math.ceil(expireSecondsIfNew)))],
+    });
+    return Number(resultado);
   }
 }

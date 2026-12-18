@@ -5,6 +5,7 @@ import { ConnectionCacheInterface } from "src/@modules/shared/connections/connec
 import type { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
 import { normalizarTelefone } from "../shared/telefone";
 import { mascararTelefone } from "./pessoas.usecases";
+import { MSG_MUITAS_TENTATIVAS } from "./limiteCadastro";
 import { PessoaServico } from "./pessoas.repository";
 
 export const MSG_CELULAR_NECESSARIO = "Confirme seu celular para continuar";
@@ -15,6 +16,8 @@ export const MSG_CELULAR_JA_CONFIRMADO = "Seu celular já está confirmado";
 
 const CODIGO_TTL_SEGUNDOS = 600;
 const MAX_TENTATIVAS = 5;
+const MAX_PEDIDOS_POR_HORA = 5;
+const JANELA_PEDIDOS_SEGUNDOS = 60 * 60;
 
 /** 409 que o app reconhece (`data.codigo`) para abrir a confirmação de celular e seguir de onde parou. */
 export function erroCelularNecessario(): ApiError {
@@ -83,11 +86,12 @@ export type SmsDoCelular = Pick<
   "reservarEnvioSms" | "liberarReservaSms" | "enviarSms" | "buscarNomeApp"
 >;
 
-type CodigoSalvo = { code: string; telefone: string; tentativas: number };
+type CodigoSalvo = { code: string; telefone: string };
 
 /**
  * Confirmação de celular de quem entrou pelo Google (sem telefone): pedir envia um código por SMS ao número pretendido;
- * confirmar grava o número. O código fica no Redis por pessoa, lembra o número pretendido, vale 10 min e aceita 5 erros.
+ * confirmar grava o número. O código fica no Redis por pessoa, lembra o número pretendido, vale 10 min e aceita 5 palpites.
+ * Limites: 5 pedidos por hora por pessoa, além dos limites de SMS por número (60 s / 5 por hora).
  */
 export class ConfirmarCelularUsecase {
   constructor(
@@ -100,14 +104,31 @@ export class ConfirmarCelularUsecase {
     return `servicos_celular:${companyUuid}:${pessoaUuid}`;
   }
 
+  private chavePedidos(companyUuid: string, pessoaUuid: string) {
+    return `servicos_celular_pedidos:${companyUuid}:${pessoaUuid}`;
+  }
+
   async pedir(companyUuid: string, pessoa: PessoaServico, telefoneInformado: unknown): Promise<{ telefone: string }> {
     // Fora do escopo trocar um celular já confirmado: este fluxo é só para quem ainda não tem.
     if (pessoa.telefone) throw new ApiError(MSG_CELULAR_JA_CONFIRMADO, 409);
     const telefone = normalizarTelefone(typeof telefoneInformado === "string" ? telefoneInformado : "");
     if (!telefone) throw new ApiError("Celular inválido", 400);
+    // Limite por pessoa (o limite do SMS é por número, e esta rota aceita qualquer número): conta antes de consultar
+    // o banco ou reservar o envio, de forma atômica. A consulta de número em uso também fica limitada.
+    const chavePedidos = this.chavePedidos(companyUuid, pessoa.uuid);
+    if ((await this.cache.incrementar(chavePedidos, "total", JANELA_PEDIDOS_SEGUNDOS)) > MAX_PEDIDOS_POR_HORA) {
+      await this.cache.incrementar(chavePedidos, "total", JANELA_PEDIDOS_SEGUNDOS, -1);
+      throw new ApiError(MSG_MUITAS_TENTATIVAS, 429);
+    }
     if (await this.repository.numeroEmUso(companyUuid, pessoa.userUuid, telefone)) throw new ApiError(MSG_CELULAR_TEM_CADASTRO, 409);
 
-    await this.sms.reservarEnvioSms(companyUuid, telefone);
+    try {
+      await this.sms.reservarEnvioSms(companyUuid, telefone);
+    } catch (error) {
+      // Nenhum SMS saiu: devolve o pedido da pessoa.
+      await this.cache.incrementar(chavePedidos, "total", JANELA_PEDIDOS_SEGUNDOS, -1);
+      throw error;
+    }
     const code = String(randomInt(100000, 1000000));
     const chave = this.chave(companyUuid, pessoa.uuid);
     await this.cache.deleteKey(chave);
@@ -118,6 +139,7 @@ export class ConfirmarCelularUsecase {
     } catch (error) {
       await this.cache.deleteKey(chave);
       await this.sms.liberarReservaSms(companyUuid, telefone);
+      await this.cache.incrementar(chavePedidos, "total", JANELA_PEDIDOS_SEGUNDOS, -1);
       throw error;
     }
     return { telefone: mascararTelefone(telefone) };
@@ -126,14 +148,19 @@ export class ConfirmarCelularUsecase {
   async confirmar(companyUuid: string, pessoa: PessoaServico, codigo: unknown): Promise<{ pessoa: PessoaServico }> {
     if (pessoa.telefone) throw new ApiError(MSG_CELULAR_JA_CONFIRMADO, 409);
     const chave = this.chave(companyUuid, pessoa.uuid);
+    if (!(await this.lerCodigo(chave))) throw new ApiError(MSG_CODIGO_CELULAR_INVALIDO, 400);
+    // Conta o palpite antes de comparar (atômico, sem renovar a validade): numa rajada paralela só os 5 primeiros
+    // palpites são conferidos; o código é relido depois da contagem para não usar um que já foi descartado.
+    const tentativa = await this.cache.incrementar(chave, "tentativas", CODIGO_TTL_SEGUNDOS);
     const salvo = await this.lerCodigo(chave);
-    if (!salvo) throw new ApiError(MSG_CODIGO_CELULAR_INVALIDO, 400);
+    if (!salvo || tentativa > MAX_TENTATIVAS) {
+      await this.cache.deleteKey(chave);
+      throw new ApiError(MSG_CODIGO_CELULAR_INVALIDO, 400);
+    }
 
     const informado = typeof codigo === "string" || typeof codigo === "number" ? String(codigo).trim() : "";
     if (informado !== salvo.code) {
-      const tentativas = salvo.tentativas + 1;
-      if (tentativas >= MAX_TENTATIVAS) await this.cache.deleteKey(chave);
-      else await this.cache.saveObject(chave, { ...salvo, tentativas }, CODIGO_TTL_SEGUNDOS);
+      if (tentativa >= MAX_TENTATIVAS) await this.cache.deleteKey(chave);
       throw new ApiError(MSG_CODIGO_CELULAR_INVALIDO, 400);
     }
 
@@ -144,10 +171,10 @@ export class ConfirmarCelularUsecase {
     return { pessoa: { ...pessoa, telefone: salvo.telefone } };
   }
 
-  /** O Redis (HGETALL) devolve texto: tentativas vira número. */
+  /** Código e número pretendido; uma chave só com o contador (palpite depois do descarte) não é código. */
   private async lerCodigo(chave: string): Promise<CodigoSalvo | null> {
     const salvo = await this.cache.findKey(chave);
     if (!salvo?.code || !salvo?.telefone) return null;
-    return { code: String(salvo.code), telefone: String(salvo.telefone), tentativas: Number(salvo.tentativas) || 0 };
+    return { code: String(salvo.code), telefone: String(salvo.telefone) };
   }
 }

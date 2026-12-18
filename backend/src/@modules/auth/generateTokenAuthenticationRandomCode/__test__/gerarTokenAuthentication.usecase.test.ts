@@ -93,4 +93,21 @@ describe("Deve testar GerarTokenAuthenticationUsecase", () => {
     expect(await repo.buscarCodigoNoCache(companyUuid, username)).toBeNull();
     await expect(usecase.execute({ companyUuid, username, code: "654321" })).rejects.toThrow("Código inválido ou expirado");
   });
+
+  test("rajada de 10 palpites errados em paralelo: código descartado e o certo falha depois", async () => {
+    await repo.salvarCodigoNoCache(companyUuid, username, "654321", userUuid);
+    const usecase = new GerarTokenAuthenticationUsecase(repo);
+    const r = await Promise.allSettled(Array.from({ length: 10 }, () => usecase.execute({ companyUuid, username, code: "000000" })));
+    expect(r.every((x) => x.status === "rejected")).toBe(true);
+    expect((await repo.buscarCodigoNoCache(companyUuid, username))?.code).toBeUndefined();
+    await expect(usecase.execute({ companyUuid, username, code: "654321" })).rejects.toThrow("Código inválido ou expirado");
+  });
+
+  test("rajada com o código certo depois de 20 errados: o certo não chega a ser conferido", async () => {
+    await repo.salvarCodigoNoCache(companyUuid, username, "654321", userUuid);
+    const usecase = new GerarTokenAuthenticationUsecase(repo);
+    const palpites = [...Array.from({ length: 20 }, () => "000000"), "654321"];
+    const r = await Promise.allSettled(palpites.map((code) => usecase.execute({ companyUuid, username, code })));
+    expect(r.every((x) => x.status === "rejected")).toBe(true);
+  });
 });

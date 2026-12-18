@@ -62,16 +62,25 @@ describe("contadores no Redis real", () => {
     expect(await status(() => repo.reservarEnvioSms(EMPRESA, TELEFONE))).toBeNull();
   });
 
-  test("código: tentativas inválidas contam como número e o código só cai na 5ª", async () => {
+  test("código: cada palpite conta de forma atômica (número) e não renova a validade", async () => {
     const repo = new GenerateTokenAuthenticationRandomCodeRepository(new ConnectionHub({ cache }));
     await repo.salvarCodigoNoCache(EMPRESA, TELEFONE, "123456", "user-teste");
     expect(await client.hGet(`auth_random_code:${EMPRESA}:${TELEFONE}`, "tentativas")).toBe("0");
-    for (let i = 1; i <= 4; i++) {
-      await repo.registrarTentativaInvalida(EMPRESA, TELEFONE, (await repo.buscarCodigoNoCache(EMPRESA, TELEFONE))!);
-      expect((await repo.buscarCodigoNoCache(EMPRESA, TELEFONE))?.tentativas).toBe(i);
-    }
-    await repo.registrarTentativaInvalida(EMPRESA, TELEFONE, (await repo.buscarCodigoNoCache(EMPRESA, TELEFONE))!);
-    expect(await repo.buscarCodigoNoCache(EMPRESA, TELEFONE)).toBeNull();
+    await client.expire(`auth_random_code:${EMPRESA}:${TELEFONE}`, 100);
+    for (let i = 1; i <= 3; i++) expect(await repo.contarTentativa(EMPRESA, TELEFONE)).toBe(i);
+    expect((await repo.buscarCodigoNoCache(EMPRESA, TELEFONE))?.tentativas).toBe(3);
+    expect(await client.ttl(`auth_random_code:${EMPRESA}:${TELEFONE}`)).toBeLessThanOrEqual(100);
+    // Em rajada, cada palpite recebe um número diferente.
+    const ns = await Promise.all(Array.from({ length: 10 }, () => repo.contarTentativa(EMPRESA, TELEFONE)));
+    expect([...ns].sort((a, b) => a - b)).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+  });
+
+  test("SMS em rajada: 10 reservas paralelas para o mesmo número → só 1 passa", async () => {
+    const repo = new GenerateTokenAuthenticationRandomCodeRepository(new ConnectionHub({ cache }));
+    const r = await Promise.all(Array.from({ length: 10 }, () => status(() => repo.reservarEnvioSms(EMPRESA, TELEFONE))));
+    expect(r.filter((x) => x === null)).toHaveLength(1);
+    expect(r.filter((x) => x === 429)).toHaveLength(9);
+    expect(await client.hGet(`auth_sms_limite:${EMPRESA}:${TELEFONE}`, "total")).toBe("1");
   });
 
   test("cadastro público (B3): 10 por IP passam, o 11º dá 429 e a janela tem TTL perto de 3600 s", async () => {

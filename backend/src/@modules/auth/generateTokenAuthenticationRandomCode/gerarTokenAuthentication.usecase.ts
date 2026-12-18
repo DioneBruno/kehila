@@ -1,6 +1,6 @@
 import { ApiError } from "src/@modules/shared/apiError";
 import { normalizarTelefone } from "src/@modules/servicos/shared/telefone";
-import { GenerateTokenAuthenticationRandomCodeRepository } from "./generateTokenAuthenticationRandomCodeRepository";
+import { GenerateTokenAuthenticationRandomCodeRepository, MAX_TENTATIVAS_CODIGO } from "./generateTokenAuthenticationRandomCodeRepository";
 
 export type GerarTokenAuthenticationInput = {
   companyUuid: string;
@@ -26,9 +26,16 @@ export class GerarTokenAuthenticationUsecase {
       cached = await this.repo.buscarCodigoNoCache(input.companyUuid, username);
     }
     if (!cached) throw new ApiError("Código inválido ou expirado", 400);
+    // Conta o palpite antes de comparar (atômico): numa rajada paralela só os 5 primeiros são conferidos.
+    const tentativa = await this.repo.contarTentativa(input.companyUuid, username);
+    cached = await this.repo.buscarCodigoNoCache(input.companyUuid, username);
+    if (!cached?.code || tentativa > MAX_TENTATIVAS_CODIGO) {
+      await this.repo.removerCodigoDoCache(input.companyUuid, username);
+      throw new ApiError("Código inválido ou expirado", 400);
+    }
     if (cached.code !== String(input.code)) {
-      // Limita tentativas: após várias erradas o código é descartado e um novo precisa ser pedido.
-      await this.repo.registrarTentativaInvalida(input.companyUuid, username, cached);
+      // Limita tentativas: no 5º erro o código é descartado e um novo precisa ser pedido.
+      if (tentativa >= MAX_TENTATIVAS_CODIGO) await this.repo.removerCodigoDoCache(input.companyUuid, username);
       throw new ApiError("Código inválido", 400);
     }
 

@@ -1,5 +1,6 @@
 // Testes de regressão de segurança (não dependem de banco de dados).
 process.env.AUTH_JWT_SECRET = "segredo-de-teste";
+jest.mock("src/@modules/notificacao/sms/enviarSmsRepository", () => ({ EnviarSmsRepository: class {} }));
 import { sign } from "jsonwebtoken";
 import { JwtAuthMiddleware } from "src/http/middleware/jwtAuth.middleware";
 import { AdminMiddleware, InternoMiddleware } from "src/http/middleware/perfil.middleware";
@@ -101,10 +102,11 @@ describe("Login por código", () => {
         async (c: string, u: string, code: string, userUuid: string) => void cache.set(`${c}:${u}`, { code, userUuid, tentativas: 0 }),
       ),
       buscarCodigoNoCache: jest.fn(async (c: string, u: string) => cache.get(`${c}:${u}`) ?? null),
-      registrarTentativaInvalida: jest.fn(async (c: string, u: string, cached: any) => {
-        const t = (cached.tentativas ?? 0) + 1;
-        if (t >= 5) cache.delete(`${c}:${u}`);
-        else cache.set(`${c}:${u}`, { ...cached, tentativas: t });
+      contarTentativa: jest.fn(async (c: string, u: string) => {
+        const atual = cache.get(`${c}:${u}`) ?? {};
+        const t = (atual.tentativas ?? 0) + 1;
+        cache.set(`${c}:${u}`, { ...atual, tentativas: t });
+        return t;
       }),
       removerCodigoDoCache: jest.fn(async (c: string, u: string) => void cache.delete(`${c}:${u}`)),
       gerarTokenAuthentication: jest.fn(async () => ({ token: "tk" })),
