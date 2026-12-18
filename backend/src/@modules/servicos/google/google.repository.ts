@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { ApiError } from "src/@modules/shared/apiError";
+import { normalizarTelefone } from "../shared/telefone";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 
 export const PROVEDOR_GOOGLE = "google";
@@ -20,6 +21,24 @@ function conflitoDeIdentidade(e: any): unknown {
   return e;
 }
 
+/** auth_users.phone normalizado, se nenhuma pessoa ativa nem outro usuário vinculado à empresa já o usa. */
+async function telefoneDeLogin(m: any, companyUuid: string, userUuid: string): Promise<string | null> {
+  const [usuario] = await m.query(`SELECT phone FROM auth_users WHERE uuid = $1`, [userUuid]);
+  const telefone = normalizarTelefone(usuario?.phone);
+  if (!telefone) return null;
+  const [pessoa] = await m.query(`SELECT 1 FROM servico_pessoas WHERE company_uuid = $1 AND telefone = $2 AND deleted_at IS NULL LIMIT 1`, [companyUuid, telefone]);
+  if (pessoa) return null;
+  const [outro] = await m.query(
+    `SELECT 1 FROM auth_users u
+       JOIN auth_users_companies uc ON uc.user_uuid = u.uuid AND uc.company_uuid = $1 AND uc.deleted_at IS NULL
+      WHERE u.deleted_at IS NULL AND u.uuid <> $2
+        AND regexp_replace(coalesce(u.phone, ''), '\\D', '', 'g') IN ($3, '55' || $3)
+      LIMIT 1`,
+    [companyUuid, userUuid, telefone],
+  );
+  return outro ? null : telefone;
+}
+
 async function inserirVinculoEPessoa(m: any, companyUuid: string, userUuid: string, dados: Pick<DadosGoogle, "nome" | "email">) {
   const [vinculo] = await m.query(`SELECT uuid FROM auth_users_companies WHERE user_uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL`, [userUuid, companyUuid]);
   if (!vinculo) {
@@ -32,11 +51,13 @@ async function inserirVinculoEPessoa(m: any, companyUuid: string, userUuid: stri
   }
   const [pessoa] = await m.query(`SELECT uuid FROM servico_pessoas WHERE company_uuid = $1 AND user_uuid = $2 AND deleted_at IS NULL`, [companyUuid, userUuid]);
   if (!pessoa) {
-    // Sem telefone: o celular é pedido só ao contratar ou ao virar prestador.
+    // Conta que já tem celular de login (de outra empresa ou módulo) o leva; sem ele (ou se já é de outro na empresa),
+    // fica NULL e o celular é pedido só ao contratar ou ao virar prestador.
+    const telefone = await telefoneDeLogin(m, companyUuid, userUuid);
     await m.query(
       `INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone, email, eh_cliente)
-       VALUES ($1, $2, $3, 'PF', $4, NULL, $5, true)`,
-      [randomUUID(), companyUuid, userUuid, dados.nome, emailCurto(dados.email)],
+       VALUES ($1, $2, $3, 'PF', $4, $5, $6, true)`,
+      [randomUUID(), companyUuid, userUuid, dados.nome, telefone, emailCurto(dados.email)],
     );
   }
 }

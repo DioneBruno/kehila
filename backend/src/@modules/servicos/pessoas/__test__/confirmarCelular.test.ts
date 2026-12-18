@@ -232,6 +232,20 @@ describe("confirmar celular (quem entrou pelo Google)", () => {
       expect(await erro(() => usecase.confirmar(A, pessoa, ultimoCodigo()))).toEqual({ status: 409, message: MSG_JA_CONFIRMADO });
     });
 
+    test("conta que já tem auth_users.phone: confirmar outro número grava só em servico_pessoas; o telefone de login não muda", async () => {
+      const p = await novaPessoa({ phoneUsuario: TEL(31) });
+      await usecase.pedir(A, p, TEL(32));
+      await usecase.confirmar(A, p, ultimoCodigo());
+      expect(await gravado(p)).toEqual({ telefone: TEL(32), phone: TEL(31) });
+    });
+
+    test("conta com auth_users.phone vazio ('') recebe o número confirmado", async () => {
+      const p = await novaPessoa({ phoneUsuario: "" });
+      await usecase.pedir(A, p, TEL(33));
+      await usecase.confirmar(A, p, ultimoCodigo());
+      expect(await gravado(p)).toEqual({ telefone: TEL(33), phone: TEL(33) });
+    });
+
     test("sem pedido (ou expirado) → 400", async () => {
       const p = await novaPessoa();
       expect(await erro(() => usecase.confirmar(A, p, "123456"))).toEqual({ status: 400, message: MSG_INVALIDO });

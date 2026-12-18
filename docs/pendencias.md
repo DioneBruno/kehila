@@ -152,7 +152,9 @@ Lacunas conhecidas dos [documentos do imóvel](backend/modulos/imoveis.md#docume
 - Cada aviso de pedido tem uma única tentativa de envio; o e-mail agrupado de mensagem nova consome a janela
   de 15 min mesmo quando falha.
 - Login com Google: sem **desconectar** o Google do cadastro; sem **junção assistida** de contas (e-mail que já tem
-  conta responde 409; o usuário entra pelo celular e conecta); sem login com Google no **painel**; sem **trocar
+  conta responde 409; o usuário entra pelo celular e conecta; se a conta é de outro módulo e não tem celular, a
+  mensagem engana e o suporte precisa juntar à mão); sem teto total de SMS de confirmação de celular por empresa
+  (5/h por pessoa × limites do cadastro; uma conta Google em N empresas gera 5×N/h); sem login com Google no **painel**; sem **trocar
   celular já confirmado**.
 - Login com Google/cadastro por SMS **recriam** vínculo e pessoa removidos pela empresa (soft delete): decidir a
   política de produto (bloquear quem a empresa removeu ou permitir o retorno).

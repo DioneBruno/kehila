@@ -53,7 +53,8 @@ export class ConfirmarCelularRepository {
   }
 
   /**
-   * Grava o celular confirmado em servico_pessoas.telefone e auth_users.phone (normalizado) numa transação.
+   * Grava o celular confirmado em servico_pessoas.telefone e, só se a conta ainda não tem telefone de login, em auth_users.phone
+   * (normalizado), numa transação; quem já tem phone mantém o login por SMS e as outras empresas intactos.
    * O índice único parcial (company_uuid, telefone) resolve a corrida entre pessoas: 409 e nada gravado.
    */
   async gravar(companyUuid: string, pessoaUuid: string, userUuid: string, telefone: string): Promise<void> {
@@ -72,7 +73,7 @@ export class ConfirmarCelularRepository {
           pessoaUuid,
           telefone,
         ]);
-        await m.query(`UPDATE auth_users SET phone = $2, updated_at = now() WHERE uuid = $1`, [userUuid, telefone]);
+        await m.query(`UPDATE auth_users SET phone = coalesce(nullif(phone, ''), $2), updated_at = now() WHERE uuid = $1`, [userUuid, telefone]);
       });
     } catch (e: any) {
       if (e?.code === "23505") throw new ApiError(MSG_CELULAR_TEM_CADASTRO, 409);

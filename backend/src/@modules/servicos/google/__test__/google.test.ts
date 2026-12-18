@@ -168,6 +168,33 @@ describe("Entrar com Google e conectar Google", () => {
       expect(limite.consumir).toHaveBeenCalledWith(A, "1.2.3.4");
     });
 
+    test("conta existente com auth_users.phone entrando em outra empresa: servico_pessoas.telefone vem do phone normalizado; se o número já é de outra pessoa lá, fica NULL", async () => {
+      const user = await criarUsuario("Teste Google Fone", null, { empresa: A });
+      await dataSource.query(`UPDATE auth_users SET phone = '(99) 98820-0001' WHERE uuid = $1`, [user]);
+      await dataSource.query(`INSERT INTO auth_user_identidades (uuid, user_uuid, provedor, sub, email) VALUES ($1, $2, 'google', $3, $4)`, [randomUUID(), user, SUB(40), MAIL(40)]);
+      await entrar.execute({ companyUuid: B, credential: conta(40), ip: "1.1.1.1" });
+      const [p] = await dataSource.query(`SELECT telefone FROM servico_pessoas WHERE user_uuid = $1 AND company_uuid = $2`, [user, B]);
+      expect(p.telefone).toBe("99988200001");
+
+      // Mesmo número, mas outra pessoa de B já o usa: NULL.
+      await dataSource.query(`DELETE FROM servico_pessoas WHERE company_uuid = $1`, [B]);
+      await dataSource.query(`DELETE FROM auth_users_companies WHERE user_uuid = $1 AND company_uuid = $2`, [user, B]);
+      const dona = await criarUsuario("Teste Google Fone Dona", null);
+      await dataSource.query(`INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone, eh_cliente) VALUES ($1, $2, $3, 'PF', 'Outra', '99988200001', true)`, [randomUUID(), B, dona]);
+      await entrar.execute({ companyUuid: B, credential: conta(40), ip: "1.1.1.1" });
+      const [q] = await dataSource.query(`SELECT telefone FROM servico_pessoas WHERE user_uuid = $1 AND company_uuid = $2`, [user, B]);
+      expect(q.telefone).toBeNull();
+
+      // Outro usuário vinculado a B com o mesmo phone (sem servico_pessoas): NULL.
+      await dataSource.query(`DELETE FROM servico_pessoas WHERE company_uuid = $1`, [B]);
+      await dataSource.query(`DELETE FROM auth_users_companies WHERE user_uuid = $1 AND company_uuid = $2`, [user, B]);
+      const outro = await criarUsuario("Teste Google Fone Outro", null, { empresa: B });
+      await dataSource.query(`UPDATE auth_users SET phone = '99988200001' WHERE uuid = $1`, [outro]);
+      await entrar.execute({ companyUuid: B, credential: conta(40), ip: "1.1.1.1" });
+      const [r] = await dataSource.query(`SELECT telefone FROM servico_pessoas WHERE user_uuid = $1 AND company_uuid = $2`, [user, B]);
+      expect(r.telefone).toBeNull();
+    });
+
     test("nome vazio no Google usa o começo do e-mail", async () => {
       const { userUuid } = await entrar.execute({ companyUuid: A, credential: conta(5, { nome: "  " }), ip: "1.1.1.1" });
       const [pessoa] = await dataSource.query(`SELECT nome FROM servico_pessoas WHERE user_uuid = $1`, [userUuid]);

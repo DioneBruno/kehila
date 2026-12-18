@@ -237,12 +237,20 @@ Criar pedido, conversar etc. não exigem. O painel e as listagens aceitam `telef
    **600 s** (a validade **não** é renovada por palpite) e aceita **5 palpites**;
    o quinto errado descarta o código. Pedir de novo troca o código e o número.
 3. `POST /app/eu/celular/confirmar`: com o código certo grava o número em `servico_pessoas.telefone` e em
-   `auth_users.phone` numa transação (o índice único parcial `(company_uuid, telefone)` resolve a corrida entre duas
+   `auth_users.phone` (**só se a conta ainda não tem telefone de login**; quem já tem mantém o login por SMS e as
+   outras empresas intactos) numa transação (o índice único parcial `(company_uuid, telefone)` resolve a corrida entre duas
    pessoas: 409). O código certo vale uma vez só.
 
 Limites: **5 pedidos de código por hora por pessoa** (a rota aceita qualquer número, então o limite por número do
 SMS não basta) e, por número, os limites do SMS de login (1 a cada 60 s e 5 por hora). Se o SMS falha, o pedido da
 pessoa e a reserva do número são devolvidos. Trocar um celular **já confirmado** está fora do escopo (409).
+**Não há teto total de SMS de confirmação por empresa**: o custo é limitado só pelos limites do cadastro (por IP e
+por empresa) vezes 5 pedidos por hora por pessoa; uma mesma conta Google que entra em N empresas pode gerar 5×N
+pedidos por hora.
+
+Quem já tem celular de login (`auth_users.phone`) e entra numa empresa nova pelo Google recebe `servico_pessoas.telefone`
+a partir dele (sem confirmar de novo), desde que o número não seja de outra pessoa ativa nem de outro usuário vinculado
+à empresa; senão fica sem telefone e o portão pede a confirmação.
 
 ### Contador atômico no cache
 
@@ -440,7 +448,10 @@ concorrente, transições de status e permissões, limites de SMS, privacidade d
   liberação automáticos (`valor_mensal` e `dias_gratis` já existem no plano, sem uso).
 - **Etapa 3 não feita:** push notification (web push, FCM/APNs) e apps de loja (Capacitor).
 - **Login com Google:** não há como desconectar o Google do cadastro; não há junção assistida de contas (e-mail
-  que já tem conta → 409, o usuário entra pelo celular e conecta); o painel não tem login com Google; trocar um
+  que já tem conta → 409, o usuário entra pelo celular e conecta). Se esse e-mail pertence a uma conta de **outro
+  módulo** que não tem celular, a mensagem "entre pelo celular" engana e a pessoa não consegue entrar: o suporte
+  precisa resolver à mão (a mensagem é fixada pelo spec); não há teto total de SMS de confirmação de celular por
+  empresa (5 pedidos/h por pessoa × limites do cadastro; uma conta Google em N empresas gera 5×N/h); o painel não tem login com Google; trocar um
   celular já confirmado não é possível; um vínculo/pessoa **removido pela empresa** (soft delete) é **recriado** pelo
   login com Google (e pelo cadastro por SMS) — política de produto a definir.
 - Lista de cidades IBGE é estática (`cidades/municipios.json`); não há raio em km nem integração com WhatsApp
