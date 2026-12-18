@@ -5,6 +5,7 @@ import { PessoasRepository } from "../../pessoas/pessoas.repository";
 import { ServicosAvisosPessoa } from "../../avisos/avisarPessoa";
 import { PrestadoresRepository } from "../prestadores.repository";
 import { PainelPrestadoresUsecase, SalvarPerfilPrestadorUsecase } from "../prestadores.usecases";
+import { MSG_CELULAR_NECESSARIO } from "../../pessoas/confirmarCelular";
 
 const A = "b0d70000-0000-4000-8000-000000000881";
 const B = "b0d70000-0000-4000-8000-000000000882";
@@ -121,6 +122,23 @@ describe("prestadores", () => {
       expect(prestador!.cidades).toEqual([{ ibge: IBGE, nome: "São Paulo", uf: "SP" }]);
       const depois = await pessoas.porUsuario(A, p.userUuid);
       expect(depois).toMatchObject({ ehPrestador: true, documento: CPF1, nome: "João Eletricista" });
+    });
+
+    test("pessoa sem telefone (entrou pelo Google) → 409 CELULAR_NECESSARIO, nenhum servico_prestadores criado", async () => {
+      const p = await novaPessoa();
+      await dataSource.query(`UPDATE servico_pessoas SET telefone = NULL WHERE uuid = $1`, [p.uuid]);
+      const semTelefone = (await pessoas.porUsuario(A, p.userUuid))!;
+      expect(semTelefone.telefone).toBeNull();
+      let capturado: any = null;
+      try {
+        await salvar.execute(A, semTelefone, corpo(await categoria()));
+      } catch (e) {
+        capturado = e;
+      }
+      expect(capturado).toMatchObject({ statusCode: 409, message: MSG_CELULAR_NECESSARIO, data: { codigo: "CELULAR_NECESSARIO" } });
+      expect(await dataSource.query(`SELECT 1 FROM servico_prestadores WHERE pessoa_uuid = $1`, [p.uuid])).toHaveLength(0);
+      const [pe] = await dataSource.query(`SELECT eh_prestador, documento FROM servico_pessoas WHERE uuid = $1`, [p.uuid]);
+      expect(pe).toEqual({ eh_prestador: false, documento: null });
     });
 
     test("valida tipo, documento, categorias, cidades", async () => {
@@ -401,6 +419,14 @@ describe("prestadores", () => {
       const det = await painel.obter(A, x.uuid);
       expect(det).toMatchObject({ uuid: x.uuid, status: "pendente", avaliacoes: [], pessoa: { documento: CPF1, nome: "João Eletricista" } });
       expect(det.categorias).toHaveLength(1);
+    });
+
+    test("prestador com telefone null (cadastro antigo) aparece na lista e no detalhe com telefone null", async () => {
+      const x = await prestadorPendente();
+      await dataSource.query(`UPDATE servico_pessoas SET telefone = NULL WHERE uuid = $1`, [x.p.uuid]);
+      expect((await painel.listar(A, {})).data[0]).toMatchObject({ uuid: x.uuid, telefone: null });
+      expect((await painel.listar(A, { busca: "eletric" })).meta.total).toBe(1);
+      expect((await painel.obter(A, x.uuid)).pessoa).toMatchObject({ telefone: null });
     });
   });
 

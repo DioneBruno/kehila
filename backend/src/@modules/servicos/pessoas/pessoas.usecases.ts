@@ -36,7 +36,10 @@ function nomeValido(v: unknown): string {
   return nome;
 }
 
-export function mascararTelefone(telefone: string): string {
+export function mascararTelefone(telefone: string): string;
+export function mascararTelefone(telefone: string | null): string | null;
+export function mascararTelefone(telefone: string | null): string | null {
+  if (!telefone) return null;
   const ddd = telefone.slice(0, 2);
   const resto = telefone.slice(2);
   const prefixo = resto.length === 9 ? "9****" : "****";

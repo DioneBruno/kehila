@@ -12,6 +12,7 @@ import { AppPessoasController } from "./appPessoas.controller";
 import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
 import { CadastrarClienteUsecase, MeuPerfilUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
 import { LimiteCadastroServicos } from "src/@modules/servicos/pessoas/limiteCadastro";
+import { ConfirmarCelularRepository, ConfirmarCelularUsecase } from "src/@modules/servicos/pessoas/confirmarCelular";
 import { EnviarCodigoValidadorUsecase } from "src/@modules/auth/generateTokenAuthenticationRandomCode/enviarCodigoValidador.usecase";
 import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
 import { AppArquivosController } from "./appArquivos.controller";
@@ -191,6 +192,11 @@ import {
       provide: ConectarGoogleUsecase,
       useFactory: (r: GoogleRepository, v: VerificadorGoogle, c: ConfigServicos) => new ConectarGoogleUsecase(r, v, c),
       inject: [GoogleRepository, VERIFICADOR_GOOGLE, ConfigServicos],
+    },
+    {
+      provide: ConfirmarCelularUsecase,
+      useFactory: (hub: ConnectionHub, sms: GenerateTokenAuthenticationRandomCodeRepository) => new ConfirmarCelularUsecase(new ConfirmarCelularRepository(hub), sms, hub.cache!),
+      inject: [ConnectionHub, GenerateTokenAuthenticationRandomCodeRepository],
     },
     { provide: MeuPerfilUsecase, useFactory: (repository: PessoasRepository) => new MeuPerfilUsecase(repository), inject: [PessoasRepository] },
     { provide: ArquivosRepository, useFactory: (hub: ConnectionHub) => new ArquivosRepository(hub), inject: [ConnectionHub] },

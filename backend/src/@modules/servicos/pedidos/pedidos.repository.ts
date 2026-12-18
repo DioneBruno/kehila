@@ -5,6 +5,7 @@ import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
 import { gerarAvisos } from "./elegiveis";
 import { PedidoEntity } from "./pedido.entity";
 import { travarPedido } from "./travarPedido";
+import { exigirCelular } from "../pessoas/confirmarCelular";
 
 export const DIAS_PARA_EXPIRAR = 30;
 
@@ -46,8 +47,9 @@ export type Finalizacao = { titulo: string; status: PedidoStatus; clienteUuid: s
 
 export type ContatoPedido = {
   nome: string;
-  telefone: string;
-  whatsappUrl: string;
+  /** Nulo só em cadastro antigo sem celular (hoje contratar exige celular do cliente e o prestador o tem desde o perfil). */
+  telefone: string | null;
+  whatsappUrl: string | null;
   endereco?: { cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string; cidade: string; uf: string };
 };
 
@@ -358,6 +360,9 @@ export class PedidosRepository {
     return this.hub.database!.transaction(async (m) => {
       const pedido = await travarPedido(m, companyUuid, uuid, { cliente: clienteUuid });
       const novoStatus = pedido.entidade.transicionar("contratar", agora);
+      // Portão do celular depois da posse e do estado: contratação nunca sai sem o celular do cliente.
+      const [cliente] = await m.query(`SELECT telefone FROM servico_pessoas WHERE uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL`, [clienteUuid, companyUuid]);
+      exigirCelular({ telefone: cliente?.telefone ?? null });
       const conversas = await m.query(
         `SELECT cv.uuid, cv.prestador_uuid, pr.pessoa_uuid, pr.status AS prestador_status
            FROM servico_conversas cv JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid AND pr.company_uuid = cv.company_uuid
@@ -424,7 +429,7 @@ export class PedidosRepository {
       [uuid, companyUuid],
     );
     if (!p) return null;
-    const whatsapp = (telefone: string) => `https://wa.me/55${telefone}`;
+    const whatsapp = (telefone: string | null) => (telefone ? `https://wa.me/55${telefone}` : null);
     if (p.cliente_uuid === pessoaUuid) {
       return { nome: p.prestador_nome, telefone: p.prestador_telefone, whatsappUrl: whatsapp(p.prestador_telefone) };
     }

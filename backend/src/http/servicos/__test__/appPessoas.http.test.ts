@@ -109,6 +109,16 @@ describe("/servicos/app: fiação dos middlewares", () => {
     expect(eu.body.temGoogle).toBe(true);
   });
 
+  test("POST /eu/celular e /eu/celular/confirmar: quem já tem celular → 409; sem token → 401", async () => {
+    const jwt = token(EMPRESA, { uuid: USER, roles: ["usuario-externo"] });
+    const pedir = await request(app.getHttpServer()).post("/servicos/app/eu/celular").set("Authorization", `Bearer ${jwt}`).send({ telefone: "99988001999" }).expect(409);
+    expect(pedir.body.message).toBe("Seu celular já está confirmado");
+    const confirmar = await request(app.getHttpServer()).post("/servicos/app/eu/celular/confirmar").set("Authorization", `Bearer ${jwt}`).send({ codigo: "123456" }).expect(409);
+    expect(confirmar.body.message).toBe("Seu celular já está confirmado");
+    await request(app.getHttpServer()).post("/servicos/app/eu/celular").send({ telefone: "99988001999" }).expect(401);
+    await request(app.getHttpServer()).post("/servicos/app/eu/celular/confirmar").send({ codigo: "123456" }).expect(401);
+  });
+
   test("POST /eu/google sem token → 401", async () => {
     await request(app.getHttpServer()).post("/servicos/app/eu/google").send({ credential: "cred-boa" }).expect(401);
   });

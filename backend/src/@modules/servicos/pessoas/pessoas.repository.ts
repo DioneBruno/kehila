@@ -14,7 +14,8 @@ export type PessoaServico = {
   tipo: PessoaTipo;
   documento: string | null;
   nome: string;
-  telefone: string;
+  /** Nulo para quem entrou pelo Google e ainda não confirmou o celular. */
+  telefone: string | null;
   email: string | null;
   cep: string | null;
   logradouro: string | null;
