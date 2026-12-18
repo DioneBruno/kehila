@@ -81,7 +81,7 @@ describe("envio dos avisos em ondas", () => {
   test("envia só os vencidos, com SMS no formato do brief e e-mail, e não reenvia", async () => {
     const pedido = await novoPedido();
 
-    expect(await usecase.execute(new Date(), 200, [A])).toBe(1);
+    expect(await usecase.execute({ empresas: [A] })).toBe(1);
     expect(sms.execute).toHaveBeenCalledTimes(1);
     expect(sms.execute).toHaveBeenCalledWith({
       companyUuid: A,
@@ -95,11 +95,11 @@ describe("envio dos avisos em ondas", () => {
     expect(notificador.emitirParaPessoa).toHaveBeenCalledTimes(1);
     expect(notificador.emitirParaPessoa).toHaveBeenCalledWith(A, P.ouro, "pedido:liberado", { pedidoUuid: pedido });
 
-    expect(await usecase.execute(new Date(), 200, [A])).toBe(0);
+    expect(await usecase.execute({ empresas: [A] })).toBe(0);
     expect(sms.execute).toHaveBeenCalledTimes(1);
 
     // chega a onda da prata (30 min): só ela sai agora
-    expect(await usecase.execute(daquiA(31), 200, [A])).toBe(1);
+    expect(await usecase.execute({ agora: daquiA(31), empresas: [A] })).toBe(1);
     expect(sms.execute).toHaveBeenCalledTimes(2);
     expect((await avisoDe(pedido, PR.prata)).canal).toBe("sms");
   });
@@ -108,7 +108,7 @@ describe("envio dos avisos em ondas", () => {
     const pedido = await novoPedido();
     await dataSource.query(`UPDATE servico_pedidos SET status = 'cancelado' WHERE uuid = $1`, [pedido]);
     const agora = daquiA(31);
-    expect(await usecase.execute(agora, 200, [A])).toBe(0);
+    expect(await usecase.execute({ agora, empresas: [A] })).toBe(0);
     expect(sms.execute).not.toHaveBeenCalled();
     expect(email.execute).not.toHaveBeenCalled();
     expect(notificador.emitirParaPessoa).not.toHaveBeenCalled();
@@ -120,17 +120,18 @@ describe("envio dos avisos em ondas", () => {
   test("SMS falha e há e-mail: canal email com o erro registrado; falha nos dois: sem canal, com erro, e não repete", async () => {
     const pedido = await novoPedido();
     sms.execute.mockRejectedValue(new Error("gateway fora"));
-    expect(await usecase.execute(new Date(), 200, [A])).toBe(1);
+    expect(await usecase.execute({ empresas: [A] })).toBe(1);
     expect(await avisoDe(pedido, PR.ouro)).toMatchObject({ canal: "email", erro: expect.stringContaining("gateway fora") });
 
     await dataSource.query(`UPDATE servico_avisos SET enviado_em = NULL, canal = NULL, erro = NULL WHERE pedido_uuid = $1`, [pedido]);
     email.execute.mockRejectedValue(new Error("smtp fora"));
     jest.clearAllMocks();
     config.layout.mockImplementation(async () => ({ nomeApp: "App Teste" }));
-    expect(await usecase.execute(new Date(), 200, [A])).toBe(0);
+    expect(await usecase.execute({ empresas: [A] })).toBe(0);
     expect(await avisoDe(pedido, PR.ouro)).toMatchObject({ canal: null, erro: expect.stringContaining("smtp fora"), enviado_em: expect.any(Date) });
-    expect(notificador.emitirParaPessoa).not.toHaveBeenCalled();
-    expect(await usecase.execute(new Date(), 200, [A])).toBe(0);
+    // O pedido foi liberado para a pessoa mesmo sem aviso entregue.
+    expect(notificador.emitirParaPessoa).toHaveBeenCalledWith(A, P.ouro, "pedido:liberado", { pedidoUuid: pedido });
+    expect(await usecase.execute({ empresas: [A] })).toBe(0);
     expect(sms.execute).toHaveBeenCalledTimes(1);
   });
 
@@ -147,20 +148,48 @@ describe("envio dos avisos em ondas", () => {
       return { nomeApp: "App B" };
     });
 
-    expect(await usecase.execute(new Date(), 200, [A, B])).toBeGreaterThanOrEqual(1);
+    expect(await usecase.execute({ empresas: [A, B] })).toBeGreaterThanOrEqual(1);
     expect(await avisoDe(pedidoB, PR.ouroB)).toMatchObject({ canal: "sms", erro: null });
     expect(await avisoDe(pedidoA, PR.ouro)).toMatchObject({ canal: null, erro: expect.stringContaining("config quebrada"), enviado_em: expect.any(Date) });
 
     const enviadosA = sms.execute.mock.calls.filter(([i]: any) => i.companyUuid === A).length;
     expect(enviadosA).toBe(0);
     const total = sms.execute.mock.calls.length;
-    await usecase.execute(new Date(), 200, [A, B]);
+    await usecase.execute({ empresas: [A, B] });
     expect(sms.execute).toHaveBeenCalledTimes(total);
+  });
+
+  test("SERVICOS_AVISO_SMS=false: nenhum SMS de aviso, e-mail sai e pedido:liberado é emitido para todos", async () => {
+    const original = process.env.SERVICOS_AVISO_SMS;
+    process.env.SERVICOS_AVISO_SMS = "false";
+    try {
+      const pedido = await novoPedido();
+      expect(await usecase.execute({ agora: daquiA(31), empresas: [A] })).toBe(1); // só a ouro tem e-mail
+      expect(sms.execute).not.toHaveBeenCalled();
+      expect(email.execute).toHaveBeenCalledTimes(1);
+      expect(await avisoDe(pedido, PR.ouro)).toMatchObject({ canal: "email", erro: null });
+      expect(await avisoDe(pedido, PR.prata)).toMatchObject({ canal: null, erro: null, enviado_em: expect.any(Date) });
+      expect(notificador.emitirParaPessoa).toHaveBeenCalledWith(A, P.ouro, "pedido:liberado", { pedidoUuid: pedido });
+      expect(notificador.emitirParaPessoa).toHaveBeenCalledWith(A, P.prata, "pedido:liberado", { pedidoUuid: pedido });
+    } finally {
+      if (original === undefined) delete process.env.SERVICOS_AVISO_SMS;
+      else process.env.SERVICOS_AVISO_SMS = original;
+    }
+  });
+
+  test("sem instante informado usa o now() do banco: libera o vencido e não o futuro", async () => {
+    const pedido = await novoPedido();
+    await dataSource.query(`UPDATE servico_avisos SET liberar_em = now() + interval '10 minutes' WHERE pedido_uuid = $1 AND prestador_uuid = $2`, [pedido, PR.prata]);
+    await dataSource.query(`UPDATE servico_avisos SET liberar_em = now() - interval '1 second' WHERE pedido_uuid = $1 AND prestador_uuid = $2`, [pedido, PR.ouro]);
+    expect(await usecase.execute({ empresas: [A] })).toBe(1);
+    const [ouro] = await dataSource.query(`SELECT enviado_em <= now() AND enviado_em > now() - interval '1 minute' AS agora FROM servico_avisos WHERE pedido_uuid = $1 AND prestador_uuid = $2`, [pedido, PR.ouro]);
+    expect(ouro.agora).toBe(true);
+    expect((await avisoDe(pedido, PR.prata)).enviado_em).toBeNull();
   });
 
   test("sem e-mail cadastrado, só SMS", async () => {
     await novoPedido();
-    await usecase.execute(daquiA(31), 200, [A]);
+    await usecase.execute({ agora: daquiA(31), empresas: [A] });
     expect(sms.execute).toHaveBeenCalledTimes(2);
     expect(email.execute).toHaveBeenCalledTimes(1); // só a ouro tem e-mail
   });
@@ -174,7 +203,7 @@ describe("envio dos avisos em ondas", () => {
     }) };
     const novo = () => new EnviarAvisosUsecase(new AvisosRepository(hub), lento, email, config, notificador);
     const agora = daquiA(31);
-    const [a, b] = await Promise.all([novo().execute(agora, 200, [A]), novo().execute(agora, 200, [A])]);
+    const [a, b] = await Promise.all([novo().execute({ agora, empresas: [A] }), novo().execute({ agora, empresas: [A] })]);
 
     expect(a + b).toBe(2);
     expect(lento.execute).toHaveBeenCalledTimes(2);

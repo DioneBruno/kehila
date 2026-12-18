@@ -1,14 +1,25 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { OnGatewayConnection, OnGatewayInit, WebSocketGateway, WebSocketServer } from "@nestjs/websockets";
 import type { Namespace, Socket } from "socket.io";
 import { ModuloEmpresaRepository } from "src/@modules/empresa/modulos/moduloEmpresaRepository";
 import { EventoServicos, ServicosNotificador } from "src/@modules/servicos/eventos/servicosEventos";
 import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
+import { ApiError } from "src/@modules/shared/apiError";
 import { ApiJwt } from "src/@modules/shared/apiJwt";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { exigirModulo } from "../middleware/modulo.middleware";
 
 const sala = (companyUuid: string, pessoaUuid: string) => `c:${companyUuid}:p:${pessoaUuid}`;
+
+export const ERRO_NAO_AUTORIZADO = "não autorizado";
+export const ERRO_TEMPORARIO = "erro temporário";
+
+/** Recusa definitiva (token, domínio, módulo, cadastro): o app deve parar de reconectar. */
+class NaoAutorizado extends Error {}
+
+function ehNaoAutorizado(e: unknown): boolean {
+  return e instanceof NaoAutorizado || (e instanceof ApiError && e.statusCode < 500);
+}
 
 /**
  * Tempo real do módulo Serviços. O REST continua sendo a fonte da verdade: os eventos
@@ -24,10 +35,15 @@ const sala = (companyUuid: string, pessoaUuid: string) => `c:${companyUuid}:p:${
 })
 export class ServicosGateway implements OnGatewayInit, OnGatewayConnection, ServicosNotificador {
   @WebSocketServer() private server!: Namespace;
+  private readonly logger = new Logger(ServicosGateway.name);
 
   constructor(@Inject(ConnectionHub) private readonly hub: ConnectionHub) {}
 
-  /** Autentica no middleware do namespace: quem não passa recebe connect_error e nunca chega a conectar. */
+  /**
+   * Autentica no middleware do namespace: quem não passa recebe connect_error e nunca chega a conectar.
+   * Recusa de autorização → "não autorizado" (o app para); falha de infraestrutura (banco/Redis) → "erro temporário"
+   * (o app segue reconectando).
+   */
   afterInit(server: Namespace): void {
     server.use((client, next) => {
       this.autenticar(client)
@@ -35,7 +51,11 @@ export class ServicosGateway implements OnGatewayInit, OnGatewayConnection, Serv
           client.data.sala = sala(destino.companyUuid, destino.pessoaUuid);
           next();
         })
-        .catch(() => next(new Error("não autorizado")));
+        .catch((e: any) => {
+          if (ehNaoAutorizado(e)) return next(new Error(ERRO_NAO_AUTORIZADO));
+          this.logger.error(`Falha ao autenticar socket: ${e?.message ?? e}`);
+          next(new Error(ERRO_TEMPORARIO));
+        });
     });
   }
 
@@ -58,14 +78,14 @@ export class ServicosGateway implements OnGatewayInit, OnGatewayConnection, Serv
     const payload = typeof token === "string" ? ApiJwt.tokenDecoding(token) : null;
     const userUuid = payload?.user?.uuid;
     const companyUuid = payload?.company?.uuid;
-    if (!userUuid || !companyUuid) throw new Error("token inválido");
+    if (!userUuid || !companyUuid) throw new NaoAutorizado("token inválido");
 
-    if ((await this.empresaDoDominio(client)) !== companyUuid) throw new Error("empresa do token diferente da do domínio");
+    if ((await this.empresaDoDominio(client)) !== companyUuid) throw new NaoAutorizado("empresa do token diferente da do domínio");
 
     await exigirModulo(new ModuloEmpresaRepository(this.hub), this.hub.cache, companyUuid, "servicos");
 
     const pessoa = await new PessoasRepository(this.hub).porUsuario(companyUuid, userUuid);
-    if (!pessoa) throw new Error("usuário sem cadastro em Serviços");
+    if (!pessoa) throw new NaoAutorizado("usuário sem cadastro em Serviços");
     return { companyUuid, pessoaUuid: pessoa.uuid };
   }
 

@@ -66,9 +66,10 @@ export class PrestadoresRepository {
     return !!l;
   }
 
-  async salvarPerfil(companyUuid: string, pessoaUuid: string, dados: PerfilPrestadorDados): Promise<void> {
+  /** Salva o perfil numa transação; devolve os paths das fotos de perfil substituídas (para remover do storage). */
+  async salvarPerfil(companyUuid: string, pessoaUuid: string, dados: PerfilPrestadorDados): Promise<{ fotosRemovidas: string[] }> {
     try {
-      await this.hub.database!.transaction(async (m) => {
+      return await this.hub.database!.transaction(async (m) => {
         const [antes] = await m.query(`SELECT tipo, documento, nome FROM servico_pessoas WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL FOR UPDATE`, [
           companyUuid,
           pessoaUuid,
@@ -149,6 +150,18 @@ export class PrestadoresRepository {
             [companyUuid, prestadorUuid, dados.portfolioUuids],
           );
         }
+
+        // Foto de perfil: a troca (ou remoção) acontece aqui; as outras fotos confirmadas da pessoa saem.
+        if (dados.fotoArquivoUuid === undefined) return { fotosRemovidas: [] };
+        // UPDATE ... RETURNING no driver do TypeORM devolve [linhas, quantidade].
+        const [removidas] = await m.query(
+          `UPDATE servico_arquivos SET deleted_at = now(), updated_at = now()
+            WHERE company_uuid = $1 AND dono_tipo = 'foto_pessoa' AND dono_uuid = $2 AND confirmado AND deleted_at IS NULL
+              AND ($3::uuid IS NULL OR uuid <> $3::uuid)
+            RETURNING path`,
+          [companyUuid, pessoaUuid, dados.fotoArquivoUuid],
+        );
+        return { fotosRemovidas: removidas.map((l: any) => l.path as string) };
       });
     } catch (e: any) {
       if (e?.code === "23505") throw new ApiError(MSG_DOCUMENTO_JA_CADASTRADO, 409);

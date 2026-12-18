@@ -287,7 +287,7 @@ describe("pedidos do cliente", () => {
       await dataSource.query(`UPDATE servico_pedidos SET expira_em = now() - interval '1 day' WHERE uuid = ANY($1)`, [[vencido.uuid, vencidoContratado.uuid]]);
       await dataSource.query(`UPDATE servico_pedidos SET status = 'contratado' WHERE uuid = $1`, [vencidoContratado.uuid]);
 
-      await expirar.execute();
+      await expirar.execute([A, B]);
 
       const status = async (u: string) => (await dataSource.query(`SELECT status FROM servico_pedidos WHERE uuid = $1`, [u]))[0].status;
       expect(await status(vencido.uuid)).toBe("expirado");
@@ -299,6 +299,36 @@ describe("pedidos do cliente", () => {
       expect(msgs).toEqual([{ texto: "O pedido expirou", sistema: true, autor_pessoa_uuid: P.cliente }]);
       expect(notificador.emitirParaPessoa).toHaveBeenCalledTimes(1);
       expect(notificador.emitirParaPessoa).toHaveBeenCalledWith(A, P.ouro, "pedido:atualizado", { pedidoUuid: vencido.uuid, status: "expirado" });
+    });
+
+    test("expirar: erro inesperado num pedido é logado, os outros expiram e os eventos deles saem", async () => {
+      const quebra = await pedidoComConversa(PR.ouro);
+      const ok = await pedidoComConversa(PR.prata);
+      await dataSource.query(`UPDATE servico_pedidos SET expira_em = now() - interval '1 day' WHERE uuid = $1`, [quebra.uuid]);
+      await dataSource.query(`UPDATE servico_pedidos SET expira_em = now() - interval '1 day' WHERE uuid = $1`, [ok.uuid]);
+      // A primeira transação de expiração falha com erro que não é 409.
+      let chamadas = 0;
+      const banco = new Proxy(dataSource, {
+        get(alvo, prop) {
+          if (prop === "transaction") {
+            return (fn: any) => (++chamadas === 1 ? Promise.reject(new Error("banco caiu")) : alvo.transaction(fn));
+          }
+          const v = (alvo as any)[prop];
+          return typeof v === "function" ? v.bind(alvo) : v;
+        },
+      });
+      const log = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        await new ExpirarPedidosUsecase(new PedidosRepository(new ConnectionHub({ database: banco })), notificador).execute([A]);
+        expect(log).toHaveBeenCalledWith(expect.stringContaining("falha ao expirar o pedido"), "banco caiu");
+      } finally {
+        log.mockRestore();
+      }
+      const status = async (u: string) => (await dataSource.query(`SELECT status FROM servico_pedidos WHERE uuid = $1`, [u]))[0].status;
+      expect(chamadas).toBe(2);
+      expect([await status(quebra.uuid), await status(ok.uuid)].sort()).toEqual(["aberto", "expirado"]);
+      expect(notificador.emitirParaPessoa).toHaveBeenCalledTimes(1);
+      expect(notificador.emitirParaPessoa).toHaveBeenCalledWith(A, expect.any(String), "pedido:atualizado", expect.objectContaining({ status: "expirado" }));
     });
   });
 });

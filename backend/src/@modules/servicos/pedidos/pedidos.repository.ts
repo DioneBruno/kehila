@@ -325,10 +325,16 @@ export class PedidosRepository {
     );
   }
 
-  /** Expira, um a um, os pedidos abertos vencidos de todas as empresas. */
-  async expirarVencidos(agora: Date): Promise<PrestadorAfetado[]> {
+  /**
+   * Expira, um a um, os pedidos abertos vencidos de todas as empresas (ou só de `empresas`, nos testes).
+   * Falha num pedido não interrompe os outros: 409 (alguém cancelou/contratou entre a consulta e o lock) é ignorado;
+   * qualquer outro erro é logado. Devolve os afetados dos que expiraram.
+   */
+  async expirarVencidos(agora: Date, empresas?: string[]): Promise<PrestadorAfetado[]> {
     const vencidos = await this.hub.database!.query(
-      `SELECT uuid, company_uuid FROM servico_pedidos WHERE status = 'aberto' AND expira_em < now() AND deleted_at IS NULL`,
+      `SELECT uuid, company_uuid FROM servico_pedidos
+        WHERE status = 'aberto' AND expira_em < now() AND deleted_at IS NULL AND ($1::uuid[] IS NULL OR company_uuid = ANY($1::uuid[]))`,
+      [empresas ?? null],
     );
     const afetados: PrestadorAfetado[] = [];
     for (const v of vencidos) {
@@ -337,8 +343,8 @@ export class PedidosRepository {
           ...(await this.hub.database!.transaction(async (m) => this.encerrar(m, v.company_uuid, v.uuid, null, "expirar", "O pedido expirou", agora))),
         );
       } catch (e: any) {
-        // Alguém cancelou/contratou entre a consulta e o lock: não expira.
-        if (e?.statusCode !== 409) throw e;
+        if (e?.statusCode === 409) continue;
+        console.error(`[servicos] falha ao expirar o pedido ${v.uuid}`, e?.message ?? e);
       }
     }
     return afetados;

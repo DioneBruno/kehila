@@ -71,16 +71,6 @@ export class ArquivosRepository {
     ]);
   }
 
-  /** Foto de perfil anterior (confirmada) da pessoa, para substituição. Exclui o arquivo informado. */
-  async fotosPessoaAnteriores(companyUuid: string, pessoaUuid: string, exceto: string): Promise<ArquivoServico[]> {
-    const linhas = await this.hub.database!.query(
-      `SELECT ${COLUNAS} FROM servico_arquivos
-        WHERE company_uuid = $1 AND dono_tipo = 'foto_pessoa' AND dono_uuid = $2 AND uuid <> $3 AND confirmado AND deleted_at IS NULL`,
-      [companyUuid, pessoaUuid, exceto],
-    );
-    return linhas.map(mapear);
-  }
-
   async pedidoDoCliente(companyUuid: string, pedidoUuid: string, pessoaUuid: string): Promise<boolean> {
     const [linha] = await this.hub.database!.query(
       `SELECT 1 FROM servico_pedidos WHERE uuid = $1 AND company_uuid = $2 AND cliente_uuid = $3 AND deleted_at IS NULL`,
@@ -111,12 +101,16 @@ export class ArquivosRepository {
     return !!linha;
   }
 
-  /** Arquivos de pedido da pessoa: pendentes (sem pedido, recentes) + os já associados ao pedido. */
+  /**
+   * Arquivos de pedido da pessoa: pendentes (sem pedido, das últimas 24 h; o não confirmado só nos primeiros 15 min,
+   * pois upload abandonado não deve travar a cota) + os já associados ao pedido.
+   */
   async contarMidiaPedido(companyUuid: string, pessoaUuid: string, pedidoUuid: string | null, midia: MidiaTipo): Promise<number> {
     const [linha] = await this.hub.database!.query(
       `SELECT count(*)::int AS total FROM servico_arquivos
         WHERE company_uuid = $1 AND dono_tipo = 'pedido' AND midia = $2 AND deleted_at IS NULL
-          AND ((dono_uuid IS NULL AND enviado_por_pessoa_uuid = $3 AND created_at > now() - interval '24 hours')
+          AND ((dono_uuid IS NULL AND enviado_por_pessoa_uuid = $3 AND created_at > now() - interval '24 hours'
+                AND (confirmado OR created_at > now() - interval '15 minutes'))
                OR ($4::uuid IS NOT NULL AND dono_uuid = $4::uuid AND ${VALIDO_PARA_LIMITE}))`,
       [companyUuid, midia, pessoaUuid, pedidoUuid],
     );

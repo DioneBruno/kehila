@@ -32,7 +32,9 @@ export class PublicoController {
 
   @Get("manifest.webmanifest")
   async manifest(@Req() req: any, @Res() res: Response) {
-    const manifest = await this.config.manifest(req.companyUuid);
+    // A origin só identifica a empresa (e foi validada) quando não há header `platform` (ver DominioMiddleware).
+    const origem = req.headers["platform"] ? null : texto(req.headers["origin"]) || null;
+    const manifest = await this.config.manifest(req.companyUuid, origem);
     return res.status(200).type("application/manifest+json").send(JSON.stringify(manifest));
   }
 

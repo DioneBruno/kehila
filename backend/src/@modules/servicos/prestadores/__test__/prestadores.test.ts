@@ -44,7 +44,8 @@ describe("prestadores", () => {
   const repo = new PrestadoresRepository(hub);
   const pessoas = new PessoasRepository(hub);
   const avisar = jest.fn(async (..._a: any[]) => undefined);
-  const salvar = new SalvarPerfilPrestadorUsecase(repo, pessoas);
+  const storage = { remover: jest.fn(async (_path: string) => undefined) };
+  const salvar = new SalvarPerfilPrestadorUsecase(repo, pessoas, storage);
   const painel = new PainelPrestadoresUsecase(repo, { avisar });
   let n = 0;
 
@@ -100,6 +101,7 @@ describe("prestadores", () => {
   });
   afterEach(async () => {
     avisar.mockClear();
+    storage.remover.mockClear();
     await limpar();
   });
   afterAll(async () => {
@@ -250,6 +252,37 @@ describe("prestadores", () => {
       expect((await salvar.execute(A, p, corpo(cat))).prestador!.portfolioUuids).toEqual([port2]);
       expect((await salvar.execute(A, p, corpo(cat, { portfolioUuids: [] }))).prestador!.portfolioUuids).toEqual([]);
       expect((await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: null }))).prestador!.fotoArquivoUuid).toBeNull();
+    });
+
+    test("foto de perfil: a anterior só sai quando o perfil é salvo com a nova; salvar com a antiga continua valendo", async () => {
+      const p = await novaPessoa();
+      const cat = await categoria();
+      const antiga = await arquivo(p.uuid, "foto_pessoa");
+      await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: antiga }));
+      const nova = await arquivo(p.uuid, "foto_pessoa"); // confirmada, mas o perfil ainda não foi salvo
+      const ativas = async () =>
+        (await dataSource.query(`SELECT uuid FROM servico_arquivos WHERE dono_tipo = 'foto_pessoa' AND dono_uuid = $1 AND deleted_at IS NULL`, [p.uuid])).map((l: any) => l.uuid).sort();
+      expect(await ativas()).toEqual([antiga, nova].sort());
+
+      // Desistiu da nova: o PUT com a antiga passa e a nova (não escolhida) sai.
+      expect((await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: antiga }))).prestador!.fotoArquivoUuid).toBe(antiga);
+      expect(await ativas()).toEqual([antiga]);
+      expect(storage.remover).toHaveBeenCalledWith(`servicos/${nova}.jpg`);
+
+      // Troca de verdade: a anterior sai do banco e do storage.
+      const outra = await arquivo(p.uuid, "foto_pessoa");
+      storage.remover.mockClear();
+      expect((await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: outra }))).prestador!.fotoArquivoUuid).toBe(outra);
+      expect(await ativas()).toEqual([outra]);
+      expect(storage.remover).toHaveBeenCalledWith(`servicos/${antiga}.jpg`);
+
+      // Sem a chave não mexe; null remove.
+      storage.remover.mockClear();
+      await salvar.execute(A, p, corpo(cat));
+      expect(await ativas()).toEqual([outra]);
+      expect(storage.remover).not.toHaveBeenCalled();
+      await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: null }));
+      expect(await ativas()).toEqual([]);
     });
   });
 

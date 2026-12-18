@@ -15,7 +15,7 @@ export class ServicosCron {
   @Cron(CronExpression.EVERY_MINUTE)
   async enviarAvisosVencidos() {
     try {
-      const enviados = await this.enviarAvisos.execute(new Date());
+      const enviados = await this.enviarAvisos.execute();
       if (enviados) this.logger.log(`Avisos de pedido enviados: ${enviados}`);
     } catch (e: any) {
       this.logger.error(`Falha ao enviar avisos de pedido: ${e?.message}`);

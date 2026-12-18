@@ -5,6 +5,7 @@ import { cidadePorIbge } from "../cidades/cidades";
 import { PessoaServico, PessoasRepository } from "../pessoas/pessoas.repository";
 import { LIMITES_MIDIA, PrestadorStatus } from "../shared/servicos.tipos";
 import { PrestadoresRepository } from "./prestadores.repository";
+import { StorageInterface } from "src/@modules/shared/connections/connectionStorage.interface";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -27,6 +28,7 @@ export class SalvarPerfilPrestadorUsecase {
   constructor(
     private readonly repository: PrestadoresRepository,
     private readonly pessoas: PessoasRepository,
+    private readonly storage?: Pick<StorageInterface, "remover">,
   ) {}
 
   async execute(companyUuid: string, pessoa: PessoaServico, body: any) {
@@ -77,7 +79,7 @@ export class SalvarPerfilPrestadorUsecase {
       }
     }
 
-    await this.repository.salvarPerfil(companyUuid, pessoa.uuid, {
+    const { fotosRemovidas } = await this.repository.salvarPerfil(companyUuid, pessoa.uuid, {
       tipo,
       documento,
       nome,
@@ -88,6 +90,7 @@ export class SalvarPerfilPrestadorUsecase {
       fotoArquivoUuid,
       portfolioUuids,
     });
+    for (const path of fotosRemovidas) await this.storage?.remover(path).catch(() => undefined);
     return { prestador: await this.pessoas.prestadorDaPessoa(companyUuid, pessoa.uuid) };
   }
 }

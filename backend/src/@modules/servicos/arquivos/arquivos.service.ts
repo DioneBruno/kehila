@@ -105,14 +105,7 @@ export class ArquivosService {
       throw new ApiError(mensagemTamanho(arquivo.midia), 400);
     }
     await this.repository.confirmar(ctx.companyUuid, uuid, objeto.tamanhoBytes);
-
-    // Foto de perfil: 1 por pessoa; a nova substitui a anterior.
-    if (arquivo.donoTipo === "foto_pessoa" && arquivo.donoUuid) {
-      for (const antiga of await this.repository.fotosPessoaAnteriores(ctx.companyUuid, arquivo.donoUuid, uuid)) {
-        await this.repository.excluir(ctx.companyUuid, antiga.uuid);
-        await this.storage.remover(antiga.path).catch(() => undefined);
-      }
-    }
+    // Foto de perfil: a anterior só sai quando o perfil é salvo com a nova (PUT /prestador), nunca aqui.
     return { uuid };
   }
 

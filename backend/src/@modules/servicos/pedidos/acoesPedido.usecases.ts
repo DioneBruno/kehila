@@ -31,9 +31,12 @@ export class ExpirarPedidosUsecase {
     private readonly notificador: ServicosNotificador,
   ) {}
 
-  /** `aberto` com `expira_em` vencido vira `expirado` (mesmo efeito do cancelamento nas conversas). */
-  async execute(): Promise<void> {
-    avisarPrestadores(this.notificador, await this.repository.expirarVencidos(new Date()));
+  /**
+   * `aberto` com `expira_em` vencido vira `expirado` (mesmo efeito do cancelamento nas conversas).
+   * `empresas` restringe a essas empresas (só testes; o cron não usa).
+   */
+  async execute(empresas?: string[]): Promise<void> {
+    avisarPrestadores(this.notificador, await this.repository.expirarVencidos(new Date(), empresas));
   }
 }
 

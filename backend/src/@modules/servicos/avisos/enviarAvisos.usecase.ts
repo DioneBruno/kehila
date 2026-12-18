@@ -7,6 +7,19 @@ type Layout = { layout(companyUuid: string): Promise<{ nomeApp: string }> };
 
 export const LOTE_AVISOS = 200;
 
+/** SMS do aviso de pedido novo ligado? `SERVICOS_AVISO_SMS=false` desliga (só estes avisos; login e demais SMS não dependem dela). */
+export function avisoPorSmsLigado(): boolean {
+  return (process.env.SERVICOS_AVISO_SMS ?? "").trim().toLowerCase() !== "false";
+}
+
+export type OpcoesEnvioAvisos = {
+  lote?: number;
+  /** Só estas empresas (testes; o cron não usa). */
+  empresas?: string[];
+  /** Instante de referência (testes); por padrão o `now()` do banco. */
+  agora?: Date;
+};
+
 /** Envia os avisos vencidos (ondas por plano) por SMS e e-mail, uma tentativa por aviso. */
 export class EnviarAvisosUsecase {
   constructor(
@@ -17,8 +30,9 @@ export class EnviarAvisosUsecase {
     private readonly notificador: ServicosNotificador,
   ) {}
 
-  async execute(agora: Date, lote = LOTE_AVISOS, soEmpresas?: string[]): Promise<number> {
-    const avisos = await this.repository.reivindicar(agora, lote, soEmpresas);
+  async execute(opcoes: OpcoesEnvioAvisos = {}): Promise<number> {
+    const avisos = await this.repository.reivindicar(opcoes.lote ?? LOTE_AVISOS, opcoes.empresas, opcoes.agora);
+    const comSms = avisoPorSmsLigado();
     const empresas = new Map<string, Promise<{ nomeApp: string; url: string | null }>>();
     const dadosDaEmpresa = (c: string) => {
       if (!empresas.has(c)) empresas.set(c, Promise.all([this.config.layout(c), this.repository.urlApp(c)]).then(([l, url]) => ({ nomeApp: l.nomeApp, url })));
@@ -30,7 +44,7 @@ export class EnviarAvisosUsecase {
       let resultado: ResultadoEnvio;
       try {
         const { nomeApp, url } = await dadosDaEmpresa(a.companyUuid);
-        resultado = await this.enviar(a, { nomeApp, categoria: a.categoria, bairro: a.bairro, link: url ? `${url}/pedidos/${a.pedidoUuid}` : null });
+        resultado = await this.enviar(a, comSms, { nomeApp, categoria: a.categoria, bairro: a.bairro, link: url ? `${url}/pedidos/${a.pedidoUuid}` : null });
       } catch (e: any) {
         resultado = { canal: null, erro: `aviso: ${e?.message ?? e}`.slice(0, 500) };
       }
@@ -39,8 +53,8 @@ export class EnviarAvisosUsecase {
       } catch (e: any) {
         console.error("[servicos] falha ao registrar aviso", e?.message ?? e);
       }
-      if (!resultado.canal) continue;
-      enviados++;
+      if (resultado.canal) enviados++;
+      // O pedido está liberado para essa pessoa independentemente do canal (ou da falha) do aviso.
       try {
         this.notificador.emitirParaPessoa(a.companyUuid, a.pessoaUuid, "pedido:liberado", { pedidoUuid: a.pedidoUuid });
       } catch (e: any) {
@@ -50,11 +64,11 @@ export class EnviarAvisosUsecase {
     return enviados;
   }
 
-  private async enviar(a: AvisoPendente, dados: Parameters<typeof textoSmsAviso>[0]): Promise<ResultadoEnvio> {
+  private async enviar(a: AvisoPendente, comSms: boolean, dados: Parameters<typeof textoSmsAviso>[0]): Promise<ResultadoEnvio> {
     const erros: string[] = [];
     let sms = false;
     let email = false;
-    if (a.telefone) {
+    if (comSms && a.telefone) {
       try {
         await this.sms.execute({ companyUuid: a.companyUuid, destinatario: a.telefone, mensagem: textoSmsAviso(dados) });
         sms = true;

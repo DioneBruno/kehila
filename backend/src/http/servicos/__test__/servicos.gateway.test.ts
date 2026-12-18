@@ -9,6 +9,7 @@ import { ApiJwt } from "src/@modules/shared/apiJwt";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { ServicosModule } from "../servicos.module";
 import { ServicosGateway } from "../servicos.gateway";
+import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
 
 const EMPRESA_A = "b0d70000-0000-4000-8000-000000000d01";
 const EMPRESA_B = "b0d70000-0000-4000-8000-000000000d02";
@@ -50,6 +51,7 @@ const desconectado = (s: Socket) =>
     s.once("disconnect", () => ok());
     s.once("connect_error", () => ok());
   });
+const erroDeConexao = (s: Socket) => new Promise<string>((ok) => s.once("connect_error", (e) => ok(e.message)));
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function ate(cond: () => boolean) {
   for (let i = 0; i < 50 && !cond(); i++) await esperar(50);
@@ -159,6 +161,31 @@ describe("gateway Socket.IO de Serviços", () => {
     const s = conectar({ token: token(EMPRESA_A, USER_SEM_PESSOA) }, { origin: DOM_A });
     await desconectado(s);
     expect(s.connected).toBe(false);
+  });
+
+  test("recusa de autorização → connect_error \"não autorizado\"", async () => {
+    const casos: [object | undefined, Record<string, string>][] = [
+      [undefined, { origin: DOM_A }],
+      [{ token: "lixo" }, { origin: DOM_A }],
+      [{ token: token(EMPRESA_B, USER_B_EMPRESA_B) }, { origin: DOM_A }],
+      [{ token: token(SEM_MODULO, USER_SEM_MODULO) }, { origin: DOM_SEM_MODULO }],
+      [{ token: token(EMPRESA_A, USER_SEM_PESSOA) }, { origin: DOM_A }],
+    ];
+    for (const [auth, headers] of casos) expect(await erroDeConexao(conectar(auth, headers))).toBe("não autorizado");
+  });
+
+  test("falha de banco ao autenticar → connect_error \"erro temporário\" (o app segue reconectando)", async () => {
+    const espiao = jest.spyOn(PessoasRepository.prototype, "porUsuario").mockRejectedValueOnce(new Error("conexão recusada"));
+    try {
+      expect(await erroDeConexao(conectar({ token: token(EMPRESA_A, USER_A) }, { origin: DOM_A }))).toBe("erro temporário");
+    } finally {
+      espiao.mockRestore();
+    }
+    // Passada a falha, conecta normalmente.
+    const s = conectar({ token: token(EMPRESA_A, USER_A) }, { origin: DOM_A });
+    await conectado(s);
+    s.close();
+    await ate(() => !gateway.estaOnline(EMPRESA_A, PESSOA_A));
   });
 
   test("autenticado: conecta, com domínio por origin ou por tenant+platform", async () => {

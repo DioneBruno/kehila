@@ -33,7 +33,7 @@ async function limpar() {
 
 function http(companyUuid = EMPRESA) {
   return {
-    get: (url: string) => request(app.getHttpServer()).get(url).set("x-teste-empresa", companyUuid),
+    get: (url: string, headers: Record<string, string> = {}) => request(app.getHttpServer()).get(url).set("x-teste-empresa", companyUuid).set(headers),
   };
 }
 
@@ -92,6 +92,18 @@ describe("PublicoController /servicos/publico", () => {
       background_color: "#ffffff",
     });
     expect(manifest.icons.map((i: any) => i.src)).toEqual(["/icons/icon-192x192.png", "/icons/icon-512x512.png"]);
+  });
+
+  test("manifest com origin: ícones padrão, start_url e scope absolutos na origem do app; com platform, relativos", async () => {
+    const res = await http().get("/servicos/publico/manifest.webmanifest", { origin: "https://app.teste.kehila.test" }).expect(200);
+    const manifest = JSON.parse(res.text);
+    expect(manifest.start_url).toBe("https://app.teste.kehila.test/");
+    expect(manifest.scope).toBe("https://app.teste.kehila.test/");
+    expect(manifest.icons.map((i: any) => i.src)).toEqual(["https://app.teste.kehila.test/icons/icon-192x192.png", "https://app.teste.kehila.test/icons/icon-512x512.png"]);
+
+    const comPlatform = JSON.parse((await http().get("/servicos/publico/manifest.webmanifest", { origin: "https://outro.test", platform: "site" }).expect(200)).text);
+    expect(comPlatform.start_url).toBe("/");
+    expect(comPlatform.scope).toBeUndefined();
   });
 
   test("layout com config usa nome, cor e URL assinada do ícone da própria empresa", async () => {

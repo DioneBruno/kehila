@@ -183,7 +183,8 @@ import {
     { provide: PrestadoresRepository, useFactory: (hub: ConnectionHub) => new PrestadoresRepository(hub), inject: [ConnectionHub] },
     {
       provide: SalvarPerfilPrestadorUsecase,
-      useFactory: (repository: PrestadoresRepository, pessoas: PessoasRepository) => new SalvarPerfilPrestadorUsecase(repository, pessoas),
+      useFactory: (repository: PrestadoresRepository, pessoas: PessoasRepository) =>
+        new SalvarPerfilPrestadorUsecase(repository, pessoas, new ConnectionStorageAwsS3()),
       inject: [PrestadoresRepository, PessoasRepository],
     },
     {

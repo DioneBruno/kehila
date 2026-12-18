@@ -29,21 +29,27 @@ export class ConfigServicos {
     return { nomeApp, corPrimaria: config?.corPrimaria || COR_PRIMARIA_PADRAO, iconeUrl, limites: LIMITES_MIDIA };
   }
 
-  async manifest(companyUuid: string) {
+  /**
+   * `origem` (ex.: https://app.exemplo.com.br) é a do request, já validada como domínio da empresa pelo DominioMiddleware.
+   * Com ela, ícones padrão, start_url e scope saem absolutos; sem ela, relativos.
+   */
+  async manifest(companyUuid: string, origem?: string | null) {
     const { nomeApp, corPrimaria, iconeUrl } = await this.layout(companyUuid);
+    const base = origem && /^https?:\/\/[^/\s]+$/i.test(origem) ? origem.toLowerCase() : "";
     const icons = iconeUrl
       ? [
           { src: iconeUrl, sizes: "192x192", type: "image/png" },
           { src: iconeUrl, sizes: "512x512", type: "image/png" },
         ]
       : [
-          { src: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
-          { src: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+          { src: `${base}/icons/icon-192x192.png`, sizes: "192x192", type: "image/png" },
+          { src: `${base}/icons/icon-512x512.png`, sizes: "512x512", type: "image/png" },
         ];
     return {
       name: nomeApp,
       short_name: nomeApp.slice(0, 12),
-      start_url: "/",
+      start_url: `${base}/`,
+      ...(base ? { scope: `${base}/` } : {}),
       display: "standalone",
       theme_color: corPrimaria,
       background_color: "#ffffff",

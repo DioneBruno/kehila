@@ -159,6 +159,17 @@ describe("arquivos (mídia): limites e acesso", () => {
       expect(await erro(() => service.solicitar(ctx(A, P_CLIENTE), pedidoFoto()))).toBeNull();
     });
 
+    test("cota do pedido: pendente não confirmado só conta nos primeiros 15 min; confirmado conta", async () => {
+      for (let i = 0; i < 10; i++) await service.solicitar(ctx(A, P_CLIENTE), pedidoFoto());
+      expect((await erro(() => service.solicitar(ctx(A, P_CLIENTE), pedidoFoto())))?.status).toBe(400);
+      // Uploads abandonados há 16 min (nunca confirmados) liberam a cota...
+      await dataSource.query(`UPDATE servico_arquivos SET created_at = now() - interval '16 minutes' WHERE company_uuid = $1 AND enviado_por_pessoa_uuid = $2`, [A, P_CLIENTE]);
+      expect(await erro(() => service.solicitar(ctx(A, P_CLIENTE), pedidoFoto()))).toBeNull();
+      // ...mas os confirmados (ainda sem pedido) continuam contando.
+      await dataSource.query(`UPDATE servico_arquivos SET confirmado = true, created_at = now() - interval '16 minutes' WHERE company_uuid = $1 AND enviado_por_pessoa_uuid = $2`, [A, P_CLIENTE]);
+      expect(await erro(() => service.solicitar(ctx(A, P_CLIENTE), pedidoFoto()))).toEqual({ status: 400, message: "Limite de 10 fotos por pedido" });
+    });
+
     test("limites de vídeos (2) e áudios (3) por pedido", async () => {
       const video = { donoTipo: "pedido" as const, midia: "video" as const, mime: "video/webm", tamanhoBytes: MB, duracaoSegundos: 10 };
       await service.solicitar(ctx(A, P_CLIENTE), video);
@@ -196,7 +207,7 @@ describe("arquivos (mídia): limites e acesso", () => {
       expect(saida.uploadUrl).toContain(`servicos/${A}/icone_app/${saida.uuid}.png`);
     });
 
-    test("foto_pessoa: só foto; dono é a própria pessoa; a nova substitui a anterior ao confirmar", async () => {
+    test("foto_pessoa: só foto; dono é a própria pessoa; confirmar a nova não apaga a anterior", async () => {
       const foto = { donoTipo: "foto_pessoa" as const, midia: "foto" as const, mime: "image/jpeg", tamanhoBytes: 1000 };
       expect(await erro(() => service.solicitar(ctx(A, P_CLIENTE), { ...foto, midia: "audio", mime: "audio/webm" }))).toEqual({ status: 400, message: "A foto de perfil aceita apenas imagem" });
       const primeira = await service.solicitar(ctx(A, P_CLIENTE), { ...foto, donoUuid: PEDIDO });
@@ -206,8 +217,9 @@ describe("arquivos (mídia): limites e acesso", () => {
       const segunda = await service.solicitar(ctx(A, P_CLIENTE), foto);
       await service.confirmar(ctx(A, P_CLIENTE), segunda.uuid);
       const ativos = await dataSource.query(`SELECT uuid FROM servico_arquivos WHERE company_uuid = $1 AND dono_tipo = 'foto_pessoa' AND deleted_at IS NULL`, [A]);
-      expect(ativos.map((l: any) => l.uuid)).toEqual([segunda.uuid]);
-      expect(storage.remover).toHaveBeenCalledWith(expect.stringContaining(primeira.uuid));
+      expect(ativos.map((l: any) => l.uuid).sort()).toEqual([primeira.uuid, segunda.uuid].sort());
+      expect(storage.remover).not.toHaveBeenCalled();
+      expect(await service.urlLeitura(ctx(A, P_CLIENTE), primeira.uuid)).toEqual({ url: expect.stringContaining(primeira.uuid) });
     });
 
     test("mensagem: só foto/áudio e só participantes da conversa", async () => {
