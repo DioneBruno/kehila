@@ -14,6 +14,8 @@
         <q-card flat bordered>
           <q-card-section>
             <div class="text-subtitle1 text-weight-medium q-mb-sm">Pedido</div>
+            <div class="text-caption text-grey-7">Serviço</div>
+            <div class="q-mb-sm">{{ pedido.servico?.nome ?? "-" }}</div>
             <div class="text-caption text-grey-7">Categoria</div>
             <div class="q-mb-sm">{{ pedido.categoria.nome ?? "-" }}</div>
             <div class="text-caption text-grey-7">Descrição</div>

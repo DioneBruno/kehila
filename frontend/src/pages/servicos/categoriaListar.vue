@@ -3,7 +3,7 @@
     <div class="row items-center page-header q-mb-md">
       <div class="col">
         <p class="text-h5 text-weight-bold q-ma-none text-primary">Categorias</p>
-        <p class="text-caption text-grey-6 q-ma-none">Tipos de serviço oferecidos no app</p>
+        <p class="text-caption text-grey-6 q-ma-none">Categorias, grupos e serviços oferecidos no app</p>
       </div>
       <div class="col-auto">
         <q-btn
@@ -16,53 +16,175 @@
       </div>
     </div>
 
-    <q-table
-      flat
-      bordered
-      :rows="itens"
-      :columns="colunas"
-      row-key="uuid"
-      :loading="carregando"
-      :rows-per-page-options="[0]"
-      hide-pagination
-      no-data-label="Nenhuma categoria cadastrada"
-      loading-label="Carregando..."
-    >
-      <template v-slot:body-cell-icone="props">
-        <q-td :props="props">
-          <q-img
-            v-if="props.row.imagemUrl"
-            :src="props.row.imagemUrl"
-            class="rounded-borders"
-            style="width: 40px; height: 40px"
-            fit="cover"
-          />
-          <q-icon v-else-if="props.row.icone" :name="props.row.icone" size="sm" />
-        </q-td>
-      </template>
-      <template v-slot:body-cell-ativa="props">
-        <q-td :props="props">
-          <q-badge
-            :color="props.row.ativa ? 'positive' : 'grey-6'"
-            :label="props.row.ativa ? 'Ativa' : 'Inativa'"
-          />
-        </q-td>
-      </template>
-      <template v-slot:body-cell-acoes="props">
-        <q-td :props="props" auto-width>
-          <q-btn flat dense round icon="edit" @click="abrirDialogo(props.row)" />
-          <q-btn
-            v-if="ehAdmin"
-            flat
-            dense
-            round
-            color="negative"
-            icon="delete"
-            @click="excluir(props.row.uuid)"
-          />
-        </q-td>
-      </template>
-    </q-table>
+    <q-card flat bordered>
+      <q-inner-loading :showing="carregando" label="Carregando..." />
+      <div v-if="!carregando && !itens.length" class="q-pa-lg text-center text-grey-6">
+        Nenhuma categoria cadastrada
+      </div>
+      <q-list separator>
+        <q-expansion-item
+          v-for="c in itens"
+          :key="c.uuid"
+          :model-value="!!abertas[c.uuid]"
+          @update:model-value="(v) => (abertas[c.uuid] = v)"
+          expand-separator
+          header-class="q-py-sm"
+        >
+          <template v-slot:header>
+            <q-item-section avatar>
+              <q-img
+                v-if="c.imagemUrl"
+                :src="c.imagemUrl"
+                class="rounded-borders"
+                style="width: 40px; height: 40px"
+                fit="cover"
+              />
+              <q-icon v-else :name="c.icone || 'category'" size="sm" color="grey-7" />
+            </q-item-section>
+            <q-item-section>
+              <q-item-label :class="{ 'text-grey-6': !c.ativa }" class="text-weight-medium">
+                {{ c.nome }}
+                <q-badge v-if="!c.ativa" color="grey-6" label="Inativa" class="q-ml-xs" />
+              </q-item-label>
+              <q-item-label caption>
+                Ordem {{ c.ordem }} · {{ contarGrupos(c) }} · {{ contarServicos(c) }}
+              </q-item-label>
+            </q-item-section>
+            <q-item-section side>
+              <div class="row no-wrap items-center">
+                <q-btn
+                  flat
+                  dense
+                  no-caps
+                  color="primary"
+                  icon="add"
+                  label="Novo grupo"
+                  class="gt-xs"
+                  @click.stop="abrirItem('grupo', c.uuid, null)"
+                />
+                <q-btn
+                  flat
+                  dense
+                  round
+                  color="primary"
+                  icon="add"
+                  class="lt-sm"
+                  @click.stop="abrirItem('grupo', c.uuid, null)"
+                >
+                  <q-tooltip>Novo grupo</q-tooltip>
+                </q-btn>
+                <q-btn flat dense round icon="edit" @click.stop="abrirDialogo(c)">
+                  <q-tooltip>Editar categoria</q-tooltip>
+                </q-btn>
+                <q-btn
+                  v-if="ehAdmin"
+                  flat
+                  dense
+                  round
+                  color="negative"
+                  icon="delete"
+                  @click.stop="excluir(c.uuid)"
+                >
+                  <q-tooltip>Excluir categoria</q-tooltip>
+                </q-btn>
+              </div>
+            </q-item-section>
+          </template>
+
+          <div class="q-pl-lg q-pr-sm q-pb-sm">
+            <div v-if="!c.grupos.length" class="q-pa-sm text-grey-6">
+              Nenhum grupo. Sem grupos e serviços ativos, a categoria não aparece no app.
+            </div>
+            <div v-for="g in c.grupos" :key="g.uuid" class="q-mt-sm">
+              <q-item dense class="rounded-borders bg-grey-2">
+                <q-item-section avatar style="min-width: 32px">
+                  <q-icon name="folder" size="xs" :color="g.ativo ? 'grey-7' : 'grey-5'" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label :class="{ 'text-grey-6': !g.ativo }" class="text-weight-medium">
+                    {{ g.nome }}
+                    <q-badge v-if="!g.ativo" color="grey-6" label="Inativo" class="q-ml-xs" />
+                  </q-item-label>
+                  <q-item-label caption>Ordem {{ g.ordem }}</q-item-label>
+                </q-item-section>
+                <q-item-section side>
+                  <div class="row no-wrap items-center">
+                    <q-btn
+                      flat
+                      dense
+                      no-caps
+                      color="primary"
+                      icon="add"
+                      label="Novo serviço"
+                      class="gt-xs"
+                      @click="abrirItem('servico', g.uuid, null)"
+                    />
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      color="primary"
+                      icon="add"
+                      class="lt-sm"
+                      @click="abrirItem('servico', g.uuid, null)"
+                    >
+                      <q-tooltip>Novo serviço</q-tooltip>
+                    </q-btn>
+                    <q-btn flat dense round icon="edit" @click="abrirItem('grupo', c.uuid, g)">
+                      <q-tooltip>Editar grupo</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      v-if="ehAdmin"
+                      flat
+                      dense
+                      round
+                      color="negative"
+                      icon="delete"
+                      @click="excluirGrupo(g.uuid)"
+                    >
+                      <q-tooltip>Excluir grupo</q-tooltip>
+                    </q-btn>
+                  </div>
+                </q-item-section>
+              </q-item>
+              <q-list dense class="q-pl-lg">
+                <q-item v-if="!g.servicos.length">
+                  <q-item-section class="text-grey-6">Nenhum serviço</q-item-section>
+                </q-item>
+                <q-item v-for="s in g.servicos" :key="s.uuid">
+                  <q-item-section>
+                    <q-item-label :class="{ 'text-grey-6': !s.ativo }">
+                      {{ s.nome }}
+                      <q-badge v-if="!s.ativo" color="grey-6" label="Inativo" class="q-ml-xs" />
+                    </q-item-label>
+                  </q-item-section>
+                  <q-item-section side>
+                    <div class="row no-wrap items-center">
+                      <span class="text-caption text-grey-6 q-mr-sm">Ordem {{ s.ordem }}</span>
+                      <q-btn flat dense round size="sm" icon="edit" @click="abrirItem('servico', g.uuid, s)">
+                        <q-tooltip>Editar serviço</q-tooltip>
+                      </q-btn>
+                      <q-btn
+                        v-if="ehAdmin"
+                        flat
+                        dense
+                        round
+                        size="sm"
+                        color="negative"
+                        icon="delete"
+                        @click="excluirServico(s.uuid)"
+                      >
+                        <q-tooltip>Excluir serviço</q-tooltip>
+                      </q-btn>
+                    </div>
+                  </q-item-section>
+                </q-item>
+              </q-list>
+            </div>
+          </div>
+        </q-expansion-item>
+      </q-list>
+    </q-card>
 
     <q-dialog v-model="dialogo" persistent>
       <q-card style="width: 440px; max-width: 95vw">
@@ -133,23 +255,59 @@
         </q-form>
       </q-card>
     </q-dialog>
+
+    <q-dialog v-model="item.aberto" persistent>
+      <q-card style="width: 400px; max-width: 95vw">
+        <q-form greedy @submit.prevent="salvarItem">
+          <q-card-section>
+            <p class="text-h6 q-ma-none">{{ tituloItem }}</p>
+          </q-card-section>
+          <q-card-section class="q-gutter-md">
+            <q-input
+              v-model="item.nome"
+              label="Nome *"
+              filled
+              maxlength="80"
+              counter
+              :rules="[(v) => (!!v?.trim() && v.trim().length <= 80) || mensagemNome]"
+              lazy-rules
+              no-error-icon
+            />
+            <q-input v-model.number="item.ordem" label="Ordem" type="number" filled />
+            <q-toggle v-model="item.ativo" label="Ativo" />
+          </q-card-section>
+          <q-card-actions align="right">
+            <q-btn flat no-caps label="Cancelar" color="grey-7" @click="item.aberto = false" />
+            <q-btn unelevated no-caps type="submit" label="Salvar" color="primary" />
+          </q-card-actions>
+        </q-form>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted, reactive, ref, toRefs } from "vue";
+import { computed, defineComponent, onMounted, reactive, ref, toRefs } from "vue";
 import { useQuasar } from "quasar";
 import TokenDecode from "src/@modules/auth/tokenDecode";
-import type { Categoria } from "src/@modules/servicos/categoria.http";
+import type { Categoria, CategoriaNo, GrupoNo, ServicoNo } from "src/@modules/servicos/categoria.http";
 import { ServicosService } from "./servicos.service";
 
-const COLUNAS = [
-  { name: "icone", label: "", field: "icone", align: "left" as const },
-  { name: "nome", label: "Nome", field: "nome", align: "left" as const },
-  { name: "ordem", label: "Ordem", field: "ordem", align: "left" as const },
-  { name: "ativa", label: "Situação", field: "ativa", align: "left" as const },
-  { name: "acoes", label: "", field: "uuid", align: "right" as const },
-];
+type TipoItem = "grupo" | "servico";
+/** Diálogo de grupo/serviço: `pai` é a categoria (grupo) ou o grupo (serviço). */
+type ItemForm = {
+  aberto: boolean;
+  tipo: TipoItem;
+  pai: string;
+  editando: string | null;
+  nome: string;
+  ordem: number;
+  ativo: boolean;
+};
+
+function plural(n: number, um: string, varios: string) {
+  return `${n} ${n === 1 ? um : varios}`;
+}
 
 export default defineComponent({
   name: "CategoriaListar",
@@ -171,13 +329,25 @@ export default defineComponent({
 
     const data = reactive({
       carregando: false,
-      itens: [] as Categoria[],
+      itens: [] as CategoriaNo[],
       dialogo: false,
       editando: null as string | null,
       form: { nome: "", icone: "", ordem: 0, ativa: true },
       imagemArquivoUuid: null as string | null,
       previa: null as string | null,
       imagemRemovida: false,
+    });
+
+    // Categorias expandidas na árvore (mantidas ao recarregar).
+    const abertas = reactive<Record<string, boolean>>({});
+    const item = reactive<ItemForm>({
+      aberto: false,
+      tipo: "grupo",
+      pai: "",
+      editando: null,
+      nome: "",
+      ordem: 0,
+      ativo: true,
     });
 
     async function carregar() {
@@ -263,19 +433,98 @@ export default defineComponent({
       if (await $service.excluirCategoria(uuid)) await carregar();
     }
 
+    function irmaos(tipo: TipoItem, pai: string) {
+      if (tipo === "grupo") return data.itens.find((c) => c.uuid === pai)?.grupos.length ?? 0;
+      for (const c of data.itens) {
+        const g = c.grupos.find((x) => x.uuid === pai);
+        if (g) return g.servicos.length;
+      }
+      return 0;
+    }
+
+    function abrirItem(tipo: TipoItem, pai: string, atual: GrupoNo | ServicoNo | null) {
+      Object.assign(item, {
+        aberto: true,
+        tipo,
+        pai,
+        editando: atual?.uuid ?? null,
+        nome: atual?.nome ?? "",
+        ordem: atual?.ordem ?? irmaos(tipo, pai),
+        ativo: atual?.ativo ?? true,
+      } satisfies ItemForm);
+    }
+
+    const tituloItem = computed(() => {
+      const { tipo, editando } = item;
+      if (tipo === "grupo") return editando ? "Editar grupo" : "Novo grupo";
+      return editando ? "Editar serviço" : "Novo serviço";
+    });
+
+    const mensagemNome = computed(() =>
+      item.tipo === "grupo"
+        ? "Nome do grupo deve ter entre 1 e 80 caracteres"
+        : "Nome do serviço deve ter entre 1 e 80 caracteres",
+    );
+
+    async function salvarItem() {
+      const { tipo, pai, editando } = item;
+      const input = {
+        nome: item.nome.trim(),
+        ordem: Number(item.ordem) || 0,
+        ativo: item.ativo,
+      };
+      const ok =
+        tipo === "grupo"
+          ? await $service.salvarGrupo(editando, pai, input)
+          : await $service.salvarServico(editando, pai, input);
+      if (!ok) return;
+      item.aberto = false;
+      // Mostra o que acabou de ser incluído: abre a categoria do grupo/serviço.
+      const categoria =
+        tipo === "grupo" ? pai : data.itens.find((c) => c.grupos.some((g) => g.uuid === pai))?.uuid;
+      if (categoria) abertas[categoria] = true;
+      await carregar();
+    }
+
+    async function excluirGrupo(uuid: string) {
+      if (await $service.excluirGrupo(uuid)) await carregar();
+    }
+
+    async function excluirServico(uuid: string) {
+      if (await $service.excluirServico(uuid)) await carregar();
+    }
+
+    function contarGrupos(c: CategoriaNo) {
+      return plural(c.grupos.length, "grupo", "grupos");
+    }
+
+    function contarServicos(c: CategoriaNo) {
+      const total = c.grupos.reduce((n, g) => n + g.servicos.length, 0);
+      return plural(total, "serviço", "serviços");
+    }
+
     onMounted(() => void carregar());
 
     return {
       ...toRefs(data),
+      abertas,
+      item,
       arquivo,
-      colunas: COLUNAS,
       ehAdmin,
+      tituloItem,
+      mensagemNome,
       abrirDialogo,
       escolherImagem,
       removerImagem,
       imagemRejeitada,
       salvar,
       excluir,
+      abrirItem,
+      salvarItem,
+      excluirGrupo,
+      excluirServico,
+      contarGrupos,
+      contarServicos,
     };
   },
 });

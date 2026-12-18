@@ -9,6 +9,15 @@ export type Categoria = {
   imagemArquivoUuid: string | null;
   imagemUrl: string | null;
 };
+
+export type ServicoNo = { uuid: string; nome: string; ordem: number; ativo: boolean };
+export type GrupoNo = { uuid: string; nome: string; ordem: number; ativo: boolean; servicos: ServicoNo[] };
+/** Categoria com seus grupos e serviços (o painel recebe a árvore inteira, inclusive inativos). */
+export type CategoriaNo = Categoria & { grupos: GrupoNo[] };
+
+/** Grupo e serviço: nome 1..80; não mudam de pai (o pai só vai na inclusão). */
+export type ItemInput = { nome: string; ordem?: number; ativo?: boolean };
+
 /** `imagemArquivoUuid`: ausente mantém a imagem, null remove, uuid troca (arquivo já confirmado). */
 export type CategoriaInput = {
   nome: string;
@@ -21,7 +30,7 @@ export type CategoriaInput = {
 export class CategoriaHttp {
   constructor(readonly http: HttpClient) {}
 
-  async listar(): Promise<{ data: Categoria[] }> {
+  async listar(): Promise<{ data: CategoriaNo[] }> {
     return this.http.get("servicos/painel/categorias");
   }
 
@@ -44,5 +53,30 @@ export class CategoriaHttp {
 
   async deletar(uuid: string) {
     return this.http.delete(`servicos/painel/categorias/${uuid}`);
+  }
+
+  async incluirGrupo(categoriaUuid: string, input: ItemInput): Promise<{ data: { uuid: string } }> {
+    return this.http.post("servicos/painel/grupos", { categoriaUuid, ...input });
+  }
+
+  async alterarGrupo(uuid: string, input: ItemInput) {
+    return this.http.patch(`servicos/painel/grupos/${uuid}`, input);
+  }
+
+  async excluirGrupo(uuid: string) {
+    return this.http.delete(`servicos/painel/grupos/${uuid}`);
+  }
+
+  /** `ligados`: prestadores que já tinham o grupo inteiro marcado e passam a oferecer o serviço novo. */
+  async incluirServico(grupoUuid: string, input: ItemInput): Promise<{ data: { uuid: string; ligados: number } }> {
+    return this.http.post("servicos/painel/servicos", { grupoUuid, ...input });
+  }
+
+  async alterarServico(uuid: string, input: ItemInput) {
+    return this.http.patch(`servicos/painel/servicos/${uuid}`, input);
+  }
+
+  async excluirServico(uuid: string) {
+    return this.http.delete(`servicos/painel/servicos/${uuid}`);
   }
 }

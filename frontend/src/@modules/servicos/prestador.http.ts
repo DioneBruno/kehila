@@ -45,7 +45,8 @@ export type PrestadorDetalhe = {
     email: string | null;
     fotoArquivoUuid: string | null;
   };
-  categorias: { uuid: string; nome: string }[];
+  /** Só os serviços visíveis (serviço, grupo e categoria ativos). */
+  servicos: { uuid: string; nome: string }[];
   cidades: { ibge: number; nome: string; uf: string }[];
   portfolioUuids: string[];
   avaliacoes: PrestadorAvaliacao[];
@@ -54,6 +55,7 @@ export type PrestadorDetalhe = {
 export type ListarPrestadoresFiltro = {
   status?: PrestadorStatus | undefined;
   categoria?: string | undefined;
+  servico?: string | undefined;
   cidadeIbge?: number | string | undefined;
   busca?: string | undefined;
   pagina?: number;

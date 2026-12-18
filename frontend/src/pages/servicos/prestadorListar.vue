@@ -17,9 +17,12 @@
         <div class="col-12 col-sm-3">
           <q-select v-model="status" dense outlined clearable emit-value map-options label="Status" :options="statusOpcoes" />
         </div>
-        <div class="col-12 col-sm-3">
-          <q-select v-model="categoria" dense outlined clearable emit-value map-options label="Categoria" :options="categoriaOpcoes" />
-        </div>
+        <filtro-categoria-servico
+          v-model:categoria="categoria"
+          v-model:servico="servico"
+          :categorias="categoriaOpcoes"
+          :servicos="servicoOpcoes"
+        />
         <div class="col-12 col-sm-2">
           <q-input v-model="cidadeIbge" dense outlined clearable label="Cidade (IBGE)" debounce="400" />
         </div>
@@ -72,6 +75,7 @@
 </template>
 
 <script lang="ts">
+import FiltroCategoriaServico from "src/components/servicos/FiltroCategoriaServico.vue";
 import { useQuasar } from "quasar";
 import { computed, defineComponent, onMounted, reactive, toRefs, watch } from "vue";
 import { useRouter } from "vue-router";
@@ -83,6 +87,9 @@ import {
   formatarDocumento,
   formatarTelefone,
   labelDe,
+  opcoesDaArvore,
+  type OpcaoCategoria,
+  type OpcaoServico,
 } from "./servicos.service";
 
 const COLUNAS = [
@@ -101,6 +108,7 @@ const COLUNAS = [
 
 export default defineComponent({
   name: "PrestadorListar",
+  components: { FiltroCategoriaServico },
   setup() {
     const $q = useQuasar();
     const $router = useRouter();
@@ -113,8 +121,10 @@ export default defineComponent({
       busca: "",
       status: null as PrestadorStatus | null,
       categoria: null as string | null,
+      servico: null as string | null,
       cidadeIbge: "",
-      categoriaOpcoes: [] as { label: string; value: string }[],
+      categoriaOpcoes: [] as OpcaoCategoria[],
+      servicoOpcoes: [] as OpcaoServico[],
       paginacao: { page: 1, rowsPerPage: 20, rowsNumber: 0 },
     });
 
@@ -124,6 +134,7 @@ export default defineComponent({
         busca: data.busca?.trim() || undefined,
         status: data.status ?? undefined,
         categoria: data.categoria ?? undefined,
+        servico: data.servico ?? undefined,
         cidadeIbge: data.cidadeIbge?.trim() || undefined,
         pagina: data.paginacao.page,
         porPagina: data.paginacao.rowsPerPage,
@@ -146,15 +157,16 @@ export default defineComponent({
     }
 
     watch(
-      () => [data.busca, data.status, data.categoria, data.cidadeIbge],
+      () => [data.busca, data.status, data.categoria, data.servico, data.cidadeIbge],
       () => {
         data.paginacao.page = 1;
         void carregar();
       },
     );
     onMounted(async () => {
-      const categorias = await $service.listarCategorias();
-      data.categoriaOpcoes = (categorias ?? []).map((c) => ({ label: c.nome, value: c.uuid }));
+      const opcoes = opcoesDaArvore((await $service.listarCategorias()) ?? []);
+      data.categoriaOpcoes = opcoes.categorias;
+      data.servicoOpcoes = opcoes.servicos;
       void carregar();
     });
 

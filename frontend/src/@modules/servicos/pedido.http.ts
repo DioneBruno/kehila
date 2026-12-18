@@ -7,6 +7,7 @@ export type PedidoResumo = {
   titulo: string;
   status: PedidoStatus;
   categoriaNome: string | null;
+  servico: { uuid: string; nome: string | null };
   clienteNome: string | null;
   cidade: string;
   uf: string;
@@ -21,6 +22,7 @@ export type PedidoDetalhe = {
   quando: string | null;
   status: PedidoStatus;
   categoria: { uuid: string; nome: string | null };
+  servico: { uuid: string; nome: string | null };
   cliente: { uuid: string; nome: string | null; telefone: string | null; email: string | null };
   endereco: {
     cep: string | null;
@@ -45,6 +47,7 @@ export type PedidoDetalhe = {
 export type ListarPedidosFiltro = {
   status?: PedidoStatus | undefined;
   categoria?: string | undefined;
+  servico?: string | undefined;
   cidadeIbge?: string | undefined;
   de?: string | undefined;
   ate?: string | undefined;

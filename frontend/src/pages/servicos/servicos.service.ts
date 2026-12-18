@@ -1,7 +1,7 @@
 import { useQuasar } from "quasar";
 import type { AparenciaHttp, AparenciaInput } from "src/@modules/servicos/aparencia.http";
 import type { AvaliacaoHttp } from "src/@modules/servicos/avaliacao.http";
-import type { CategoriaHttp, CategoriaInput } from "src/@modules/servicos/categoria.http";
+import type { CategoriaHttp, CategoriaInput, CategoriaNo, ItemInput } from "src/@modules/servicos/categoria.http";
 import type { OcorrenciaHttp, OcorrenciaStatus } from "src/@modules/servicos/ocorrencia.http";
 import type { ListarPedidosFiltro, PedidoHttp, PedidoStatus } from "src/@modules/servicos/pedido.http";
 import type { PlanoHttp, PlanoInput } from "src/@modules/servicos/plano.http";
@@ -73,6 +73,38 @@ export function formatarTelefone(valor: string | null | undefined) {
   return valor;
 }
 
+export type OpcaoCategoria = { value: string; label: string };
+export type OpcaoServico = { value: string; label: string; caminho: string; categoria: string };
+
+/** Opções dos filtros a partir da árvore do painel (inclui inativos: pedidos antigos podem estar neles). */
+export function opcoesDaArvore(arvore: CategoriaNo[]) {
+  const inativo = (ativo: boolean, texto: string) => (ativo ? texto : `${texto} (inativo)`);
+  const categorias: OpcaoCategoria[] = arvore.map((c) => ({
+    value: c.uuid,
+    label: c.ativa ? c.nome : `${c.nome} (inativa)`,
+  }));
+  const servicos: OpcaoServico[] = arvore.flatMap((c) =>
+    c.grupos.flatMap((g) =>
+      g.servicos.map((s) => ({
+        value: s.uuid,
+        label: inativo(s.ativo, s.nome),
+        caminho: `${c.nome} › ${g.nome}`,
+        categoria: c.uuid,
+      })),
+    ),
+  );
+  return { categorias, servicos };
+}
+
+/** Busca sem acento e sem diferenciar maiúsculas. */
+export function normalizarBusca(texto: string) {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
 export class ServicosService {
   private $categoriaHttp = inject("servicoCategoriaHttp") as CategoriaHttp;
   private $planoHttp = inject("servicoPlanoHttp") as PlanoHttp;
@@ -134,6 +166,42 @@ export class ServicosService {
     if (!(await this.$confirmacao.execute("Excluir esta categoria? Esta ação não pode ser desfeita.")))
       return false;
     return (await this.executar(() => this.$categoriaHttp.deletar(uuid), "Categoria excluída")) !== null;
+  }
+
+  // Grupos (dentro da categoria)
+  async salvarGrupo(uuid: string | null, categoriaUuid: string, input: ItemInput) {
+    const r = await this.executar(
+      () => (uuid ? this.$categoriaHttp.alterarGrupo(uuid, input) : this.$categoriaHttp.incluirGrupo(categoriaUuid, input)),
+      "Grupo salvo",
+    );
+    return r !== null;
+  }
+
+  async excluirGrupo(uuid: string) {
+    if (!(await this.$confirmacao.execute("Excluir este grupo? Esta ação não pode ser desfeita."))) return false;
+    return (await this.executar(() => this.$categoriaHttp.excluirGrupo(uuid), "Grupo excluído")) !== null;
+  }
+
+  // Serviços (dentro do grupo)
+  async salvarServico(uuid: string | null, grupoUuid: string, input: ItemInput) {
+    if (uuid) return (await this.executar(() => this.$categoriaHttp.alterarServico(uuid, input), "Serviço salvo")) !== null;
+    const r = await this.executar(() => this.$categoriaHttp.incluirServico(grupoUuid, input));
+    if (!r) return false;
+    // Quem já oferecia o grupo inteiro passa a oferecer o serviço novo.
+    const ligados = r.data?.ligados ?? 0;
+    this.$q.notify({
+      type: "positive",
+      message:
+        ligados > 0
+          ? `Serviço criado e incluído para ${ligados} ${ligados === 1 ? "prestador" : "prestadores"}`
+          : "Serviço salvo",
+    });
+    return true;
+  }
+
+  async excluirServico(uuid: string) {
+    if (!(await this.$confirmacao.execute("Excluir este serviço? Esta ação não pode ser desfeita."))) return false;
+    return (await this.executar(() => this.$categoriaHttp.excluirServico(uuid), "Serviço excluído")) !== null;
   }
 
   // Planos

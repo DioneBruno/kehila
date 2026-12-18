@@ -46,9 +46,11 @@
       <div class="col-12 col-md-6">
         <q-card flat bordered class="q-mb-md">
           <q-card-section>
-            <div class="text-subtitle1 text-weight-medium q-mb-sm">Categorias</div>
-            <q-chip v-for="c in prestador.categorias" :key="c.uuid" dense :label="c.nome" />
-            <div v-if="!prestador.categorias.length" class="text-grey-6">Nenhuma</div>
+            <div class="text-subtitle1 text-weight-medium q-mb-sm">
+              Serviços <span v-if="prestador.servicos.length" class="text-grey-6">({{ prestador.servicos.length }})</span>
+            </div>
+            <q-chip v-for="s in prestador.servicos" :key="s.uuid" dense :label="s.nome" />
+            <div v-if="!prestador.servicos.length" class="text-grey-6">Nenhum</div>
           </q-card-section>
         </q-card>
         <q-card flat bordered>

@@ -12,9 +12,12 @@
         <div class="col-12 col-sm-3">
           <q-select v-model="status" dense outlined clearable emit-value map-options label="Status" :options="statusOpcoes" />
         </div>
-        <div class="col-12 col-sm-3">
-          <q-select v-model="categoria" dense outlined clearable emit-value map-options label="Categoria" :options="categoriaOpcoes" />
-        </div>
+        <filtro-categoria-servico
+          v-model:categoria="categoria"
+          v-model:servico="servico"
+          :categorias="categoriaOpcoes"
+          :servicos="servicoOpcoes"
+        />
         <div class="col-12 col-sm-2">
           <q-input v-model="cidadeIbge" dense outlined clearable label="Cidade (IBGE)" debounce="400" />
         </div>
@@ -58,7 +61,7 @@
               <div class="col" style="min-width: 0">
                 <div class="table-card__title">{{ props.row.titulo }}</div>
                 <div class="text-caption text-muted q-mt-xs">
-                  {{ props.row.categoriaNome ?? "-" }} · {{ props.row.cidade }}/{{ props.row.uf }}
+                  {{ props.row.servico?.nome ?? "-" }} ({{ props.row.categoriaNome ?? "-" }}) · {{ props.row.cidade }}/{{ props.row.uf }}
                 </div>
                 <div class="text-caption text-muted q-mt-xs">{{ props.row.clienteNome ?? "-" }}</div>
                 <div class="row q-gutter-xs q-mt-sm">
@@ -75,14 +78,25 @@
 </template>
 
 <script lang="ts">
+import FiltroCategoriaServico from "src/components/servicos/FiltroCategoriaServico.vue";
 import { useQuasar } from "quasar";
 import { computed, defineComponent, onMounted, reactive, toRefs, watch } from "vue";
 import { useRouter } from "vue-router";
 import type { PedidoResumo, PedidoStatus } from "src/@modules/servicos/pedido.http";
-import { PEDIDO_STATUS, ServicosService, corDe, formatarDataHora, labelDe } from "./servicos.service";
+import {
+  PEDIDO_STATUS,
+  ServicosService,
+  corDe,
+  formatarDataHora,
+  labelDe,
+  opcoesDaArvore,
+  type OpcaoCategoria,
+  type OpcaoServico,
+} from "./servicos.service";
 
 const COLUNAS = [
   { name: "titulo", label: "Título", field: "titulo", align: "left" as const },
+  { name: "servico", label: "Serviço", field: (r: PedidoResumo) => r.servico?.nome ?? "-", align: "left" as const },
   { name: "categoria", label: "Categoria", field: "categoriaNome", align: "left" as const },
   { name: "cliente", label: "Cliente", field: "clienteNome", align: "left" as const },
   { name: "cidade", label: "Cidade", field: (r: PedidoResumo) => `${r.cidade}/${r.uf}`, align: "left" as const },
@@ -92,6 +106,7 @@ const COLUNAS = [
 
 export default defineComponent({
   name: "PedidoListar",
+  components: { FiltroCategoriaServico },
   setup() {
     const $q = useQuasar();
     const $router = useRouter();
@@ -103,10 +118,12 @@ export default defineComponent({
       itens: [] as PedidoResumo[],
       status: null as PedidoStatus | null,
       categoria: null as string | null,
+      servico: null as string | null,
       cidadeIbge: "",
       de: "",
       ate: "",
-      categoriaOpcoes: [] as { label: string; value: string }[],
+      categoriaOpcoes: [] as OpcaoCategoria[],
+      servicoOpcoes: [] as OpcaoServico[],
       paginacao: { page: 1, rowsPerPage: 20, rowsNumber: 0 },
     });
 
@@ -115,6 +132,7 @@ export default defineComponent({
       const resultado = await $service.listarPedidos({
         status: data.status ?? undefined,
         categoria: data.categoria ?? undefined,
+        servico: data.servico ?? undefined,
         cidadeIbge: data.cidadeIbge?.trim() || undefined,
         de: data.de || undefined,
         ate: data.ate || undefined,
@@ -139,15 +157,16 @@ export default defineComponent({
     }
 
     watch(
-      () => [data.status, data.categoria, data.cidadeIbge, data.de, data.ate],
+      () => [data.status, data.categoria, data.servico, data.cidadeIbge, data.de, data.ate],
       () => {
         data.paginacao.page = 1;
         void carregar();
       },
     );
     onMounted(async () => {
-      const categorias = await $service.listarCategorias();
-      data.categoriaOpcoes = (categorias ?? []).map((c) => ({ label: c.nome, value: c.uuid }));
+      const opcoes = opcoesDaArvore((await $service.listarCategorias()) ?? []);
+      data.categoriaOpcoes = opcoes.categorias;
+      data.servicoOpcoes = opcoes.servicos;
       void carregar();
     });
 
