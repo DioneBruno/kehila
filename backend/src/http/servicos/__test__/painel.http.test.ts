@@ -158,5 +158,13 @@ describe("/servicos/painel: perfil do token", () => {
       await enviarJson("delete", `servicos/${servico.body.data.uuid}`, admin()).expect(200);
       await enviarJson("delete", `grupos/${grupo.body.data.uuid}`, admin()).expect(200);
     });
+
+    test("POST catalogo-base: não admin recebe 403; admin cadastra e a segunda vez não cria nada", async () => {
+      await enviarJson("post", "catalogo-base", lider()).expect(403);
+      const primeira = await enviarJson("post", "catalogo-base", admin()).expect(201);
+      expect(primeira.body.data).toMatchObject({ categorias: 10, grupos: 79, servicos: 294 });
+      const segunda = await enviarJson("post", "catalogo-base", admin()).expect(201);
+      expect(segunda.body.data).toEqual({ categorias: 0, grupos: 0, servicos: 0, existentes: 10 + 79 + 294, ligados: 0 });
+    });
   });
 });

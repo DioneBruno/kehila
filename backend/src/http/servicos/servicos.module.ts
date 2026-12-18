@@ -14,6 +14,7 @@ import {
   IncluirServicoUsecase,
 } from "src/@modules/servicos/arvore/arvore.usecases";
 import { ConfigServicosRepository } from "src/@modules/servicos/config/config.repository";
+import { ImportarCatalogoBaseUsecase } from "src/@modules/servicos/catalogo/catalogoBase.usecase";
 import { DominioMiddleware } from "../middleware/dominio.middleware";
 import { ModuloServicosMiddleware } from "../middleware/modulo.middleware";
 import { JwtAuthMiddleware } from "../middleware/jwtAuth.middleware";
@@ -179,6 +180,11 @@ import {
       useFactory: (repository: ArvoreRepository) => new Usecase(repository),
       inject: [ArvoreRepository],
     })),
+    {
+      provide: ImportarCatalogoBaseUsecase,
+      useFactory: (repository: ArvoreRepository) => new ImportarCatalogoBaseUsecase(repository),
+      inject: [ArvoreRepository],
+    },
     {
       provide: CategoriaImagemUsecase,
       useFactory: (a: ArquivosService) => new CategoriaImagemUsecase(a),

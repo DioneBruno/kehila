@@ -14,6 +14,7 @@ import {
   IncluirGrupoUsecase,
   IncluirServicoUsecase,
 } from "src/@modules/servicos/arvore/arvore.usecases";
+import { ImportarCatalogoBaseUsecase } from "src/@modules/servicos/catalogo/catalogoBase.usecase";
 import { CategoriaImagemUsecase } from "src/@modules/servicos/categorias/categoriaImagem.usecase";
 import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "src/@modules/servicos/planos/planos.usecases";
 import { exigirAdmin } from "../middleware/perfil.middleware";
@@ -52,6 +53,7 @@ export class PainelCadastrosController {
     readonly incluirServico: IncluirServicoUsecase,
     readonly alterarServico: AlterarServicoUsecase,
     readonly deletarServico: DeletarServicoUsecase,
+    readonly importarCatalogoBase: ImportarCatalogoBaseUsecase,
     readonly listarPlanos: ListarPlanosUsecase,
     readonly incluirPlano: IncluirPlanoUsecase,
     readonly alterarPlano: AlterarPlanoUsecase,
@@ -125,6 +127,13 @@ export class PainelCadastrosController {
     exigirAdmin(req);
     await this.deletarServico.execute({ companyUuid: req.companyUuid, uuid });
     return res.status(200).json({ success: true });
+  }
+
+  /** Cadastra o catálogo base (seed-service-catalog.json), só acrescentando o que falta. Só admin. */
+  @Post("catalogo-base")
+  async catalogoBase(@Req() req: Request | any, @Res() res: Response) {
+    exigirAdmin(req);
+    return res.status(201).json({ success: true, data: await this.importarCatalogoBase.execute(req.companyUuid) });
   }
 
   @Get("planos")

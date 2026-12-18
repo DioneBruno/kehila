@@ -1,0 +1,3639 @@
+{
+  "schemaVersion": "1.0.0",
+  "locale": "pt-BR",
+  "metadata": {
+    "source": "Catálogo proposto na conversa, inspirado no GetNinjas Preço Fechado; não é uma extração oficial integral.",
+    "counts": {
+      "categories": 10,
+      "groups": 79,
+      "services": 294
+    }
+  },
+  "categories": [
+    {
+      "id": "e7e6fbf9-47ed-5a6a-bdd4-a294f04f351c",
+      "code": "assistencia-tecnica",
+      "name": "Assistência técnica",
+      "slug": "assistencia-tecnica",
+      "description": "Categoria de serviços: assistência técnica.",
+      "isActive": true,
+      "sortOrder": 1,
+      "groups": [
+        {
+          "id": "4aa6ef1f-e893-516c-9108-b80b268f1cc5",
+          "code": "assistencia-tecnica.assistencia-de-cooktop",
+          "name": "Assistência de cooktop",
+          "slug": "assistencia-de-cooktop",
+          "description": "Grupo de serviços: assistência de cooktop.",
+          "isActive": true,
+          "sortOrder": 1,
+          "services": [
+            {
+              "id": "f22a3bc8-f73a-57c0-b48f-2982baaba5b5",
+              "code": "assistencia-tecnica.assistencia-de-cooktop.conserto-de-cooktop-a-gas",
+              "name": "Conserto de cooktop a gás",
+              "slug": "conserto-de-cooktop-a-gas",
+              "description": "Serviço de conserto de cooktop a gás.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "70e8366f-9879-5dc7-943c-0add29690fa3",
+              "code": "assistencia-tecnica.assistencia-de-cooktop.conserto-de-cooktop-eletrico",
+              "name": "Conserto de cooktop elétrico",
+              "slug": "conserto-de-cooktop-eletrico",
+              "description": "Serviço de conserto de cooktop elétrico.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "44c51bf4-2d8c-5e56-84ea-01b654ae1df8",
+              "code": "assistencia-tecnica.assistencia-de-cooktop.instalacao-de-cooktop",
+              "name": "Instalação de cooktop",
+              "slug": "instalacao-de-cooktop",
+              "description": "Serviço de instalação de cooktop.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "87dc2e36-ee7f-52ae-b360-7c7fb9d86f5b",
+          "code": "assistencia-tecnica.assistencia-de-fogao",
+          "name": "Assistência de fogão",
+          "slug": "assistencia-de-fogao",
+          "description": "Grupo de serviços: assistência de fogão.",
+          "isActive": true,
+          "sortOrder": 2,
+          "services": [
+            {
+              "id": "a7979c3b-7df6-5341-a2bd-995cf39c7f42",
+              "code": "assistencia-tecnica.assistencia-de-fogao.conserto-de-fogao",
+              "name": "Conserto de fogão",
+              "slug": "conserto-de-fogao",
+              "description": "Serviço de conserto de fogão.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "05f04a98-5d45-5a4d-8380-47e49a6e7eb0",
+              "code": "assistencia-tecnica.assistencia-de-fogao.instalacao-de-fogao",
+              "name": "Instalação de fogão",
+              "slug": "instalacao-de-fogao",
+              "description": "Serviço de instalação de fogão.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "62672b01-5c44-524a-b6e9-dc9cdc792b7d",
+              "code": "assistencia-tecnica.assistencia-de-fogao.conversao-de-gas",
+              "name": "Conversão de gás",
+              "slug": "conversao-de-gas",
+              "description": "Serviço de conversão de gás.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "7925f201-3352-5bbe-b450-38eb859768b3",
+          "code": "assistencia-tecnica.assistencia-de-freezer",
+          "name": "Assistência de freezer",
+          "slug": "assistencia-de-freezer",
+          "description": "Grupo de serviços: assistência de freezer.",
+          "isActive": true,
+          "sortOrder": 3,
+          "services": [
+            {
+              "id": "70b0e2f1-d766-5cfd-82cb-d6947087baaf",
+              "code": "assistencia-tecnica.assistencia-de-freezer.conserto-de-freezer",
+              "name": "Conserto de freezer",
+              "slug": "conserto-de-freezer",
+              "description": "Serviço de conserto de freezer.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "d5c4c303-a683-57f4-b392-ab746d87740b",
+              "code": "assistencia-tecnica.assistencia-de-freezer.manutencao-de-congelador",
+              "name": "Manutenção de congelador",
+              "slug": "manutencao-de-congelador",
+              "description": "Serviço de manutenção de congelador.",
+              "isActive": true,
+              "sortOrder": 2
+            }
+          ]
+        },
+        {
+          "id": "0a540d51-c083-53f1-95e0-92cbe4db6f53",
+          "code": "assistencia-tecnica.assistencia-de-frigobar",
+          "name": "Assistência de frigobar",
+          "slug": "assistencia-de-frigobar",
+          "description": "Grupo de serviços: assistência de frigobar.",
+          "isActive": true,
+          "sortOrder": 4,
+          "services": [
+            {
+              "id": "984d4a35-d5d2-5428-85fa-21249bfa8790",
+              "code": "assistencia-tecnica.assistencia-de-frigobar.conserto-de-frigobar",
+              "name": "Conserto de frigobar",
+              "slug": "conserto-de-frigobar",
+              "description": "Serviço de conserto de frigobar.",
+              "isActive": true,
+              "sortOrder": 1
+            }
+          ]
+        },
+        {
+          "id": "7fb99e38-6d55-56d6-b0bc-a4ce85c0fe7d",
+          "code": "assistencia-tecnica.assistencia-de-geladeira",
+          "name": "Assistência de geladeira",
+          "slug": "assistencia-de-geladeira",
+          "description": "Grupo de serviços: assistência de geladeira.",
+          "isActive": true,
+          "sortOrder": 5,
+          "services": [
+            {
+              "id": "f365fae6-46f9-54f0-a6fb-aa31959fb638",
+              "code": "assistencia-tecnica.assistencia-de-geladeira.conserto-de-geladeira-convencional",
+              "name": "Conserto de geladeira convencional",
+              "slug": "conserto-de-geladeira-convencional",
+              "description": "Serviço de conserto de geladeira convencional.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "4d8748ca-5f1d-5c27-aee8-44e22df62c89",
+              "code": "assistencia-tecnica.assistencia-de-geladeira.conserto-de-geladeira-side-by-side",
+              "name": "Conserto de geladeira Side by Side",
+              "slug": "conserto-de-geladeira-side-by-side",
+              "description": "Serviço de conserto de geladeira Side by Side.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "36659c8a-6bd4-5661-8dab-41716d0282ec",
+              "code": "assistencia-tecnica.assistencia-de-geladeira.troca-de-borracha-de-vedacao",
+              "name": "Troca de borracha de vedação",
+              "slug": "troca-de-borracha-de-vedacao",
+              "description": "Serviço de troca de borracha de vedação.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "9614f8c1-6805-5166-9b24-84b1695d87cb",
+          "code": "assistencia-tecnica.assistencia-de-lava-loucas",
+          "name": "Assistência de lava-louças",
+          "slug": "assistencia-de-lava-loucas",
+          "description": "Grupo de serviços: assistência de lava-louças.",
+          "isActive": true,
+          "sortOrder": 6,
+          "services": [
+            {
+              "id": "0004c647-4827-5b79-a6f8-075e624037e1",
+              "code": "assistencia-tecnica.assistencia-de-lava-loucas.conserto-de-lava-loucas",
+              "name": "Conserto de lava-louças",
+              "slug": "conserto-de-lava-loucas",
+              "description": "Serviço de conserto de lava-louças.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "65491833-39c1-5c78-a374-214e5b5becee",
+              "code": "assistencia-tecnica.assistencia-de-lava-loucas.instalacao-de-lava-loucas",
+              "name": "Instalação de lava-louças",
+              "slug": "instalacao-de-lava-loucas",
+              "description": "Serviço de instalação de lava-louças.",
+              "isActive": true,
+              "sortOrder": 2
+            }
+          ]
+        },
+        {
+          "id": "5ccb96b2-cc5e-5abb-b41b-fd8f6a4ee1b8",
+          "code": "assistencia-tecnica.assistencia-de-lavadora-de-roupas",
+          "name": "Assistência de lavadora de roupas",
+          "slug": "assistencia-de-lavadora-de-roupas",
+          "description": "Grupo de serviços: assistência de lavadora de roupas.",
+          "isActive": true,
+          "sortOrder": 7,
+          "services": [
+            {
+              "id": "894ee66f-71de-521e-9db0-18bb232e7450",
+              "code": "assistencia-tecnica.assistencia-de-lavadora-de-roupas.conserto-de-maquina-de-lavar",
+              "name": "Conserto de máquina de lavar",
+              "slug": "conserto-de-maquina-de-lavar",
+              "description": "Serviço de conserto de máquina de lavar.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "6a8219aa-ff3b-5cc7-b3f6-488078b87f81",
+              "code": "assistencia-tecnica.assistencia-de-lavadora-de-roupas.conserto-de-tanquinho",
+              "name": "Conserto de tanquinho",
+              "slug": "conserto-de-tanquinho",
+              "description": "Serviço de conserto de tanquinho.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "c1659dc5-fbab-568f-9908-ddf19595aa81",
+              "code": "assistencia-tecnica.assistencia-de-lavadora-de-roupas.instalacao-de-maquina-de-lavar",
+              "name": "Instalação de máquina de lavar",
+              "slug": "instalacao-de-maquina-de-lavar",
+              "description": "Serviço de instalação de máquina de lavar.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "b77af08b-5863-5213-8130-8dce546971b6",
+          "code": "assistencia-tecnica.assistencia-de-micro-ondas",
+          "name": "Assistência de micro-ondas",
+          "slug": "assistencia-de-micro-ondas",
+          "description": "Grupo de serviços: assistência de micro-ondas.",
+          "isActive": true,
+          "sortOrder": 8,
+          "services": [
+            {
+              "id": "8c2938f9-acb6-58b6-9379-94f3476e61ff",
+              "code": "assistencia-tecnica.assistencia-de-micro-ondas.conserto-de-micro-ondas",
+              "name": "Conserto de micro-ondas",
+              "slug": "conserto-de-micro-ondas",
+              "description": "Serviço de conserto de micro-ondas.",
+              "isActive": true,
+              "sortOrder": 1
+            }
+          ]
+        },
+        {
+          "id": "5c5786f3-e7ff-5ace-801f-fbe08acfe9c3",
+          "code": "assistencia-tecnica.assistencia-de-secadora-de-roupas",
+          "name": "Assistência de secadora de roupas",
+          "slug": "assistencia-de-secadora-de-roupas",
+          "description": "Grupo de serviços: assistência de secadora de roupas.",
+          "isActive": true,
+          "sortOrder": 9,
+          "services": [
+            {
+              "id": "5c1953e7-399c-5f50-a237-89ca17711900",
+              "code": "assistencia-tecnica.assistencia-de-secadora-de-roupas.conserto-de-secadora",
+              "name": "Conserto de secadora",
+              "slug": "conserto-de-secadora",
+              "description": "Serviço de conserto de secadora.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "7646b4f8-8f33-55e6-b07e-e78cd28ccb6f",
+              "code": "assistencia-tecnica.assistencia-de-secadora-de-roupas.instalacao-de-secadora",
+              "name": "Instalação de secadora",
+              "slug": "instalacao-de-secadora",
+              "description": "Serviço de instalação de secadora.",
+              "isActive": true,
+              "sortOrder": 2
+            }
+          ]
+        },
+        {
+          "id": "4f6f2b18-2537-5e94-b3bf-9911df301b37",
+          "code": "assistencia-tecnica.conserto-de-eletrodomesticos",
+          "name": "Conserto de eletrodomésticos",
+          "slug": "conserto-de-eletrodomesticos",
+          "description": "Grupo de serviços: conserto de eletrodomésticos.",
+          "isActive": true,
+          "sortOrder": 10,
+          "services": [
+            {
+              "id": "5f70912f-71f6-5e7f-91c0-e6fb6616a9c0",
+              "code": "assistencia-tecnica.conserto-de-eletrodomesticos.reparo-de-adega-climatizada",
+              "name": "Reparo de adega climatizada",
+              "slug": "reparo-de-adega-climatizada",
+              "description": "Serviço de reparo de adega climatizada.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "f190fd9d-c2fa-5412-939e-6337823651f2",
+              "code": "assistencia-tecnica.conserto-de-eletrodomesticos.conserto-de-forno-eletrico",
+              "name": "Conserto de forno elétrico",
+              "slug": "conserto-de-forno-eletrico",
+              "description": "Serviço de conserto de forno elétrico.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "e8025a40-1d1b-582d-a019-f0b366de0300",
+              "code": "assistencia-tecnica.conserto-de-eletrodomesticos.conserto-de-forno-a-gas",
+              "name": "Conserto de forno a gás",
+              "slug": "conserto-de-forno-a-gas",
+              "description": "Serviço de conserto de forno a gás.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "6d0bd42e-e609-5e08-bcac-504e4e99d106",
+              "code": "assistencia-tecnica.conserto-de-eletrodomesticos.conserto-de-coifa",
+              "name": "Conserto de coifa",
+              "slug": "conserto-de-coifa",
+              "description": "Serviço de conserto de coifa.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "03d1db9c-6ab7-528e-9905-4456bd64e09f",
+              "code": "assistencia-tecnica.conserto-de-eletrodomesticos.conserto-de-depurador",
+              "name": "Conserto de depurador",
+              "slug": "conserto-de-depurador",
+              "description": "Serviço de conserto de depurador.",
+              "isActive": true,
+              "sortOrder": 5
+            }
+          ]
+        },
+        {
+          "id": "821836da-b6e4-5921-a9ed-ee96887b3264",
+          "code": "assistencia-tecnica.instalacao-de-eletrodomesticos",
+          "name": "Instalação de eletrodomésticos",
+          "slug": "instalacao-de-eletrodomesticos",
+          "description": "Grupo de serviços: instalação de eletrodomésticos.",
+          "isActive": true,
+          "sortOrder": 11,
+          "services": [
+            {
+              "id": "12632618-545a-5a71-a992-af4e5e8a2e54",
+              "code": "assistencia-tecnica.instalacao-de-eletrodomesticos.instalacao-de-forno",
+              "name": "Instalação de forno",
+              "slug": "instalacao-de-forno",
+              "description": "Serviço de instalação de forno.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "0ba747f8-b2c7-5503-9134-22657fd9a305",
+              "code": "assistencia-tecnica.instalacao-de-eletrodomesticos.instalacao-de-coifa",
+              "name": "Instalação de coifa",
+              "slug": "instalacao-de-coifa",
+              "description": "Serviço de instalação de coifa.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "fccd8cb7-5f6d-5037-8855-e3c705ae5f59",
+              "code": "assistencia-tecnica.instalacao-de-eletrodomesticos.instalacao-de-depurador",
+              "name": "Instalação de depurador",
+              "slug": "instalacao-de-depurador",
+              "description": "Serviço de instalação de depurador.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "8dd884ad-90c3-59c9-8495-de0b06ec7b4f",
+          "code": "assistencia-tecnica.servicos-eletricos",
+          "name": "Serviços elétricos",
+          "slug": "servicos-eletricos",
+          "description": "Grupo de serviços: serviços elétricos.",
+          "isActive": true,
+          "sortOrder": 12,
+          "services": [
+            {
+              "id": "5ce27a21-a833-56f8-ada4-9aca8815cd56",
+              "code": "assistencia-tecnica.servicos-eletricos.diagnostico-eletrico-de-eletrodomesticos",
+              "name": "Diagnóstico elétrico de eletrodomésticos",
+              "slug": "diagnostico-eletrico-de-eletrodomesticos",
+              "description": "Serviço de diagnóstico elétrico de eletrodomésticos.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "8278fca0-def1-575f-857e-5b8fb5aba638",
+              "code": "assistencia-tecnica.servicos-eletricos.substituicao-de-componentes-eletricos",
+              "name": "Substituição de componentes elétricos",
+              "slug": "substituicao-de-componentes-eletricos",
+              "description": "Serviço de substituição de componentes elétricos.",
+              "isActive": true,
+              "sortOrder": 2
+            }
+          ]
+        },
+        {
+          "id": "f3740faa-8183-5499-a56e-83ff09dcf392",
+          "code": "assistencia-tecnica.ar-condicionado",
+          "name": "Ar-condicionado",
+          "slug": "ar-condicionado",
+          "description": "Grupo de serviços: ar-condicionado.",
+          "isActive": true,
+          "sortOrder": 13,
+          "services": [
+            {
+              "id": "95930c42-e1db-52a7-801f-8eb58158aed0",
+              "code": "assistencia-tecnica.ar-condicionado.instalacao-de-ar-condicionado",
+              "name": "Instalação de ar-condicionado",
+              "slug": "instalacao-de-ar-condicionado",
+              "description": "Serviço de instalação de ar-condicionado.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "919ee4b3-041a-564e-bf17-e3102b826103",
+              "code": "assistencia-tecnica.ar-condicionado.desinstalacao-de-ar-condicionado",
+              "name": "Desinstalação de ar-condicionado",
+              "slug": "desinstalacao-de-ar-condicionado",
+              "description": "Serviço de desinstalação de ar-condicionado.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "55f5b034-21d5-55fb-992d-3d92167ca7b4",
+              "code": "assistencia-tecnica.ar-condicionado.conserto-de-ar-condicionado",
+              "name": "Conserto de ar-condicionado",
+              "slug": "conserto-de-ar-condicionado",
+              "description": "Serviço de conserto de ar-condicionado.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "f622e33c-7c2c-5a12-848f-52ec170b762d",
+              "code": "assistencia-tecnica.ar-condicionado.higienizacao-de-ar-condicionado",
+              "name": "Higienização de ar-condicionado",
+              "slug": "higienizacao-de-ar-condicionado",
+              "description": "Serviço de higienização de ar-condicionado.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "b0754d1d-6b1d-5184-990a-f6025f8e8dda",
+              "code": "assistencia-tecnica.ar-condicionado.manutencao-preventiva-de-ar-condicionado",
+              "name": "Manutenção preventiva de ar-condicionado",
+              "slug": "manutencao-preventiva-de-ar-condicionado",
+              "description": "Serviço de manutenção preventiva de ar-condicionado.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "f103e511-0b1d-502c-a393-f6f25ca4d24d",
+              "code": "assistencia-tecnica.ar-condicionado.recarga-de-gas-de-ar-condicionado",
+              "name": "Recarga de gás de ar-condicionado",
+              "slug": "recarga-de-gas-de-ar-condicionado",
+              "description": "Serviço de recarga de gás de ar-condicionado.",
+              "isActive": true,
+              "sortOrder": 6
+            }
+          ]
+        },
+        {
+          "id": "8a90cf3f-fe06-536d-bf8e-6cdbfebf6e7d",
+          "code": "assistencia-tecnica.televisores",
+          "name": "Televisores",
+          "slug": "televisores",
+          "description": "Grupo de serviços: televisores.",
+          "isActive": true,
+          "sortOrder": 14,
+          "services": [
+            {
+              "id": "53676238-4d41-5f97-9145-f59cfad8fedf",
+              "code": "assistencia-tecnica.televisores.conserto-de-tv-led",
+              "name": "Conserto de TV LED",
+              "slug": "conserto-de-tv-led",
+              "description": "Serviço de conserto de TV LED.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "c7cdd472-d947-548a-a8cc-28a5a838a3b5",
+              "code": "assistencia-tecnica.televisores.conserto-de-smart-tv",
+              "name": "Conserto de Smart TV",
+              "slug": "conserto-de-smart-tv",
+              "description": "Serviço de conserto de Smart TV.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "db53d768-eecd-5b59-9b9d-cc3cd2e63235",
+              "code": "assistencia-tecnica.televisores.configuracao-de-smart-tv",
+              "name": "Configuração de Smart TV",
+              "slug": "configuracao-de-smart-tv",
+              "description": "Serviço de configuração de Smart TV.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "7a9838a5-8d1c-5fcd-aa89-73b57977d666",
+          "code": "assistencia-tecnica.computadores-e-notebooks",
+          "name": "Computadores e notebooks",
+          "slug": "computadores-e-notebooks",
+          "description": "Grupo de serviços: computadores e notebooks.",
+          "isActive": true,
+          "sortOrder": 15,
+          "services": [
+            {
+              "id": "420376d9-08a6-54e9-b86d-c3808e37de4b",
+              "code": "assistencia-tecnica.computadores-e-notebooks.formatacao-de-computador",
+              "name": "Formatação de computador",
+              "slug": "formatacao-de-computador",
+              "description": "Serviço de formatação de computador.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "7e1fc73c-5f1b-5554-ab76-013feb3defa9",
+              "code": "assistencia-tecnica.computadores-e-notebooks.instalacao-de-sistema-operacional",
+              "name": "Instalação de sistema operacional",
+              "slug": "instalacao-de-sistema-operacional",
+              "description": "Serviço de instalação de sistema operacional.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "70853cf6-8f8c-5c5e-97cf-a90643cb1977",
+              "code": "assistencia-tecnica.computadores-e-notebooks.limpeza-interna-de-computador",
+              "name": "Limpeza interna de computador",
+              "slug": "limpeza-interna-de-computador",
+              "description": "Serviço de limpeza interna de computador.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "7e8b3ae2-83f9-523d-aae9-25a73644fecc",
+              "code": "assistencia-tecnica.computadores-e-notebooks.troca-de-memoria",
+              "name": "Troca de memória",
+              "slug": "troca-de-memoria",
+              "description": "Serviço de troca de memória.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "94258c68-2628-517d-8fb2-9f71d9a2bf2d",
+              "code": "assistencia-tecnica.computadores-e-notebooks.instalacao-de-ssd",
+              "name": "Instalação de SSD",
+              "slug": "instalacao-de-ssd",
+              "description": "Serviço de instalação de SSD.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "f9ae2e9c-ce49-542e-9a80-bdc6f49c5ea1",
+              "code": "assistencia-tecnica.computadores-e-notebooks.diagnostico-tecnico-de-computador",
+              "name": "Diagnóstico técnico de computador",
+              "slug": "diagnostico-tecnico-de-computador",
+              "description": "Serviço de diagnóstico técnico de computador.",
+              "isActive": true,
+              "sortOrder": 6
+            }
+          ]
+        },
+        {
+          "id": "272b4cd8-494b-5b80-a816-28b77ca46b9e",
+          "code": "assistencia-tecnica.celulares-e-tablets",
+          "name": "Celulares e tablets",
+          "slug": "celulares-e-tablets",
+          "description": "Grupo de serviços: celulares e tablets.",
+          "isActive": true,
+          "sortOrder": 16,
+          "services": [
+            {
+              "id": "088c9dfc-0beb-51cb-9d35-901e88dd0452",
+              "code": "assistencia-tecnica.celulares-e-tablets.troca-de-tela",
+              "name": "Troca de tela",
+              "slug": "troca-de-tela",
+              "description": "Serviço de troca de tela.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "9bc06d6f-79a4-5d0f-bb64-cc1a02dfee24",
+              "code": "assistencia-tecnica.celulares-e-tablets.troca-de-bateria",
+              "name": "Troca de bateria",
+              "slug": "troca-de-bateria",
+              "description": "Serviço de troca de bateria.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "a5ed6bd6-4578-5f04-874f-322f8e08c8e8",
+              "code": "assistencia-tecnica.celulares-e-tablets.troca-de-conector-de-carga",
+              "name": "Troca de conector de carga",
+              "slug": "troca-de-conector-de-carga",
+              "description": "Serviço de troca de conector de carga.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "2b4ea0c2-a71b-5f3a-be88-454e29349f56",
+              "code": "assistencia-tecnica.celulares-e-tablets.diagnostico-tecnico-de-celular",
+              "name": "Diagnóstico técnico de celular",
+              "slug": "diagnostico-tecnico-de-celular",
+              "description": "Serviço de diagnóstico técnico de celular.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "9a15e902-4946-5b8f-95e6-924c6f3aa843",
+          "code": "assistencia-tecnica.impressoras",
+          "name": "Impressoras",
+          "slug": "impressoras",
+          "description": "Grupo de serviços: impressoras.",
+          "isActive": true,
+          "sortOrder": 17,
+          "services": [
+            {
+              "id": "a29bb662-3079-5b40-bb8c-c15c0e6e77cc",
+              "code": "assistencia-tecnica.impressoras.instalacao-de-impressora",
+              "name": "Instalação de impressora",
+              "slug": "instalacao-de-impressora",
+              "description": "Serviço de instalação de impressora.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "985a2e5f-42ce-5b92-b31f-43a3a0b0f3de",
+              "code": "assistencia-tecnica.impressoras.configuracao-de-impressora",
+              "name": "Configuração de impressora",
+              "slug": "configuracao-de-impressora",
+              "description": "Serviço de configuração de impressora.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "cb058124-4247-5b0a-aef8-3db288dcac26",
+              "code": "assistencia-tecnica.impressoras.limpeza-de-impressora",
+              "name": "Limpeza de impressora",
+              "slug": "limpeza-de-impressora",
+              "description": "Serviço de limpeza de impressora.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "a24c2584-0878-5e28-9963-0b40e462eeb9",
+              "code": "assistencia-tecnica.impressoras.manutencao-de-impressora",
+              "name": "Manutenção de impressora",
+              "slug": "manutencao-de-impressora",
+              "description": "Serviço de manutenção de impressora.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "f27e53c9-9b58-58a4-b2e5-e5587b6378dc",
+          "code": "assistencia-tecnica.purificadores-de-agua",
+          "name": "Purificadores de água",
+          "slug": "purificadores-de-agua",
+          "description": "Grupo de serviços: purificadores de água.",
+          "isActive": true,
+          "sortOrder": 18,
+          "services": [
+            {
+              "id": "33a14e55-37b4-5d2a-afd5-082cdf56195f",
+              "code": "assistencia-tecnica.purificadores-de-agua.instalacao-de-purificador",
+              "name": "Instalação de purificador",
+              "slug": "instalacao-de-purificador",
+              "description": "Serviço de instalação de purificador.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "abe39515-1f7b-51c6-96d1-84c96be26f89",
+              "code": "assistencia-tecnica.purificadores-de-agua.troca-de-filtro",
+              "name": "Troca de filtro",
+              "slug": "troca-de-filtro",
+              "description": "Serviço de troca de filtro.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "ea43b4f9-ee4d-51a1-be00-0abca7945147",
+              "code": "assistencia-tecnica.purificadores-de-agua.higienizacao-de-purificador",
+              "name": "Higienização de purificador",
+              "slug": "higienizacao-de-purificador",
+              "description": "Serviço de higienização de purificador.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "eca7452b-559b-5fce-ab1a-d8de3bcbc2ae",
+              "code": "assistencia-tecnica.purificadores-de-agua.conserto-de-purificador",
+              "name": "Conserto de purificador",
+              "slug": "conserto-de-purificador",
+              "description": "Serviço de conserto de purificador.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "3dae8b41-32be-5413-a417-aad2abcb911c",
+          "code": "assistencia-tecnica.pequenos-eletrodomesticos",
+          "name": "Pequenos eletrodomésticos",
+          "slug": "pequenos-eletrodomesticos",
+          "description": "Grupo de serviços: pequenos eletrodomésticos.",
+          "isActive": true,
+          "sortOrder": 19,
+          "services": [
+            {
+              "id": "b56aea6f-d347-50f3-8d2f-5ff6d7f2b88e",
+              "code": "assistencia-tecnica.pequenos-eletrodomesticos.conserto-de-ventilador",
+              "name": "Conserto de ventilador",
+              "slug": "conserto-de-ventilador",
+              "description": "Serviço de conserto de ventilador.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "3304821e-4eec-53f8-9e85-62cb63691606",
+              "code": "assistencia-tecnica.pequenos-eletrodomesticos.conserto-de-air-fryer",
+              "name": "Conserto de air fryer",
+              "slug": "conserto-de-air-fryer",
+              "description": "Serviço de conserto de air fryer.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "2a971caa-3553-5f36-a293-765c90b21017",
+              "code": "assistencia-tecnica.pequenos-eletrodomesticos.conserto-de-aspirador",
+              "name": "Conserto de aspirador",
+              "slug": "conserto-de-aspirador",
+              "description": "Serviço de conserto de aspirador.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "51d9e9bf-132b-5b82-9d3a-05c0e98f8423",
+              "code": "assistencia-tecnica.pequenos-eletrodomesticos.conserto-de-liquidificador",
+              "name": "Conserto de liquidificador",
+              "slug": "conserto-de-liquidificador",
+              "description": "Serviço de conserto de liquidificador.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "73d3cd88-8ccc-535a-9f7b-ee6c28323db0",
+              "code": "assistencia-tecnica.pequenos-eletrodomesticos.conserto-de-cafeteira",
+              "name": "Conserto de cafeteira",
+              "slug": "conserto-de-cafeteira",
+              "description": "Serviço de conserto de cafeteira.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "9f650d4f-05e8-53a3-8f17-0ba0d1c31181",
+              "code": "assistencia-tecnica.pequenos-eletrodomesticos.conserto-de-batedeira",
+              "name": "Conserto de batedeira",
+              "slug": "conserto-de-batedeira",
+              "description": "Serviço de conserto de batedeira.",
+              "isActive": true,
+              "sortOrder": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "0ae6a003-e586-525a-93ba-5bb92d407c03",
+      "code": "reformas-e-reparos",
+      "name": "Reformas e reparos",
+      "slug": "reformas-e-reparos",
+      "description": "Categoria de serviços: reformas e reparos.",
+      "isActive": true,
+      "sortOrder": 2,
+      "groups": [
+        {
+          "id": "a9d058d9-7a97-53a9-975a-45c80ca234a3",
+          "code": "reformas-e-reparos.chaves-e-fechaduras",
+          "name": "Chaves e fechaduras",
+          "slug": "chaves-e-fechaduras",
+          "description": "Grupo de serviços: chaves e fechaduras.",
+          "isActive": true,
+          "sortOrder": 1,
+          "services": [
+            {
+              "id": "f2a363f1-721e-5c30-ac76-dd56acb4f193",
+              "code": "reformas-e-reparos.chaves-e-fechaduras.abertura-de-fechadura-convencional",
+              "name": "Abertura de fechadura convencional",
+              "slug": "abertura-de-fechadura-convencional",
+              "description": "Serviço de abertura de fechadura convencional.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "56706906-ec78-578a-8169-b3b1d523fc4a",
+              "code": "reformas-e-reparos.chaves-e-fechaduras.abertura-de-fechadura-tetra",
+              "name": "Abertura de fechadura tetra",
+              "slug": "abertura-de-fechadura-tetra",
+              "description": "Serviço de abertura de fechadura tetra.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "04e828e5-ddfb-526e-ad3f-02417e30d5e7",
+              "code": "reformas-e-reparos.chaves-e-fechaduras.instalacao-de-fechadura",
+              "name": "Instalação de fechadura",
+              "slug": "instalacao-de-fechadura",
+              "description": "Serviço de instalação de fechadura.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "ddef24a7-36be-593f-9373-efa751b159e9",
+              "code": "reformas-e-reparos.chaves-e-fechaduras.troca-de-fechadura",
+              "name": "Troca de fechadura",
+              "slug": "troca-de-fechadura",
+              "description": "Serviço de troca de fechadura.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "b10607ba-ff55-5fd8-bdcb-1996281add6b",
+              "code": "reformas-e-reparos.chaves-e-fechaduras.instalacao-de-fechadura-digital",
+              "name": "Instalação de fechadura digital",
+              "slug": "instalacao-de-fechadura-digital",
+              "description": "Serviço de instalação de fechadura digital.",
+              "isActive": true,
+              "sortOrder": 5
+            }
+          ]
+        },
+        {
+          "id": "dc8624dd-e98b-5a0a-b4f4-90554a0fcfaa",
+          "code": "reformas-e-reparos.chuveiros",
+          "name": "Chuveiros",
+          "slug": "chuveiros",
+          "description": "Grupo de serviços: chuveiros.",
+          "isActive": true,
+          "sortOrder": 2,
+          "services": [
+            {
+              "id": "b7e6f360-a52a-5a86-92f2-aa1c6952845d",
+              "code": "reformas-e-reparos.chuveiros.instalacao-de-chuveiro-eletrico",
+              "name": "Instalação de chuveiro elétrico",
+              "slug": "instalacao-de-chuveiro-eletrico",
+              "description": "Serviço de instalação de chuveiro elétrico.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "3ece56cb-c668-5fcb-8e82-c4716cd19df9",
+              "code": "reformas-e-reparos.chuveiros.conserto-de-chuveiro",
+              "name": "Conserto de chuveiro",
+              "slug": "conserto-de-chuveiro",
+              "description": "Serviço de conserto de chuveiro.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "40aab624-7d23-5a85-9563-bdf6dd5f5f0d",
+              "code": "reformas-e-reparos.chuveiros.troca-de-resistencia",
+              "name": "Troca de resistência",
+              "slug": "troca-de-resistencia",
+              "description": "Serviço de troca de resistência.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "27ee3063-8a4a-5e8e-bd21-64807e1f5864",
+              "code": "reformas-e-reparos.chuveiros.substituicao-de-chuveiro",
+              "name": "Substituição de chuveiro",
+              "slug": "substituicao-de-chuveiro",
+              "description": "Serviço de substituição de chuveiro.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "d0e3351d-0b22-53b0-873b-17d27559539f",
+          "code": "reformas-e-reparos.duchas-higienicas",
+          "name": "Duchas higiênicas",
+          "slug": "duchas-higienicas",
+          "description": "Grupo de serviços: duchas higiênicas.",
+          "isActive": true,
+          "sortOrder": 3,
+          "services": [
+            {
+              "id": "d62476e2-26d3-5475-8210-2c7e0a5f2713",
+              "code": "reformas-e-reparos.duchas-higienicas.instalacao-de-ducha-higienica",
+              "name": "Instalação de ducha higiênica",
+              "slug": "instalacao-de-ducha-higienica",
+              "description": "Serviço de instalação de ducha higiênica.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "c5a2fe35-2ce0-57b8-bba8-6baac4caf4bd",
+              "code": "reformas-e-reparos.duchas-higienicas.substituicao-de-ducha-higienica",
+              "name": "Substituição de ducha higiênica",
+              "slug": "substituicao-de-ducha-higienica",
+              "description": "Serviço de substituição de ducha higiênica.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "894ed15f-1e32-542c-adec-b182e118b0a5",
+              "code": "reformas-e-reparos.duchas-higienicas.reparo-de-vazamento-em-ducha",
+              "name": "Reparo de vazamento em ducha",
+              "slug": "reparo-de-vazamento-em-ducha",
+              "description": "Serviço de reparo de vazamento em ducha.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "599d2d19-c573-58c9-8ced-87cf8f3d019e",
+          "code": "reformas-e-reparos.instalacao-e-fixacao",
+          "name": "Instalação e fixação",
+          "slug": "instalacao-e-fixacao",
+          "description": "Grupo de serviços: instalação e fixação.",
+          "isActive": true,
+          "sortOrder": 4,
+          "services": [
+            {
+              "id": "62ca6c4a-1cb4-5d3c-98f6-5f58b4641ee2",
+              "code": "reformas-e-reparos.instalacao-e-fixacao.fixacao-de-espelhos",
+              "name": "Fixação de espelhos",
+              "slug": "fixacao-de-espelhos",
+              "description": "Serviço de fixação de espelhos.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "aa4acb25-82d3-576b-aa24-d93d9df81520",
+              "code": "reformas-e-reparos.instalacao-e-fixacao.instalacao-de-acessorios-de-cozinha",
+              "name": "Instalação de acessórios de cozinha",
+              "slug": "instalacao-de-acessorios-de-cozinha",
+              "description": "Serviço de instalação de acessórios de cozinha.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "947a4d06-46a2-5566-9b50-086cd64a24e0",
+              "code": "reformas-e-reparos.instalacao-e-fixacao.instalacao-de-acessorios-de-banheiro",
+              "name": "Instalação de acessórios de banheiro",
+              "slug": "instalacao-de-acessorios-de-banheiro",
+              "description": "Serviço de instalação de acessórios de banheiro.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "3c64717b-c48b-5c0f-801b-84b698556190",
+              "code": "reformas-e-reparos.instalacao-e-fixacao.instalacao-de-barras-de-apoio",
+              "name": "Instalação de barras de apoio",
+              "slug": "instalacao-de-barras-de-apoio",
+              "description": "Serviço de instalação de barras de apoio.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "c170fab9-d52e-55f5-a8f0-0e85339db836",
+              "code": "reformas-e-reparos.instalacao-e-fixacao.fixacao-de-quadros",
+              "name": "Fixação de quadros",
+              "slug": "fixacao-de-quadros",
+              "description": "Serviço de fixação de quadros.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "ba8694f0-3bfe-5a39-9a35-4314f2788025",
+              "code": "reformas-e-reparos.instalacao-e-fixacao.instalacao-de-prateleiras",
+              "name": "Instalação de prateleiras",
+              "slug": "instalacao-de-prateleiras",
+              "description": "Serviço de instalação de prateleiras.",
+              "isActive": true,
+              "sortOrder": 6
+            },
+            {
+              "id": "925f8ed5-95a9-5890-a872-294d73b6c205",
+              "code": "reformas-e-reparos.instalacao-e-fixacao.instalacao-de-varais",
+              "name": "Instalação de varais",
+              "slug": "instalacao-de-varais",
+              "description": "Serviço de instalação de varais.",
+              "isActive": true,
+              "sortOrder": 7
+            },
+            {
+              "id": "3361507a-29e1-5126-85fa-e296ba5cb22d",
+              "code": "reformas-e-reparos.instalacao-e-fixacao.instalacao-de-cortinas",
+              "name": "Instalação de cortinas",
+              "slug": "instalacao-de-cortinas",
+              "description": "Serviço de instalação de cortinas.",
+              "isActive": true,
+              "sortOrder": 8
+            },
+            {
+              "id": "dec104be-fd31-54cd-abc0-8300bd30f4fd",
+              "code": "reformas-e-reparos.instalacao-e-fixacao.instalacao-de-persianas",
+              "name": "Instalação de persianas",
+              "slug": "instalacao-de-persianas",
+              "description": "Serviço de instalação de persianas.",
+              "isActive": true,
+              "sortOrder": 9
+            },
+            {
+              "id": "102ab360-c63e-5fb2-afc5-8a744ae727d8",
+              "code": "reformas-e-reparos.instalacao-e-fixacao.instalacao-de-suporte-de-tv",
+              "name": "Instalação de suporte de TV",
+              "slug": "instalacao-de-suporte-de-tv",
+              "description": "Serviço de instalação de suporte de TV.",
+              "isActive": true,
+              "sortOrder": 10
+            }
+          ]
+        },
+        {
+          "id": "b5131d88-1297-52ca-8c54-360f916680ba",
+          "code": "reformas-e-reparos.lampadas-e-luminarias",
+          "name": "Lâmpadas e luminárias",
+          "slug": "lampadas-e-luminarias",
+          "description": "Grupo de serviços: lâmpadas e luminárias.",
+          "isActive": true,
+          "sortOrder": 5,
+          "services": [
+            {
+              "id": "d3e188e1-3fcf-5e9e-9528-fb7b516220f0",
+              "code": "reformas-e-reparos.lampadas-e-luminarias.troca-de-lampada",
+              "name": "Troca de lâmpada",
+              "slug": "troca-de-lampada",
+              "description": "Serviço de troca de lâmpada.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "dcbd477d-af97-51ce-b40f-3174027df338",
+              "code": "reformas-e-reparos.lampadas-e-luminarias.instalacao-de-luminaria",
+              "name": "Instalação de luminária",
+              "slug": "instalacao-de-luminaria",
+              "description": "Serviço de instalação de luminária.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "8acd2267-187c-5fc5-ac6e-d6dcb6704be4",
+              "code": "reformas-e-reparos.lampadas-e-luminarias.instalacao-de-lustre",
+              "name": "Instalação de lustre",
+              "slug": "instalacao-de-lustre",
+              "description": "Serviço de instalação de lustre.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "e5b598e2-7409-55b4-81fc-f995335f7d11",
+              "code": "reformas-e-reparos.lampadas-e-luminarias.instalacao-de-plafon",
+              "name": "Instalação de plafon",
+              "slug": "instalacao-de-plafon",
+              "description": "Serviço de instalação de plafon.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "7f825315-92f3-542b-93c5-3a0d66fc2b9f",
+              "code": "reformas-e-reparos.lampadas-e-luminarias.instalacao-de-fita-led",
+              "name": "Instalação de fita LED",
+              "slug": "instalacao-de-fita-led",
+              "description": "Serviço de instalação de fita LED.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "70251f8a-d79f-54e1-aaf1-bb1f32de8701",
+              "code": "reformas-e-reparos.lampadas-e-luminarias.instalacao-de-spot",
+              "name": "Instalação de spot",
+              "slug": "instalacao-de-spot",
+              "description": "Serviço de instalação de spot.",
+              "isActive": true,
+              "sortOrder": 6
+            }
+          ]
+        },
+        {
+          "id": "1ac62458-3ef8-5c3a-b4fc-54ed0d20212d",
+          "code": "reformas-e-reparos.servicos-eletricos",
+          "name": "Serviços elétricos",
+          "slug": "servicos-eletricos",
+          "description": "Grupo de serviços: serviços elétricos.",
+          "isActive": true,
+          "sortOrder": 6,
+          "services": [
+            {
+              "id": "efc4bad7-a290-5d49-b92e-d95753b7fda8",
+              "code": "reformas-e-reparos.servicos-eletricos.instalacao-de-tomada",
+              "name": "Instalação de tomada",
+              "slug": "instalacao-de-tomada",
+              "description": "Serviço de instalação de tomada.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "319772a5-2d30-5d64-a91f-ca74bb15d8fb",
+              "code": "reformas-e-reparos.servicos-eletricos.troca-de-tomada",
+              "name": "Troca de tomada",
+              "slug": "troca-de-tomada",
+              "description": "Serviço de troca de tomada.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "6e2a0b21-6b1c-530a-a324-1e2e74746ff7",
+              "code": "reformas-e-reparos.servicos-eletricos.instalacao-de-interruptor",
+              "name": "Instalação de interruptor",
+              "slug": "instalacao-de-interruptor",
+              "description": "Serviço de instalação de interruptor.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "2b101b3f-8b75-5fa3-8f1a-3df025d48ac3",
+              "code": "reformas-e-reparos.servicos-eletricos.troca-de-interruptor",
+              "name": "Troca de interruptor",
+              "slug": "troca-de-interruptor",
+              "description": "Serviço de troca de interruptor.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "56ee2949-3f7c-53b7-8ba9-8066cecf1e80",
+              "code": "reformas-e-reparos.servicos-eletricos.troca-de-disjuntor",
+              "name": "Troca de disjuntor",
+              "slug": "troca-de-disjuntor",
+              "description": "Serviço de troca de disjuntor.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "99cd0284-58cb-5d86-96ef-f4a475cb7a6d",
+              "code": "reformas-e-reparos.servicos-eletricos.instalacao-de-ventilador-de-teto",
+              "name": "Instalação de ventilador de teto",
+              "slug": "instalacao-de-ventilador-de-teto",
+              "description": "Serviço de instalação de ventilador de teto.",
+              "isActive": true,
+              "sortOrder": 6
+            },
+            {
+              "id": "f5dbae62-3d5a-5d6f-be36-95dbafb00f69",
+              "code": "reformas-e-reparos.servicos-eletricos.instalacao-de-campainha",
+              "name": "Instalação de campainha",
+              "slug": "instalacao-de-campainha",
+              "description": "Serviço de instalação de campainha.",
+              "isActive": true,
+              "sortOrder": 7
+            },
+            {
+              "id": "9c626a63-db62-513e-b883-cacb08689adf",
+              "code": "reformas-e-reparos.servicos-eletricos.diagnostico-eletrico",
+              "name": "Diagnóstico elétrico",
+              "slug": "diagnostico-eletrico",
+              "description": "Serviço de diagnóstico elétrico.",
+              "isActive": true,
+              "sortOrder": 8
+            }
+          ]
+        },
+        {
+          "id": "554286b8-1c51-5a3e-a73f-19a21557c98e",
+          "code": "reformas-e-reparos.servicos-hidraulicos",
+          "name": "Serviços hidráulicos",
+          "slug": "servicos-hidraulicos",
+          "description": "Grupo de serviços: serviços hidráulicos.",
+          "isActive": true,
+          "sortOrder": 7,
+          "services": [
+            {
+              "id": "affa672c-9ad7-50ed-ab1b-0b04a60fd162",
+              "code": "reformas-e-reparos.servicos-hidraulicos.instalacao-de-torneira",
+              "name": "Instalação de torneira",
+              "slug": "instalacao-de-torneira",
+              "description": "Serviço de instalação de torneira.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "f65560ec-57e7-593b-a60e-73834a316d80",
+              "code": "reformas-e-reparos.servicos-hidraulicos.troca-de-torneira",
+              "name": "Troca de torneira",
+              "slug": "troca-de-torneira",
+              "description": "Serviço de troca de torneira.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "3b56f6f5-4063-544c-824c-30a49375759f",
+              "code": "reformas-e-reparos.servicos-hidraulicos.reparo-de-vazamento-em-torneira",
+              "name": "Reparo de vazamento em torneira",
+              "slug": "reparo-de-vazamento-em-torneira",
+              "description": "Serviço de reparo de vazamento em torneira.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "4cd6a78c-8332-56b0-a4c6-bfaa8faa3ce6",
+              "code": "reformas-e-reparos.servicos-hidraulicos.reparo-de-boia-de-caixa-d-agua",
+              "name": "Reparo de boia de caixa-d'água",
+              "slug": "reparo-de-boia-de-caixa-d-agua",
+              "description": "Serviço de reparo de boia de caixa-d'água.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "c4e71dc1-e76a-5719-8083-6f1c714fcc32",
+              "code": "reformas-e-reparos.servicos-hidraulicos.reparo-de-vazamento-em-vaso-sanitario",
+              "name": "Reparo de vazamento em vaso sanitário",
+              "slug": "reparo-de-vazamento-em-vaso-sanitario",
+              "description": "Serviço de reparo de vazamento em vaso sanitário.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "37ebd93c-bdfc-5211-bd2c-dcda1c29b007",
+              "code": "reformas-e-reparos.servicos-hidraulicos.troca-de-sifao",
+              "name": "Troca de sifão",
+              "slug": "troca-de-sifao",
+              "description": "Serviço de troca de sifão.",
+              "isActive": true,
+              "sortOrder": 6
+            },
+            {
+              "id": "32b36684-ed8e-561a-bef4-2bde57007d8c",
+              "code": "reformas-e-reparos.servicos-hidraulicos.instalacao-de-pia",
+              "name": "Instalação de pia",
+              "slug": "instalacao-de-pia",
+              "description": "Serviço de instalação de pia.",
+              "isActive": true,
+              "sortOrder": 7
+            },
+            {
+              "id": "4d67baaa-bffd-5945-9250-c329414fb8d8",
+              "code": "reformas-e-reparos.servicos-hidraulicos.instalacao-de-vaso-sanitario",
+              "name": "Instalação de vaso sanitário",
+              "slug": "instalacao-de-vaso-sanitario",
+              "description": "Serviço de instalação de vaso sanitário.",
+              "isActive": true,
+              "sortOrder": 8
+            },
+            {
+              "id": "a8fdb3fc-3db9-5305-a773-c5bb5e456e15",
+              "code": "reformas-e-reparos.servicos-hidraulicos.reparo-de-descarga",
+              "name": "Reparo de descarga",
+              "slug": "reparo-de-descarga",
+              "description": "Serviço de reparo de descarga.",
+              "isActive": true,
+              "sortOrder": 9
+            }
+          ]
+        },
+        {
+          "id": "886183bb-c782-5f40-ad9d-823db60000f7",
+          "code": "reformas-e-reparos.montagem-de-moveis",
+          "name": "Montagem de móveis",
+          "slug": "montagem-de-moveis",
+          "description": "Grupo de serviços: montagem de móveis.",
+          "isActive": true,
+          "sortOrder": 8,
+          "services": [
+            {
+              "id": "cf91413c-313f-59a9-9e64-5616d1b2b921",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-guarda-roupa",
+              "name": "Montagem de guarda-roupa",
+              "slug": "montagem-de-guarda-roupa",
+              "description": "Serviço de montagem de guarda-roupa.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "ace0aff1-1cb9-530e-9e1e-98bb72249d34",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-cama",
+              "name": "Montagem de cama",
+              "slug": "montagem-de-cama",
+              "description": "Serviço de montagem de cama.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "568f217a-a4a5-5e93-8dbe-1ee6c50ffca7",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-comoda",
+              "name": "Montagem de cômoda",
+              "slug": "montagem-de-comoda",
+              "description": "Serviço de montagem de cômoda.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "8d31419b-bc35-5cfa-afac-57d78518cbd7",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-berco",
+              "name": "Montagem de berço",
+              "slug": "montagem-de-berco",
+              "description": "Serviço de montagem de berço.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "6e5dcc61-c818-59ce-8cee-4a0b95a91187",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-escrivaninha",
+              "name": "Montagem de escrivaninha",
+              "slug": "montagem-de-escrivaninha",
+              "description": "Serviço de montagem de escrivaninha.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "3554014e-df0c-5ed9-8db5-3a4564a7730c",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-mesa",
+              "name": "Montagem de mesa",
+              "slug": "montagem-de-mesa",
+              "description": "Serviço de montagem de mesa.",
+              "isActive": true,
+              "sortOrder": 6
+            },
+            {
+              "id": "87e3fac3-98aa-52d0-99a9-39b3f5bd586e",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-cadeira",
+              "name": "Montagem de cadeira",
+              "slug": "montagem-de-cadeira",
+              "description": "Serviço de montagem de cadeira.",
+              "isActive": true,
+              "sortOrder": 7
+            },
+            {
+              "id": "c8c2ec89-3c58-507d-9044-3b713fb78b6e",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-estante",
+              "name": "Montagem de estante",
+              "slug": "montagem-de-estante",
+              "description": "Serviço de montagem de estante.",
+              "isActive": true,
+              "sortOrder": 8
+            },
+            {
+              "id": "9adfd58e-fc7a-564d-9865-3beb4eea4628",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-rack",
+              "name": "Montagem de rack",
+              "slug": "montagem-de-rack",
+              "description": "Serviço de montagem de rack.",
+              "isActive": true,
+              "sortOrder": 9
+            },
+            {
+              "id": "7923ca61-7bad-5f4f-8376-2748c64010c6",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-painel-de-tv",
+              "name": "Montagem de painel de TV",
+              "slug": "montagem-de-painel-de-tv",
+              "description": "Serviço de montagem de painel de TV.",
+              "isActive": true,
+              "sortOrder": 10
+            },
+            {
+              "id": "3e48bb4e-0712-5d07-b8e4-fb5343d2c735",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-armario-de-cozinha",
+              "name": "Montagem de armário de cozinha",
+              "slug": "montagem-de-armario-de-cozinha",
+              "description": "Serviço de montagem de armário de cozinha.",
+              "isActive": true,
+              "sortOrder": 11
+            },
+            {
+              "id": "0006dcb5-610f-5b98-af1c-09d30f8c6cc8",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-sapateira",
+              "name": "Montagem de sapateira",
+              "slug": "montagem-de-sapateira",
+              "description": "Serviço de montagem de sapateira.",
+              "isActive": true,
+              "sortOrder": 12
+            },
+            {
+              "id": "e78b8ce0-d426-5f28-ae5b-1f7b622478c5",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-balcao",
+              "name": "Montagem de balcão",
+              "slug": "montagem-de-balcao",
+              "description": "Serviço de montagem de balcão.",
+              "isActive": true,
+              "sortOrder": 13
+            },
+            {
+              "id": "a46eb111-3ce0-522a-bd01-e9791a3898d2",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-penteadeira",
+              "name": "Montagem de penteadeira",
+              "slug": "montagem-de-penteadeira",
+              "description": "Serviço de montagem de penteadeira.",
+              "isActive": true,
+              "sortOrder": 14
+            },
+            {
+              "id": "8e8048be-efd7-5796-aa5b-1dbe3d1dc366",
+              "code": "reformas-e-reparos.montagem-de-moveis.montagem-de-cristaleira",
+              "name": "Montagem de cristaleira",
+              "slug": "montagem-de-cristaleira",
+              "description": "Serviço de montagem de cristaleira.",
+              "isActive": true,
+              "sortOrder": 15
+            },
+            {
+              "id": "3ad251be-fe86-5b2d-b41e-ff156e8143ac",
+              "code": "reformas-e-reparos.montagem-de-moveis.desmontagem-de-moveis",
+              "name": "Desmontagem de móveis",
+              "slug": "desmontagem-de-moveis",
+              "description": "Serviço de desmontagem de móveis.",
+              "isActive": true,
+              "sortOrder": 16
+            }
+          ]
+        },
+        {
+          "id": "00b2196e-bac1-514a-8c38-aac1bc6db840",
+          "code": "reformas-e-reparos.pintura",
+          "name": "Pintura",
+          "slug": "pintura",
+          "description": "Grupo de serviços: pintura.",
+          "isActive": true,
+          "sortOrder": 9,
+          "services": [
+            {
+              "id": "e5491c81-95a5-5881-9f90-2e6e6cc11223",
+              "code": "reformas-e-reparos.pintura.pintura-de-parede",
+              "name": "Pintura de parede",
+              "slug": "pintura-de-parede",
+              "description": "Serviço de pintura de parede.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "96406f3e-12c5-58c1-b264-6458f78399d0",
+              "code": "reformas-e-reparos.pintura.pintura-de-teto",
+              "name": "Pintura de teto",
+              "slug": "pintura-de-teto",
+              "description": "Serviço de pintura de teto.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "1d8ee533-f8b3-5e8e-b0ff-de89166e6dd5",
+              "code": "reformas-e-reparos.pintura.pintura-de-porta",
+              "name": "Pintura de porta",
+              "slug": "pintura-de-porta",
+              "description": "Serviço de pintura de porta.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "a97865c8-9ecf-5a4b-a382-81b231a4053b",
+              "code": "reformas-e-reparos.pintura.pintura-de-portao",
+              "name": "Pintura de portão",
+              "slug": "pintura-de-portao",
+              "description": "Serviço de pintura de portão.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "14a985df-c9f9-5a8d-920b-b8074c358848",
+              "code": "reformas-e-reparos.pintura.pintura-de-fachada",
+              "name": "Pintura de fachada",
+              "slug": "pintura-de-fachada",
+              "description": "Serviço de pintura de fachada.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "61bec900-6f20-5e5b-8c41-cf14c29dceb1",
+              "code": "reformas-e-reparos.pintura.aplicacao-de-textura",
+              "name": "Aplicação de textura",
+              "slug": "aplicacao-de-textura",
+              "description": "Serviço de aplicação de textura.",
+              "isActive": true,
+              "sortOrder": 6
+            }
+          ]
+        },
+        {
+          "id": "fffb4b38-fede-55bd-aa60-5338b03cf3b3",
+          "code": "reformas-e-reparos.alvenaria",
+          "name": "Alvenaria",
+          "slug": "alvenaria",
+          "description": "Grupo de serviços: alvenaria.",
+          "isActive": true,
+          "sortOrder": 10,
+          "services": [
+            {
+              "id": "679b0b2c-ec9f-554d-93a6-8d32afff2a28",
+              "code": "reformas-e-reparos.alvenaria.reparo-de-parede",
+              "name": "Reparo de parede",
+              "slug": "reparo-de-parede",
+              "description": "Serviço de reparo de parede.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "1b53da8d-af0e-54b3-b5e7-6ab7de1f65a8",
+              "code": "reformas-e-reparos.alvenaria.fechamento-de-buracos",
+              "name": "Fechamento de buracos",
+              "slug": "fechamento-de-buracos",
+              "description": "Serviço de fechamento de buracos.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "c621d7c9-b6e8-5a82-a48a-e05d5176aa7c",
+              "code": "reformas-e-reparos.alvenaria.construcao-de-parede",
+              "name": "Construção de parede",
+              "slug": "construcao-de-parede",
+              "description": "Serviço de construção de parede.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "65924e6b-84d4-5932-a45f-fcdd2c9495cc",
+              "code": "reformas-e-reparos.alvenaria.reparo-de-reboco",
+              "name": "Reparo de reboco",
+              "slug": "reparo-de-reboco",
+              "description": "Serviço de reparo de reboco.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "79fc7eba-a127-5f00-bffa-012dfbd325b4",
+          "code": "reformas-e-reparos.pisos-e-revestimentos",
+          "name": "Pisos e revestimentos",
+          "slug": "pisos-e-revestimentos",
+          "description": "Grupo de serviços: pisos e revestimentos.",
+          "isActive": true,
+          "sortOrder": 11,
+          "services": [
+            {
+              "id": "832c4537-5d92-588e-8653-3ca3985bf387",
+              "code": "reformas-e-reparos.pisos-e-revestimentos.instalacao-de-piso-ceramico",
+              "name": "Instalação de piso cerâmico",
+              "slug": "instalacao-de-piso-ceramico",
+              "description": "Serviço de instalação de piso cerâmico.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "22b6db14-0d36-5525-b564-624fd0d684a2",
+              "code": "reformas-e-reparos.pisos-e-revestimentos.instalacao-de-porcelanato",
+              "name": "Instalação de porcelanato",
+              "slug": "instalacao-de-porcelanato",
+              "description": "Serviço de instalação de porcelanato.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "d60c1e59-c505-5906-8d2f-43aa34e3c2f7",
+              "code": "reformas-e-reparos.pisos-e-revestimentos.instalacao-de-piso-vinilico",
+              "name": "Instalação de piso vinílico",
+              "slug": "instalacao-de-piso-vinilico",
+              "description": "Serviço de instalação de piso vinílico.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "6d73d70e-ac40-54bc-9dc8-41eeda825d90",
+              "code": "reformas-e-reparos.pisos-e-revestimentos.instalacao-de-piso-laminado",
+              "name": "Instalação de piso laminado",
+              "slug": "instalacao-de-piso-laminado",
+              "description": "Serviço de instalação de piso laminado.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "4f209d67-3d9b-5b56-a262-86db227b94e4",
+              "code": "reformas-e-reparos.pisos-e-revestimentos.instalacao-de-rodape",
+              "name": "Instalação de rodapé",
+              "slug": "instalacao-de-rodape",
+              "description": "Serviço de instalação de rodapé.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "fd4f19cd-dcb5-5b82-8651-b381cb5e88df",
+              "code": "reformas-e-reparos.pisos-e-revestimentos.troca-de-rejunte",
+              "name": "Troca de rejunte",
+              "slug": "troca-de-rejunte",
+              "description": "Serviço de troca de rejunte.",
+              "isActive": true,
+              "sortOrder": 6
+            }
+          ]
+        },
+        {
+          "id": "6161f82b-dc88-51b3-8866-de636916f0fe",
+          "code": "reformas-e-reparos.portas-e-janelas",
+          "name": "Portas e janelas",
+          "slug": "portas-e-janelas",
+          "description": "Grupo de serviços: portas e janelas.",
+          "isActive": true,
+          "sortOrder": 12,
+          "services": [
+            {
+              "id": "afe5772a-650a-5cfe-978c-5c73e105f27e",
+              "code": "reformas-e-reparos.portas-e-janelas.instalacao-de-porta",
+              "name": "Instalação de porta",
+              "slug": "instalacao-de-porta",
+              "description": "Serviço de instalação de porta.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "860b5405-3314-5631-8c1f-ce6f8525c445",
+              "code": "reformas-e-reparos.portas-e-janelas.regulagem-de-porta",
+              "name": "Regulagem de porta",
+              "slug": "regulagem-de-porta",
+              "description": "Serviço de regulagem de porta.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "9d9d54ba-512a-54a6-a262-7f9a72911a73",
+              "code": "reformas-e-reparos.portas-e-janelas.troca-de-dobradica",
+              "name": "Troca de dobradiça",
+              "slug": "troca-de-dobradica",
+              "description": "Serviço de troca de dobradiça.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "4e847567-1427-5bd8-a3f0-1c4f6e9a467a",
+              "code": "reformas-e-reparos.portas-e-janelas.instalacao-de-janela",
+              "name": "Instalação de janela",
+              "slug": "instalacao-de-janela",
+              "description": "Serviço de instalação de janela.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "9630bec5-2bd3-56e1-8a7f-b5f0bf8d241a",
+              "code": "reformas-e-reparos.portas-e-janelas.vedacao-de-janela",
+              "name": "Vedação de janela",
+              "slug": "vedacao-de-janela",
+              "description": "Serviço de vedação de janela.",
+              "isActive": true,
+              "sortOrder": 5
+            }
+          ]
+        },
+        {
+          "id": "ac0c1d15-d930-57ca-ba17-8f03425148ef",
+          "code": "reformas-e-reparos.vidracaria",
+          "name": "Vidraçaria",
+          "slug": "vidracaria",
+          "description": "Grupo de serviços: vidraçaria.",
+          "isActive": true,
+          "sortOrder": 13,
+          "services": [
+            {
+              "id": "ad3de0b3-54d3-5056-8934-adefc12be703",
+              "code": "reformas-e-reparos.vidracaria.instalacao-de-box",
+              "name": "Instalação de box",
+              "slug": "instalacao-de-box",
+              "description": "Serviço de instalação de box.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "97a1559e-4e1d-5e5e-aae3-442fe03cb6c1",
+              "code": "reformas-e-reparos.vidracaria.troca-de-vidro",
+              "name": "Troca de vidro",
+              "slug": "troca-de-vidro",
+              "description": "Serviço de troca de vidro.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "67767382-47dd-5817-a411-60a9b83e60b4",
+              "code": "reformas-e-reparos.vidracaria.instalacao-de-espelho",
+              "name": "Instalação de espelho",
+              "slug": "instalacao-de-espelho",
+              "description": "Serviço de instalação de espelho.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "ad04f558-c5e8-5864-8899-ab025dfae47a",
+              "code": "reformas-e-reparos.vidracaria.manutencao-de-box",
+              "name": "Manutenção de box",
+              "slug": "manutencao-de-box",
+              "description": "Serviço de manutenção de box.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "9cdaba16-8420-53a6-9baa-8b8eb6cae43f",
+          "code": "reformas-e-reparos.desentupimento",
+          "name": "Desentupimento",
+          "slug": "desentupimento",
+          "description": "Grupo de serviços: desentupimento.",
+          "isActive": true,
+          "sortOrder": 14,
+          "services": [
+            {
+              "id": "3085327d-4b40-5607-920e-35d21fbf92a8",
+              "code": "reformas-e-reparos.desentupimento.desentupimento-de-pia",
+              "name": "Desentupimento de pia",
+              "slug": "desentupimento-de-pia",
+              "description": "Serviço de desentupimento de pia.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "2dbef881-1ac1-5002-84a3-3c565d9d4e86",
+              "code": "reformas-e-reparos.desentupimento.desentupimento-de-vaso-sanitario",
+              "name": "Desentupimento de vaso sanitário",
+              "slug": "desentupimento-de-vaso-sanitario",
+              "description": "Serviço de desentupimento de vaso sanitário.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "259ffdcf-36aa-587c-b988-fbf6954f60b2",
+              "code": "reformas-e-reparos.desentupimento.desentupimento-de-ralo",
+              "name": "Desentupimento de ralo",
+              "slug": "desentupimento-de-ralo",
+              "description": "Serviço de desentupimento de ralo.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "9e8e640c-d43f-5d35-adf6-a89f563ccb43",
+              "code": "reformas-e-reparos.desentupimento.desentupimento-de-tanque",
+              "name": "Desentupimento de tanque",
+              "slug": "desentupimento-de-tanque",
+              "description": "Serviço de desentupimento de tanque.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "4a0db76b-fec1-595f-92d4-9b0b8eaf224d",
+              "code": "reformas-e-reparos.desentupimento.desentupimento-de-tubulacao",
+              "name": "Desentupimento de tubulação",
+              "slug": "desentupimento-de-tubulacao",
+              "description": "Serviço de desentupimento de tubulação.",
+              "isActive": true,
+              "sortOrder": 5
+            }
+          ]
+        },
+        {
+          "id": "0b16b7ba-6fb6-5a8e-a519-0d63d8da9495",
+          "code": "reformas-e-reparos.gesso-e-drywall",
+          "name": "Gesso e drywall",
+          "slug": "gesso-e-drywall",
+          "description": "Grupo de serviços: gesso e drywall.",
+          "isActive": true,
+          "sortOrder": 15,
+          "services": [
+            {
+              "id": "4e10d2a6-1b82-5b13-a7ba-4c0039eea9dc",
+              "code": "reformas-e-reparos.gesso-e-drywall.instalacao-de-forro",
+              "name": "Instalação de forro",
+              "slug": "instalacao-de-forro",
+              "description": "Serviço de instalação de forro.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "3ee344b2-7d95-567d-a06a-ed4f0b3ea090",
+              "code": "reformas-e-reparos.gesso-e-drywall.reparo-de-gesso",
+              "name": "Reparo de gesso",
+              "slug": "reparo-de-gesso",
+              "description": "Serviço de reparo de gesso.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "6d7e1117-f108-5f97-ab4c-e0c7ea756ff8",
+              "code": "reformas-e-reparos.gesso-e-drywall.instalacao-de-divisoria",
+              "name": "Instalação de divisória",
+              "slug": "instalacao-de-divisoria",
+              "description": "Serviço de instalação de divisória.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "bdbf59f0-ab16-5f88-aa90-4987ef70d38c",
+              "code": "reformas-e-reparos.gesso-e-drywall.instalacao-de-sanca",
+              "name": "Instalação de sanca",
+              "slug": "instalacao-de-sanca",
+              "description": "Serviço de instalação de sanca.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "07e4e7cc-deae-5bbc-8658-6e71b570e8a3",
+          "code": "reformas-e-reparos.telhados-e-calhas",
+          "name": "Telhados e calhas",
+          "slug": "telhados-e-calhas",
+          "description": "Grupo de serviços: telhados e calhas.",
+          "isActive": true,
+          "sortOrder": 16,
+          "services": [
+            {
+              "id": "40dac354-242b-5002-a3ac-16ef7fb43402",
+              "code": "reformas-e-reparos.telhados-e-calhas.limpeza-de-calha",
+              "name": "Limpeza de calha",
+              "slug": "limpeza-de-calha",
+              "description": "Serviço de limpeza de calha.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "9a8bf366-0ca7-5702-a9bb-203917846dc5",
+              "code": "reformas-e-reparos.telhados-e-calhas.instalacao-de-calha",
+              "name": "Instalação de calha",
+              "slug": "instalacao-de-calha",
+              "description": "Serviço de instalação de calha.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "4c91b825-ad33-5ee2-bf66-9d8002433127",
+              "code": "reformas-e-reparos.telhados-e-calhas.troca-de-telhas",
+              "name": "Troca de telhas",
+              "slug": "troca-de-telhas",
+              "description": "Serviço de troca de telhas.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "11c4323a-3103-543d-ad0e-57792b817de6",
+              "code": "reformas-e-reparos.telhados-e-calhas.reparo-de-goteira",
+              "name": "Reparo de goteira",
+              "slug": "reparo-de-goteira",
+              "description": "Serviço de reparo de goteira.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "f14d092c-9a4a-5214-8533-12bc33756e13",
+          "code": "reformas-e-reparos.seguranca-eletronica",
+          "name": "Segurança eletrônica",
+          "slug": "seguranca-eletronica",
+          "description": "Grupo de serviços: segurança eletrônica.",
+          "isActive": true,
+          "sortOrder": 17,
+          "services": [
+            {
+              "id": "2c5ce30a-aacf-55e4-878b-bad02ea96809",
+              "code": "reformas-e-reparos.seguranca-eletronica.instalacao-de-camera",
+              "name": "Instalação de câmera",
+              "slug": "instalacao-de-camera",
+              "description": "Serviço de instalação de câmera.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "9ba7dc55-88e8-579c-abd9-14bd856650c1",
+              "code": "reformas-e-reparos.seguranca-eletronica.instalacao-de-interfone",
+              "name": "Instalação de interfone",
+              "slug": "instalacao-de-interfone",
+              "description": "Serviço de instalação de interfone.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "86dc78f0-9364-57ee-9d8c-10e1cc62a746",
+              "code": "reformas-e-reparos.seguranca-eletronica.instalacao-de-alarme",
+              "name": "Instalação de alarme",
+              "slug": "instalacao-de-alarme",
+              "description": "Serviço de instalação de alarme.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "46021192-f6b1-597b-9338-1911fe94c069",
+              "code": "reformas-e-reparos.seguranca-eletronica.instalacao-de-videoporteiro",
+              "name": "Instalação de videoporteiro",
+              "slug": "instalacao-de-videoporteiro",
+              "description": "Serviço de instalação de videoporteiro.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "d403225f-ae33-5db5-9de3-d3579cf2f538",
+          "code": "reformas-e-reparos.automacao-residencial",
+          "name": "Automação residencial",
+          "slug": "automacao-residencial",
+          "description": "Grupo de serviços: automação residencial.",
+          "isActive": true,
+          "sortOrder": 18,
+          "services": [
+            {
+              "id": "6c34d88f-bcd1-589b-8ea3-a4a4508b940a",
+              "code": "reformas-e-reparos.automacao-residencial.instalacao-de-tomada-inteligente",
+              "name": "Instalação de tomada inteligente",
+              "slug": "instalacao-de-tomada-inteligente",
+              "description": "Serviço de instalação de tomada inteligente.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "9456e387-db3d-5705-ad7e-d19ab38ccee1",
+              "code": "reformas-e-reparos.automacao-residencial.instalacao-de-interruptor-inteligente",
+              "name": "Instalação de interruptor inteligente",
+              "slug": "instalacao-de-interruptor-inteligente",
+              "description": "Serviço de instalação de interruptor inteligente.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "7dc6579f-45a5-5521-9d2b-4efb858e1724",
+              "code": "reformas-e-reparos.automacao-residencial.configuracao-de-dispositivos-inteligentes",
+              "name": "Configuração de dispositivos inteligentes",
+              "slug": "configuracao-de-dispositivos-inteligentes",
+              "description": "Serviço de configuração de dispositivos inteligentes.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "96b4692e-efc0-54f0-b73f-52956466ab8d",
+          "code": "reformas-e-reparos.jardinagem",
+          "name": "Jardinagem",
+          "slug": "jardinagem",
+          "description": "Grupo de serviços: jardinagem.",
+          "isActive": true,
+          "sortOrder": 19,
+          "services": [
+            {
+              "id": "2728886a-45e7-5ff1-aff5-f2fc8b0fd52e",
+              "code": "reformas-e-reparos.jardinagem.corte-de-grama",
+              "name": "Corte de grama",
+              "slug": "corte-de-grama",
+              "description": "Serviço de corte de grama.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "78a21554-0d8e-5c4e-b70e-835de16edee1",
+              "code": "reformas-e-reparos.jardinagem.poda-de-plantas",
+              "name": "Poda de plantas",
+              "slug": "poda-de-plantas",
+              "description": "Serviço de poda de plantas.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "54f07f9b-fb91-5c6c-a9e4-dbc0f3597134",
+              "code": "reformas-e-reparos.jardinagem.manutencao-de-jardim",
+              "name": "Manutenção de jardim",
+              "slug": "manutencao-de-jardim",
+              "description": "Serviço de manutenção de jardim.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "7c8fb0d6-969c-573b-a1c4-4f8432686495",
+              "code": "reformas-e-reparos.jardinagem.plantio-de-mudas",
+              "name": "Plantio de mudas",
+              "slug": "plantio-de-mudas",
+              "description": "Serviço de plantio de mudas.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "495f7f11-2d18-5f10-a1a2-77e0eedea466",
+          "code": "reformas-e-reparos.piscinas",
+          "name": "Piscinas",
+          "slug": "piscinas",
+          "description": "Grupo de serviços: piscinas.",
+          "isActive": true,
+          "sortOrder": 20,
+          "services": [
+            {
+              "id": "8c2fe4ea-79fc-526c-9741-17510d24eb7e",
+              "code": "reformas-e-reparos.piscinas.limpeza-de-piscina",
+              "name": "Limpeza de piscina",
+              "slug": "limpeza-de-piscina",
+              "description": "Serviço de limpeza de piscina.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "51169ecb-fed4-5e51-899f-ca3f39f0b080",
+              "code": "reformas-e-reparos.piscinas.tratamento-de-agua",
+              "name": "Tratamento de água",
+              "slug": "tratamento-de-agua",
+              "description": "Serviço de tratamento de água.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "02882424-7cfa-5959-90a7-583b3fe45151",
+              "code": "reformas-e-reparos.piscinas.manutencao-de-bomba",
+              "name": "Manutenção de bomba",
+              "slug": "manutencao-de-bomba",
+              "description": "Serviço de manutenção de bomba.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "5c79c264-31dd-5f58-a10d-70d848b76bf7",
+              "code": "reformas-e-reparos.piscinas.limpeza-de-filtro-de-piscina",
+              "name": "Limpeza de filtro de piscina",
+              "slug": "limpeza-de-filtro-de-piscina",
+              "description": "Serviço de limpeza de filtro de piscina.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "225bf55e-6202-5ed0-88ff-50d4f3ba62f6",
+          "code": "reformas-e-reparos.impermeabilizacao",
+          "name": "Impermeabilização",
+          "slug": "impermeabilizacao",
+          "description": "Grupo de serviços: impermeabilização.",
+          "isActive": true,
+          "sortOrder": 21,
+          "services": [
+            {
+              "id": "ad7ab1ee-1bab-5f87-a719-5633c174c425",
+              "code": "reformas-e-reparos.impermeabilizacao.vedacao-de-infiltracoes",
+              "name": "Vedação de infiltrações",
+              "slug": "vedacao-de-infiltracoes",
+              "description": "Serviço de vedação de infiltrações.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "f2a06da3-6c61-573b-b214-bb40f57fbe03",
+              "code": "reformas-e-reparos.impermeabilizacao.impermeabilizacao-de-laje",
+              "name": "Impermeabilização de laje",
+              "slug": "impermeabilizacao-de-laje",
+              "description": "Serviço de impermeabilização de laje.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "313a15f4-4f98-5685-98fc-39f13c1efe22",
+              "code": "reformas-e-reparos.impermeabilizacao.vedacao-de-banheiro",
+              "name": "Vedação de banheiro",
+              "slug": "vedacao-de-banheiro",
+              "description": "Serviço de vedação de banheiro.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "c37f77cb-be34-50f4-b65d-2198a18fde87",
+          "code": "reformas-e-reparos.redes-de-protecao",
+          "name": "Redes de proteção",
+          "slug": "redes-de-protecao",
+          "description": "Grupo de serviços: redes de proteção.",
+          "isActive": true,
+          "sortOrder": 22,
+          "services": [
+            {
+              "id": "c12466cc-4abf-5d87-978a-48e38474d371",
+              "code": "reformas-e-reparos.redes-de-protecao.instalacao-de-rede-de-protecao",
+              "name": "Instalação de rede de proteção",
+              "slug": "instalacao-de-rede-de-protecao",
+              "description": "Serviço de instalação de rede de proteção.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "6cefd59b-e357-5c8a-8193-7fcb3841bf14",
+              "code": "reformas-e-reparos.redes-de-protecao.substituicao-de-rede-de-protecao",
+              "name": "Substituição de rede de proteção",
+              "slug": "substituicao-de-rede-de-protecao",
+              "description": "Serviço de substituição de rede de proteção.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "2428754b-02e2-5a42-a762-0ae52963a472",
+              "code": "reformas-e-reparos.redes-de-protecao.instalacao-de-tela-mosquiteira",
+              "name": "Instalação de tela mosquiteira",
+              "slug": "instalacao-de-tela-mosquiteira",
+              "description": "Serviço de instalação de tela mosquiteira.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "deb2193b-e794-5128-a2e0-58446c7f62c8",
+          "code": "reformas-e-reparos.serralheria",
+          "name": "Serralheria",
+          "slug": "serralheria",
+          "description": "Grupo de serviços: serralheria.",
+          "isActive": true,
+          "sortOrder": 23,
+          "services": [
+            {
+              "id": "f0ec5f00-57f9-5c14-97df-bdfa49e99af8",
+              "code": "reformas-e-reparos.serralheria.reparo-de-portao",
+              "name": "Reparo de portão",
+              "slug": "reparo-de-portao",
+              "description": "Serviço de reparo de portão.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "0435cd7f-8d74-5acd-b042-b6a3e783131a",
+              "code": "reformas-e-reparos.serralheria.manutencao-de-grades",
+              "name": "Manutenção de grades",
+              "slug": "manutencao-de-grades",
+              "description": "Serviço de manutenção de grades.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "09365b86-d5df-5f62-b184-b4354457ef0a",
+              "code": "reformas-e-reparos.serralheria.instalacao-de-fechadura-de-portao",
+              "name": "Instalação de fechadura de portão",
+              "slug": "instalacao-de-fechadura-de-portao",
+              "description": "Serviço de instalação de fechadura de portão.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "7d6ac76a-9b38-57cc-a778-e5eb8977b350",
+          "code": "reformas-e-reparos.marcenaria",
+          "name": "Marcenaria",
+          "slug": "marcenaria",
+          "description": "Grupo de serviços: marcenaria.",
+          "isActive": true,
+          "sortOrder": 24,
+          "services": [
+            {
+              "id": "14b293f1-9b3d-5a03-a6be-5c56e1f0636c",
+              "code": "reformas-e-reparos.marcenaria.ajuste-de-portas-de-armario",
+              "name": "Ajuste de portas de armário",
+              "slug": "ajuste-de-portas-de-armario",
+              "description": "Serviço de ajuste de portas de armário.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "65e10b6e-737c-565a-809d-287297683d02",
+              "code": "reformas-e-reparos.marcenaria.troca-de-corredicas",
+              "name": "Troca de corrediças",
+              "slug": "troca-de-corredicas",
+              "description": "Serviço de troca de corrediças.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "da09b584-bcf9-5afa-abc9-c8ea7b485a9b",
+              "code": "reformas-e-reparos.marcenaria.troca-de-dobradicas-de-moveis",
+              "name": "Troca de dobradiças de móveis",
+              "slug": "troca-de-dobradicas-de-moveis",
+              "description": "Serviço de troca de dobradiças de móveis.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "7e00533e-c88f-5c25-bc83-4545c82ef10c",
+              "code": "reformas-e-reparos.marcenaria.reparo-de-moveis",
+              "name": "Reparo de móveis",
+              "slug": "reparo-de-moveis",
+              "description": "Serviço de reparo de móveis.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "065f25ad-a877-5c9a-8d4d-886834b882d2",
+      "code": "servicos-domesticos",
+      "name": "Serviços domésticos",
+      "slug": "servicos-domesticos",
+      "description": "Categoria de serviços: serviços domésticos.",
+      "isActive": true,
+      "sortOrder": 3,
+      "groups": [
+        {
+          "id": "c656682c-5cc9-52e6-9f18-57d2e1e3ed77",
+          "code": "servicos-domesticos.limpeza-residencial",
+          "name": "Limpeza residencial",
+          "slug": "limpeza-residencial",
+          "description": "Grupo de serviços: limpeza residencial.",
+          "isActive": true,
+          "sortOrder": 1,
+          "services": [
+            {
+              "id": "275e4d70-8939-56b1-ab29-759428c1c437",
+              "code": "servicos-domesticos.limpeza-residencial.limpeza-de-apartamento",
+              "name": "Limpeza de apartamento",
+              "slug": "limpeza-de-apartamento",
+              "description": "Serviço de limpeza de apartamento.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "1e7fe114-9c7f-5d38-8ecb-3595a89b0f2d",
+              "code": "servicos-domesticos.limpeza-residencial.limpeza-de-casa",
+              "name": "Limpeza de casa",
+              "slug": "limpeza-de-casa",
+              "description": "Serviço de limpeza de casa.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "5ecf4ac0-5a5d-57c5-87a0-12f7ff32d65b",
+              "code": "servicos-domesticos.limpeza-residencial.faxina-convencional",
+              "name": "Faxina convencional",
+              "slug": "faxina-convencional",
+              "description": "Serviço de faxina convencional.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "cc7f7d3b-f6a3-5829-86df-c3fdd43cc9c0",
+              "code": "servicos-domesticos.limpeza-residencial.faxina-pesada",
+              "name": "Faxina pesada",
+              "slug": "faxina-pesada",
+              "description": "Serviço de faxina pesada.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "eb6abbb6-b63a-568b-a872-7fc8e61afd16",
+          "code": "servicos-domesticos.limpeza-comercial",
+          "name": "Limpeza comercial",
+          "slug": "limpeza-comercial",
+          "description": "Grupo de serviços: limpeza comercial.",
+          "isActive": true,
+          "sortOrder": 2,
+          "services": [
+            {
+              "id": "b38285a1-1db1-530d-ba4d-cee978576873",
+              "code": "servicos-domesticos.limpeza-comercial.limpeza-de-escritorio",
+              "name": "Limpeza de escritório",
+              "slug": "limpeza-de-escritorio",
+              "description": "Serviço de limpeza de escritório.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "341422c7-23ee-596c-bb83-f869adb21a5a",
+              "code": "servicos-domesticos.limpeza-comercial.limpeza-de-loja",
+              "name": "Limpeza de loja",
+              "slug": "limpeza-de-loja",
+              "description": "Serviço de limpeza de loja.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "6b60b2c6-2e44-5d1d-bd35-b853a9ffb08e",
+              "code": "servicos-domesticos.limpeza-comercial.limpeza-de-consultorio",
+              "name": "Limpeza de consultório",
+              "slug": "limpeza-de-consultorio",
+              "description": "Serviço de limpeza de consultório.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "e810853d-2424-5249-9aeb-b8bae2ec1cfe",
+          "code": "servicos-domesticos.limpeza-especializada",
+          "name": "Limpeza especializada",
+          "slug": "limpeza-especializada",
+          "description": "Grupo de serviços: limpeza especializada.",
+          "isActive": true,
+          "sortOrder": 3,
+          "services": [
+            {
+              "id": "91eefc28-8f88-5ee6-96a8-03ada8a67d33",
+              "code": "servicos-domesticos.limpeza-especializada.limpeza-pos-obra",
+              "name": "Limpeza pós-obra",
+              "slug": "limpeza-pos-obra",
+              "description": "Serviço de limpeza pós-obra.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "4e2aca4d-1cce-5281-85a6-3180ce7c0257",
+              "code": "servicos-domesticos.limpeza-especializada.limpeza-pre-mudanca",
+              "name": "Limpeza pré-mudança",
+              "slug": "limpeza-pre-mudanca",
+              "description": "Serviço de limpeza pré-mudança.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "57f7a9c1-f04a-5465-8792-5280f0f07d13",
+              "code": "servicos-domesticos.limpeza-especializada.limpeza-pos-mudanca",
+              "name": "Limpeza pós-mudança",
+              "slug": "limpeza-pos-mudanca",
+              "description": "Serviço de limpeza pós-mudança.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "79dd21c2-f6f0-512c-9c4f-698c3e12953d",
+              "code": "servicos-domesticos.limpeza-especializada.limpeza-de-vidros",
+              "name": "Limpeza de vidros",
+              "slug": "limpeza-de-vidros",
+              "description": "Serviço de limpeza de vidros.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "430c3a34-24a4-54c7-84b2-214ef8cb2f3e",
+              "code": "servicos-domesticos.limpeza-especializada.limpeza-de-janelas",
+              "name": "Limpeza de janelas",
+              "slug": "limpeza-de-janelas",
+              "description": "Serviço de limpeza de janelas.",
+              "isActive": true,
+              "sortOrder": 5
+            }
+          ]
+        },
+        {
+          "id": "3184af47-8172-5c61-8c4e-2d519acb5c5a",
+          "code": "servicos-domesticos.higienizacao-de-estofados",
+          "name": "Higienização de estofados",
+          "slug": "higienizacao-de-estofados",
+          "description": "Grupo de serviços: higienização de estofados.",
+          "isActive": true,
+          "sortOrder": 4,
+          "services": [
+            {
+              "id": "93dbbfaa-c7fb-587a-9cee-513fc6f10d2a",
+              "code": "servicos-domesticos.higienizacao-de-estofados.higienizacao-de-sofa",
+              "name": "Higienização de sofá",
+              "slug": "higienizacao-de-sofa",
+              "description": "Serviço de higienização de sofá.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "12e1ca2c-31fa-5b49-9b40-bdc20f4a1bef",
+              "code": "servicos-domesticos.higienizacao-de-estofados.higienizacao-de-poltrona",
+              "name": "Higienização de poltrona",
+              "slug": "higienizacao-de-poltrona",
+              "description": "Serviço de higienização de poltrona.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "af680434-435e-5cd4-bbe4-07af271c151e",
+              "code": "servicos-domesticos.higienizacao-de-estofados.higienizacao-de-cadeira",
+              "name": "Higienização de cadeira",
+              "slug": "higienizacao-de-cadeira",
+              "description": "Serviço de higienização de cadeira.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "e0515bdb-44d7-532e-89f4-5fd3e4ec9f05",
+              "code": "servicos-domesticos.higienizacao-de-estofados.higienizacao-de-colchao",
+              "name": "Higienização de colchão",
+              "slug": "higienizacao-de-colchao",
+              "description": "Serviço de higienização de colchão.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "8562ef99-8446-5f30-876b-50eab6b07b0c",
+              "code": "servicos-domesticos.higienizacao-de-estofados.higienizacao-de-cabeceira",
+              "name": "Higienização de cabeceira",
+              "slug": "higienizacao-de-cabeceira",
+              "description": "Serviço de higienização de cabeceira.",
+              "isActive": true,
+              "sortOrder": 5
+            },
+            {
+              "id": "25c5c1cb-5901-5e16-ad63-05965ce264bb",
+              "code": "servicos-domesticos.higienizacao-de-estofados.higienizacao-de-tapete",
+              "name": "Higienização de tapete",
+              "slug": "higienizacao-de-tapete",
+              "description": "Serviço de higienização de tapete.",
+              "isActive": true,
+              "sortOrder": 6
+            }
+          ]
+        },
+        {
+          "id": "5ebb2b71-0f08-5d58-ba3b-665a083b1774",
+          "code": "servicos-domesticos.lavanderia",
+          "name": "Lavanderia",
+          "slug": "lavanderia",
+          "description": "Grupo de serviços: lavanderia.",
+          "isActive": true,
+          "sortOrder": 5,
+          "services": [
+            {
+              "id": "2a2be67f-feb2-5ed6-b7f3-ea4e92cd12e9",
+              "code": "servicos-domesticos.lavanderia.lavagem-de-roupas",
+              "name": "Lavagem de roupas",
+              "slug": "lavagem-de-roupas",
+              "description": "Serviço de lavagem de roupas.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "d169fa03-d9be-5bd8-ab33-500efaaedf22",
+              "code": "servicos-domesticos.lavanderia.lavagem-de-cortinas",
+              "name": "Lavagem de cortinas",
+              "slug": "lavagem-de-cortinas",
+              "description": "Serviço de lavagem de cortinas.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "50101a08-77d9-5635-a2d0-584635512ceb",
+              "code": "servicos-domesticos.lavanderia.lavagem-de-tapetes",
+              "name": "Lavagem de tapetes",
+              "slug": "lavagem-de-tapetes",
+              "description": "Serviço de lavagem de tapetes.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "52cda265-f695-56f2-9698-136327137a76",
+              "code": "servicos-domesticos.lavanderia.lavagem-de-edredons",
+              "name": "Lavagem de edredons",
+              "slug": "lavagem-de-edredons",
+              "description": "Serviço de lavagem de edredons.",
+              "isActive": true,
+              "sortOrder": 4
+            }
+          ]
+        },
+        {
+          "id": "0c7652ba-0f66-5823-aaa2-66afc42f34ac",
+          "code": "servicos-domesticos.passadoria",
+          "name": "Passadoria",
+          "slug": "passadoria",
+          "description": "Grupo de serviços: passadoria.",
+          "isActive": true,
+          "sortOrder": 6,
+          "services": [
+            {
+              "id": "17670cb2-2b5d-5ebf-b1ed-9336a2b019ae",
+              "code": "servicos-domesticos.passadoria.passadoria-de-roupas",
+              "name": "Passadoria de roupas",
+              "slug": "passadoria-de-roupas",
+              "description": "Serviço de passadoria de roupas.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "d0541d90-01c9-54d1-90da-a46c53089801",
+              "code": "servicos-domesticos.passadoria.passadoria-de-camisas-sociais",
+              "name": "Passadoria de camisas sociais",
+              "slug": "passadoria-de-camisas-sociais",
+              "description": "Serviço de passadoria de camisas sociais.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "aa00c0ed-432f-5dca-9e73-2057fe98cfb1",
+              "code": "servicos-domesticos.passadoria.passadoria-de-roupas-de-cama",
+              "name": "Passadoria de roupas de cama",
+              "slug": "passadoria-de-roupas-de-cama",
+              "description": "Serviço de passadoria de roupas de cama.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "40913c9d-22c7-576d-bb54-d4493b4c0b3c",
+          "code": "servicos-domesticos.organizacao-residencial",
+          "name": "Organização residencial",
+          "slug": "organizacao-residencial",
+          "description": "Grupo de serviços: organização residencial.",
+          "isActive": true,
+          "sortOrder": 7,
+          "services": [
+            {
+              "id": "0646771b-ba0d-57ad-9782-5ced254cee33",
+              "code": "servicos-domesticos.organizacao-residencial.organizacao-de-guarda-roupa",
+              "name": "Organização de guarda-roupa",
+              "slug": "organizacao-de-guarda-roupa",
+              "description": "Serviço de organização de guarda-roupa.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "64fa5ff1-4fbf-55c5-ab4c-6e1ce91954e5",
+              "code": "servicos-domesticos.organizacao-residencial.organizacao-de-cozinha",
+              "name": "Organização de cozinha",
+              "slug": "organizacao-de-cozinha",
+              "description": "Serviço de organização de cozinha.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "1d74dedd-51ce-5d45-b4fc-6c0c5823379f",
+              "code": "servicos-domesticos.organizacao-residencial.organizacao-de-despensa",
+              "name": "Organização de despensa",
+              "slug": "organizacao-de-despensa",
+              "description": "Serviço de organização de despensa.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "dcc76fce-c4b7-5073-b9e2-dacc9defa523",
+              "code": "servicos-domesticos.organizacao-residencial.organizacao-de-escritorio",
+              "name": "Organização de escritório",
+              "slug": "organizacao-de-escritorio",
+              "description": "Serviço de organização de escritório.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "7e484abe-337c-5e2c-8030-51ccc776ca95",
+              "code": "servicos-domesticos.organizacao-residencial.organizacao-de-mudanca",
+              "name": "Organização de mudança",
+              "slug": "organizacao-de-mudanca",
+              "description": "Serviço de organização de mudança.",
+              "isActive": true,
+              "sortOrder": 5
+            }
+          ]
+        },
+        {
+          "id": "17cbb998-1db7-5bed-91a3-1fae1d0066c1",
+          "code": "servicos-domesticos.cozinha-domestica",
+          "name": "Cozinha doméstica",
+          "slug": "cozinha-domestica",
+          "description": "Grupo de serviços: cozinha doméstica.",
+          "isActive": true,
+          "sortOrder": 8,
+          "services": [
+            {
+              "id": "d1baf40b-fb4a-57d0-9b9a-87b6a9606c39",
+              "code": "servicos-domesticos.cozinha-domestica.preparo-de-refeicoes",
+              "name": "Preparo de refeições",
+              "slug": "preparo-de-refeicoes",
+              "description": "Serviço de preparo de refeições.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "1afb23e1-e05e-5b3b-b357-62574e21ea6a",
+              "code": "servicos-domesticos.cozinha-domestica.preparo-de-marmitas",
+              "name": "Preparo de marmitas",
+              "slug": "preparo-de-marmitas",
+              "description": "Serviço de preparo de marmitas.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "1cdf292c-366e-52ea-9946-bf1b5e4d3ed9",
+              "code": "servicos-domesticos.cozinha-domestica.cozinheiro-por-diaria",
+              "name": "Cozinheiro por diária",
+              "slug": "cozinheiro-por-diaria",
+              "description": "Serviço de cozinheiro por diária.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "97e2a435-e885-5592-bb6e-63cca2a3c494",
+          "code": "servicos-domesticos.controle-de-pragas",
+          "name": "Controle de pragas",
+          "slug": "controle-de-pragas",
+          "description": "Grupo de serviços: controle de pragas.",
+          "isActive": true,
+          "sortOrder": 9,
+          "services": [
+            {
+              "id": "f2a0f67e-04bc-5ea8-85c9-f7a225fc2b41",
+              "code": "servicos-domesticos.controle-de-pragas.dedetizacao",
+              "name": "Dedetização",
+              "slug": "dedetizacao",
+              "description": "Serviço de dedetização.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "eeb8e061-6cd0-57ee-b4c3-07e6a07a479c",
+              "code": "servicos-domesticos.controle-de-pragas.desratizacao",
+              "name": "Desratização",
+              "slug": "desratizacao",
+              "description": "Serviço de desratização.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "be2dfeff-8c93-5b04-92d7-467b884507ae",
+              "code": "servicos-domesticos.controle-de-pragas.controle-de-baratas",
+              "name": "Controle de baratas",
+              "slug": "controle-de-baratas",
+              "description": "Serviço de controle de baratas.",
+              "isActive": true,
+              "sortOrder": 3
+            },
+            {
+              "id": "e4cf2761-eff7-566d-a7e3-47d557ced39d",
+              "code": "servicos-domesticos.controle-de-pragas.controle-de-formigas",
+              "name": "Controle de formigas",
+              "slug": "controle-de-formigas",
+              "description": "Serviço de controle de formigas.",
+              "isActive": true,
+              "sortOrder": 4
+            },
+            {
+              "id": "ccbc0969-140e-5d55-aca3-132e072360ba",
+              "code": "servicos-domesticos.controle-de-pragas.descupinizacao",
+              "name": "Descupinização",
+              "slug": "descupinizacao",
+              "description": "Serviço de descupinização.",
+              "isActive": true,
+              "sortOrder": 5
+            }
+          ]
+        },
+        {
+          "id": "0dcfbffe-9c71-55e5-8744-ed9a2586ec20",
+          "code": "servicos-domesticos.limpeza-de-reservatorios",
+          "name": "Limpeza de reservatórios",
+          "slug": "limpeza-de-reservatorios",
+          "description": "Grupo de serviços: limpeza de reservatórios.",
+          "isActive": true,
+          "sortOrder": 10,
+          "services": [
+            {
+              "id": "329144e1-31dd-56a4-b992-cc90814e9217",
+              "code": "servicos-domesticos.limpeza-de-reservatorios.limpeza-de-caixa-d-agua",
+              "name": "Limpeza de caixa-d'água",
+              "slug": "limpeza-de-caixa-d-agua",
+              "description": "Serviço de limpeza de caixa-d'água.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "d36d289a-56cb-5d30-9bc4-cd008ed1e0a5",
+              "code": "servicos-domesticos.limpeza-de-reservatorios.higienizacao-de-cisterna",
+              "name": "Higienização de cisterna",
+              "slug": "higienizacao-de-cisterna",
+              "description": "Serviço de higienização de cisterna.",
+              "isActive": true,
+              "sortOrder": 2
+            }
+          ]
+        },
+        {
+          "id": "81b3b356-b41b-5fda-b495-c45406d04cc5",
+          "code": "servicos-domesticos.cuidados-com-animais",
+          "name": "Cuidados com animais",
+          "slug": "cuidados-com-animais",
+          "description": "Grupo de serviços: cuidados com animais.",
+          "isActive": true,
+          "sortOrder": 11,
+          "services": [
+            {
+              "id": "a944daed-b2c8-5560-9a6b-5604fa71851b",
+              "code": "servicos-domesticos.cuidados-com-animais.passeio-com-caes",
+              "name": "Passeio com cães",
+              "slug": "passeio-com-caes",
+              "description": "Serviço de passeio com cães.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "aa041f4c-b7c5-5e3a-b074-15c595b26e06",
+              "code": "servicos-domesticos.cuidados-com-animais.banho-de-animais",
+              "name": "Banho de animais",
+              "slug": "banho-de-animais",
+              "description": "Serviço de banho de animais.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "14dd8bf0-5053-570d-a453-e6b752deb493",
+              "code": "servicos-domesticos.cuidados-com-animais.cuidados-domiciliares-com-animais",
+              "name": "Cuidados domiciliares com animais",
+              "slug": "cuidados-domiciliares-com-animais",
+              "description": "Serviço de cuidados domiciliares com animais.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "f9083b31-9189-5722-933c-1a1c9a732a51",
+          "code": "servicos-domesticos.cuidados-pessoais-domiciliares",
+          "name": "Cuidados pessoais domiciliares",
+          "slug": "cuidados-pessoais-domiciliares",
+          "description": "Grupo de serviços: cuidados pessoais domiciliares.",
+          "isActive": true,
+          "sortOrder": 12,
+          "services": [
+            {
+              "id": "264e6b67-6f0b-5a71-b6c2-b57230dc1f2e",
+              "code": "servicos-domesticos.cuidados-pessoais-domiciliares.baba-por-periodo",
+              "name": "Babá por período",
+              "slug": "baba-por-periodo",
+              "description": "Serviço de babá por período.",
+              "isActive": true,
+              "sortOrder": 1
+            },
+            {
+              "id": "16a7a25c-37ec-5592-965d-413783757d5c",
+              "code": "servicos-domesticos.cuidados-pessoais-domiciliares.acompanhante-de-idosos",
+              "name": "Acompanhante de idosos",
+              "slug": "acompanhante-de-idosos",
+              "description": "Serviço de acompanhante de idosos.",
+              "isActive": true,
+              "sortOrder": 2
+            },
+            {
+              "id": "c33ced79-7f19-55fa-887c-161d96613f8c",
+              "code": "servicos-domesticos.cuidados-pessoais-domiciliares.cuidador-domiciliar",
+              "name": "Cuidador domiciliar",
+              "slug": "cuidador-domiciliar",
+              "description": "Serviço de cuidador domiciliar.",
+              "isActive": true,
+              "sortOrder": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d1fe2782-b508-53c5-8d45-aebe6918294f",
+      "code": "aulas",
+      "name": "Aulas",
+      "slug": "aulas",
+      "description": "Categoria de serviços: aulas.",
+      "isActive": false,
+      "sortOrder": 4,
+      "groups": [
+        {
+          "id": "6447c734-7dba-56ab-8b8d-caac3e85c2ef",
+          "code": "aulas.idiomas",
+          "name": "Idiomas",
+          "slug": "idiomas",
+          "description": "Grupo de serviços: idiomas.",
+          "isActive": false,
+          "sortOrder": 1,
+          "services": [
+            {
+              "id": "4cb981be-10d5-579a-8d54-1bdba88a52c6",
+              "code": "aulas.idiomas.aula-de-ingles",
+              "name": "Aula de inglês",
+              "slug": "aula-de-ingles",
+              "description": "Serviço de aula de inglês.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "4781630d-eed5-5e28-bb5e-43ccf1c376b1",
+              "code": "aulas.idiomas.aula-de-espanhol",
+              "name": "Aula de espanhol",
+              "slug": "aula-de-espanhol",
+              "description": "Serviço de aula de espanhol.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "ce36cfcc-02f7-5cbb-a08a-6c459c2f0b7d",
+              "code": "aulas.idiomas.aula-de-frances",
+              "name": "Aula de francês",
+              "slug": "aula-de-frances",
+              "description": "Serviço de aula de francês.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "ee23f1d0-8b94-597d-8ded-75bbcc46d799",
+          "code": "aulas.reforco-escolar",
+          "name": "Reforço escolar",
+          "slug": "reforco-escolar",
+          "description": "Grupo de serviços: reforço escolar.",
+          "isActive": false,
+          "sortOrder": 2,
+          "services": [
+            {
+              "id": "8492b785-fc15-5d7e-bfee-a112ff3d396e",
+              "code": "aulas.reforco-escolar.aula-de-matematica",
+              "name": "Aula de matemática",
+              "slug": "aula-de-matematica",
+              "description": "Serviço de aula de matemática.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "f02784c5-85c0-58d0-8ec3-60cae1611497",
+              "code": "aulas.reforco-escolar.aula-de-portugues",
+              "name": "Aula de português",
+              "slug": "aula-de-portugues",
+              "description": "Serviço de aula de português.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "c305b4fe-5260-523d-a1a1-88c12d5e28b6",
+              "code": "aulas.reforco-escolar.aula-de-fisica",
+              "name": "Aula de física",
+              "slug": "aula-de-fisica",
+              "description": "Serviço de aula de física.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "b5b23a20-c6e9-56da-8fe8-49bbf39ed20f",
+          "code": "aulas.musica",
+          "name": "Música",
+          "slug": "musica",
+          "description": "Grupo de serviços: música.",
+          "isActive": false,
+          "sortOrder": 3,
+          "services": [
+            {
+              "id": "cc0b5734-b426-5b23-9b1f-19a3fb3a47a6",
+              "code": "aulas.musica.aula-de-violao",
+              "name": "Aula de violão",
+              "slug": "aula-de-violao",
+              "description": "Serviço de aula de violão.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "1c0a85f0-51d1-583d-bcf0-accb3aa91cb5",
+              "code": "aulas.musica.aula-de-guitarra",
+              "name": "Aula de guitarra",
+              "slug": "aula-de-guitarra",
+              "description": "Serviço de aula de guitarra.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "d0451efb-6738-55f9-ba44-c3e814b40d3c",
+              "code": "aulas.musica.aula-de-teclado",
+              "name": "Aula de teclado",
+              "slug": "aula-de-teclado",
+              "description": "Serviço de aula de teclado.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "7da391b5-239a-5c13-b29f-6bbacb48289c",
+          "code": "aulas.informatica",
+          "name": "Informática",
+          "slug": "informatica",
+          "description": "Grupo de serviços: informática.",
+          "isActive": false,
+          "sortOrder": 4,
+          "services": [
+            {
+              "id": "02e10926-63a5-5c41-956d-f9cde4dc1220",
+              "code": "aulas.informatica.aula-de-excel",
+              "name": "Aula de Excel",
+              "slug": "aula-de-excel",
+              "description": "Serviço de aula de Excel.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "a361affb-835f-581b-839f-3e0a94dd7488",
+              "code": "aulas.informatica.aula-de-informatica-basica",
+              "name": "Aula de informática básica",
+              "slug": "aula-de-informatica-basica",
+              "description": "Serviço de aula de informática básica.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "abe3735b-bc37-5a72-923e-05971491df84",
+              "code": "aulas.informatica.aula-de-programacao",
+              "name": "Aula de programação",
+              "slug": "aula-de-programacao",
+              "description": "Serviço de aula de programação.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "70da103e-7418-5673-bdf7-aee559cdfd78",
+      "code": "autos",
+      "name": "Autos",
+      "slug": "autos",
+      "description": "Categoria de serviços: autos.",
+      "isActive": false,
+      "sortOrder": 5,
+      "groups": [
+        {
+          "id": "7858d1dc-b579-55cb-8aed-9f5920491545",
+          "code": "autos.mecanica",
+          "name": "Mecânica",
+          "slug": "mecanica",
+          "description": "Grupo de serviços: mecânica.",
+          "isActive": false,
+          "sortOrder": 1,
+          "services": [
+            {
+              "id": "bdc8f084-d1e2-5f43-aee7-adc8acc5c07e",
+              "code": "autos.mecanica.troca-de-oleo",
+              "name": "Troca de óleo",
+              "slug": "troca-de-oleo",
+              "description": "Serviço de troca de óleo.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "e9284e5f-fc22-5100-8a90-397eccf071bd",
+              "code": "autos.mecanica.troca-de-filtros",
+              "name": "Troca de filtros",
+              "slug": "troca-de-filtros",
+              "description": "Serviço de troca de filtros.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "bac06437-dac7-5a8e-9fe4-7f49c4346260",
+              "code": "autos.mecanica.revisao-automotiva",
+              "name": "Revisão automotiva",
+              "slug": "revisao-automotiva",
+              "description": "Serviço de revisão automotiva.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "23c1f096-088a-5b41-acb3-1cb75a010435",
+          "code": "autos.estetica-automotiva",
+          "name": "Estética automotiva",
+          "slug": "estetica-automotiva",
+          "description": "Grupo de serviços: estética automotiva.",
+          "isActive": false,
+          "sortOrder": 2,
+          "services": [
+            {
+              "id": "83c74c2a-1552-5bb1-9986-7e1d105ef8fd",
+              "code": "autos.estetica-automotiva.lavagem-automotiva",
+              "name": "Lavagem automotiva",
+              "slug": "lavagem-automotiva",
+              "description": "Serviço de lavagem automotiva.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "6b33fe32-2bb4-57b2-b92a-2694660e47b3",
+              "code": "autos.estetica-automotiva.polimento-automotivo",
+              "name": "Polimento automotivo",
+              "slug": "polimento-automotivo",
+              "description": "Serviço de polimento automotivo.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "389fc514-d831-5545-acf1-62f02681c52a",
+              "code": "autos.estetica-automotiva.higienizacao-automotiva",
+              "name": "Higienização automotiva",
+              "slug": "higienizacao-automotiva",
+              "description": "Serviço de higienização automotiva.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "0e7e0ac0-46eb-5b38-9f5e-3d7175932ba1",
+          "code": "autos.eletrica-automotiva",
+          "name": "Elétrica automotiva",
+          "slug": "eletrica-automotiva",
+          "description": "Grupo de serviços: elétrica automotiva.",
+          "isActive": false,
+          "sortOrder": 3,
+          "services": [
+            {
+              "id": "2d3e6a35-6bff-55a5-a782-2e8c07b9dabe",
+              "code": "autos.eletrica-automotiva.troca-de-bateria-automotiva",
+              "name": "Troca de bateria automotiva",
+              "slug": "troca-de-bateria-automotiva",
+              "description": "Serviço de troca de bateria automotiva.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "261efcd8-27f9-547f-a441-b40b0841f566",
+              "code": "autos.eletrica-automotiva.instalacao-de-som-automotivo",
+              "name": "Instalação de som automotivo",
+              "slug": "instalacao-de-som-automotivo",
+              "description": "Serviço de instalação de som automotivo.",
+              "isActive": false,
+              "sortOrder": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3367b227-08db-5bcd-a569-c4c312cb83b9",
+      "code": "consultoria",
+      "name": "Consultoria",
+      "slug": "consultoria",
+      "description": "Categoria de serviços: consultoria.",
+      "isActive": false,
+      "sortOrder": 6,
+      "groups": [
+        {
+          "id": "7e22f1b3-24c2-5119-bc34-76e91fdb2d8d",
+          "code": "consultoria.contabilidade",
+          "name": "Contabilidade",
+          "slug": "contabilidade",
+          "description": "Grupo de serviços: contabilidade.",
+          "isActive": false,
+          "sortOrder": 1,
+          "services": [
+            {
+              "id": "29d9f8fe-74db-5402-b973-bea556f76c23",
+              "code": "consultoria.contabilidade.declaracao-de-imposto-de-renda",
+              "name": "Declaração de imposto de renda",
+              "slug": "declaracao-de-imposto-de-renda",
+              "description": "Serviço de declaração de imposto de renda.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "b731973a-9684-5521-b921-bdbdeebacf63",
+              "code": "consultoria.contabilidade.abertura-de-mei",
+              "name": "Abertura de MEI",
+              "slug": "abertura-de-mei",
+              "description": "Serviço de abertura de MEI.",
+              "isActive": false,
+              "sortOrder": 2
+            }
+          ]
+        },
+        {
+          "id": "66e0b252-7224-5504-8f43-b89169416e12",
+          "code": "consultoria.empresarial",
+          "name": "Empresarial",
+          "slug": "empresarial",
+          "description": "Grupo de serviços: empresarial.",
+          "isActive": false,
+          "sortOrder": 2,
+          "services": [
+            {
+              "id": "d7a913be-9bee-5f33-8b57-5963d50aaccf",
+              "code": "consultoria.empresarial.planejamento-empresarial",
+              "name": "Planejamento empresarial",
+              "slug": "planejamento-empresarial",
+              "description": "Serviço de planejamento empresarial.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "da0aa9b5-d9b8-5120-9345-f0b2672346a5",
+              "code": "consultoria.empresarial.consultoria-administrativa",
+              "name": "Consultoria administrativa",
+              "slug": "consultoria-administrativa",
+              "description": "Serviço de consultoria administrativa.",
+              "isActive": false,
+              "sortOrder": 2
+            }
+          ]
+        },
+        {
+          "id": "d3962f4e-8b1d-570e-8b88-fda488812b1c",
+          "code": "consultoria.carreira",
+          "name": "Carreira",
+          "slug": "carreira",
+          "description": "Grupo de serviços: carreira.",
+          "isActive": false,
+          "sortOrder": 3,
+          "services": [
+            {
+              "id": "e7df9a69-80cf-5b14-915d-c3c31ea2946e",
+              "code": "consultoria.carreira.elaboracao-de-curriculo",
+              "name": "Elaboração de currículo",
+              "slug": "elaboracao-de-curriculo",
+              "description": "Serviço de elaboração de currículo.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "663b35dc-fc78-5a8a-a7de-faae614c89c7",
+              "code": "consultoria.carreira.orientacao-profissional",
+              "name": "Orientação profissional",
+              "slug": "orientacao-profissional",
+              "description": "Serviço de orientação profissional.",
+              "isActive": false,
+              "sortOrder": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b7f0443c-a15e-50ba-a904-075463853b27",
+      "code": "design-e-tecnologia",
+      "name": "Design e tecnologia",
+      "slug": "design-e-tecnologia",
+      "description": "Categoria de serviços: design e tecnologia.",
+      "isActive": false,
+      "sortOrder": 7,
+      "groups": [
+        {
+          "id": "3af7a3fa-6306-5147-ae43-a861eff24f96",
+          "code": "design-e-tecnologia.design-grafico",
+          "name": "Design gráfico",
+          "slug": "design-grafico",
+          "description": "Grupo de serviços: design gráfico.",
+          "isActive": false,
+          "sortOrder": 1,
+          "services": [
+            {
+              "id": "7abb95d4-d12a-5e15-a42b-cd6ebe53e023",
+              "code": "design-e-tecnologia.design-grafico.criacao-de-logotipo",
+              "name": "Criação de logotipo",
+              "slug": "criacao-de-logotipo",
+              "description": "Serviço de criação de logotipo.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "c02c417e-fcaa-5e52-b009-14b0f130cffe",
+              "code": "design-e-tecnologia.design-grafico.criacao-de-cartao-de-visita",
+              "name": "Criação de cartão de visita",
+              "slug": "criacao-de-cartao-de-visita",
+              "description": "Serviço de criação de cartão de visita.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "d7f31f23-91ad-527d-9964-46398beb2865",
+              "code": "design-e-tecnologia.design-grafico.criacao-de-banner",
+              "name": "Criação de banner",
+              "slug": "criacao-de-banner",
+              "description": "Serviço de criação de banner.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "9632f26c-a05a-59e5-a0a8-3e704258ad9c",
+          "code": "design-e-tecnologia.desenvolvimento",
+          "name": "Desenvolvimento",
+          "slug": "desenvolvimento",
+          "description": "Grupo de serviços: desenvolvimento.",
+          "isActive": false,
+          "sortOrder": 2,
+          "services": [
+            {
+              "id": "b0555a52-09b9-5595-8db1-9505385ab29f",
+              "code": "design-e-tecnologia.desenvolvimento.desenvolvimento-de-site-institucional",
+              "name": "Desenvolvimento de site institucional",
+              "slug": "desenvolvimento-de-site-institucional",
+              "description": "Serviço de desenvolvimento de site institucional.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "3b5b6fa7-f97c-5b88-aff8-9ed4e2012928",
+              "code": "design-e-tecnologia.desenvolvimento.desenvolvimento-de-landing-page",
+              "name": "Desenvolvimento de landing page",
+              "slug": "desenvolvimento-de-landing-page",
+              "description": "Serviço de desenvolvimento de landing page.",
+              "isActive": false,
+              "sortOrder": 2
+            }
+          ]
+        },
+        {
+          "id": "e2113ede-0cb9-5652-9726-69b9c7938846",
+          "code": "design-e-tecnologia.marketing-digital",
+          "name": "Marketing digital",
+          "slug": "marketing-digital",
+          "description": "Grupo de serviços: marketing digital.",
+          "isActive": false,
+          "sortOrder": 3,
+          "services": [
+            {
+              "id": "efac1da4-f8d8-5f74-be3c-390c9d3cb1f1",
+              "code": "design-e-tecnologia.marketing-digital.configuracao-de-campanhas",
+              "name": "Configuração de campanhas",
+              "slug": "configuracao-de-campanhas",
+              "description": "Serviço de configuração de campanhas.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "9d92e76b-a990-569f-9c09-84844c6626bb",
+              "code": "design-e-tecnologia.marketing-digital.criacao-de-conteudo",
+              "name": "Criação de conteúdo",
+              "slug": "criacao-de-conteudo",
+              "description": "Serviço de criação de conteúdo.",
+              "isActive": false,
+              "sortOrder": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ccf88ac2-7dcc-589b-8e21-6f8ba2e1da88",
+      "code": "eventos",
+      "name": "Eventos",
+      "slug": "eventos",
+      "description": "Categoria de serviços: eventos.",
+      "isActive": false,
+      "sortOrder": 8,
+      "groups": [
+        {
+          "id": "02211a14-d2eb-5eb4-9daf-b5c687369e2b",
+          "code": "eventos.fotografia",
+          "name": "Fotografia",
+          "slug": "fotografia",
+          "description": "Grupo de serviços: fotografia.",
+          "isActive": false,
+          "sortOrder": 1,
+          "services": [
+            {
+              "id": "1f5d3dfd-9b74-5e11-a48f-163d0b75df95",
+              "code": "eventos.fotografia.ensaio-fotografico",
+              "name": "Ensaio fotográfico",
+              "slug": "ensaio-fotografico",
+              "description": "Serviço de ensaio fotográfico.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "4042978f-a1ce-5902-b586-9ec2461ad482",
+              "code": "eventos.fotografia.cobertura-fotografica-de-eventos",
+              "name": "Cobertura fotográfica de eventos",
+              "slug": "cobertura-fotografica-de-eventos",
+              "description": "Serviço de cobertura fotográfica de eventos.",
+              "isActive": false,
+              "sortOrder": 2
+            }
+          ]
+        },
+        {
+          "id": "b545a0a6-ee1b-5174-8be8-f98a64e5b9aa",
+          "code": "eventos.decoracao",
+          "name": "Decoração",
+          "slug": "decoracao",
+          "description": "Grupo de serviços: decoração.",
+          "isActive": false,
+          "sortOrder": 2,
+          "services": [
+            {
+              "id": "a0a5ab78-904b-5c9a-8e6e-fa9135a3b865",
+              "code": "eventos.decoracao.decoracao-de-aniversario",
+              "name": "Decoração de aniversário",
+              "slug": "decoracao-de-aniversario",
+              "description": "Serviço de decoração de aniversário.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "10c45269-01f1-5e42-9293-d2cdf4d38d44",
+              "code": "eventos.decoracao.decoracao-de-casamento",
+              "name": "Decoração de casamento",
+              "slug": "decoracao-de-casamento",
+              "description": "Serviço de decoração de casamento.",
+              "isActive": false,
+              "sortOrder": 2
+            }
+          ]
+        },
+        {
+          "id": "04217b80-ab44-5ace-a80b-e9a1712acccb",
+          "code": "eventos.alimentacao",
+          "name": "Alimentação",
+          "slug": "alimentacao",
+          "description": "Grupo de serviços: alimentação.",
+          "isActive": false,
+          "sortOrder": 3,
+          "services": [
+            {
+              "id": "bae3cd1c-020d-5bbb-97e5-339f266781d9",
+              "code": "eventos.alimentacao.buffet",
+              "name": "Buffet",
+              "slug": "buffet",
+              "description": "Serviço de buffet.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "3f180048-ea07-50f8-9557-fd0aa7e2cceb",
+              "code": "eventos.alimentacao.churrasqueiro",
+              "name": "Churrasqueiro",
+              "slug": "churrasqueiro",
+              "description": "Serviço de churrasqueiro.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "6f0b538e-1f56-5b57-8bdc-021921982f23",
+              "code": "eventos.alimentacao.bartender",
+              "name": "Bartender",
+              "slug": "bartender",
+              "description": "Serviço de bartender.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "d1899ecc-91de-5167-accb-07c6fd3e9eb4",
+          "code": "eventos.entretenimento",
+          "name": "Entretenimento",
+          "slug": "entretenimento",
+          "description": "Grupo de serviços: entretenimento.",
+          "isActive": false,
+          "sortOrder": 4,
+          "services": [
+            {
+              "id": "34291ce2-107b-5604-bbfd-6f1cd5e8596f",
+              "code": "eventos.entretenimento.dj",
+              "name": "DJ",
+              "slug": "dj",
+              "description": "Serviço de dJ.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "0044562f-df76-51eb-83d1-325e8fa15fb4",
+              "code": "eventos.entretenimento.musicos-para-eventos",
+              "name": "Músicos para eventos",
+              "slug": "musicos-para-eventos",
+              "description": "Serviço de músicos para eventos.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "5f1d9e00-736b-504e-956c-70911cf9d499",
+              "code": "eventos.entretenimento.recreacao-infantil",
+              "name": "Recreação infantil",
+              "slug": "recreacao-infantil",
+              "description": "Serviço de recreação infantil.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "6581cb95-02da-5c91-b48b-096147685cef",
+      "code": "moda-e-beleza",
+      "name": "Moda e beleza",
+      "slug": "moda-e-beleza",
+      "description": "Categoria de serviços: moda e beleza.",
+      "isActive": false,
+      "sortOrder": 9,
+      "groups": [
+        {
+          "id": "205ed5bd-8aed-5094-9ef9-8785d1c95700",
+          "code": "moda-e-beleza.cabelo",
+          "name": "Cabelo",
+          "slug": "cabelo",
+          "description": "Grupo de serviços: cabelo.",
+          "isActive": false,
+          "sortOrder": 1,
+          "services": [
+            {
+              "id": "f45f7d88-6fa0-5afa-bbde-5924824fc07d",
+              "code": "moda-e-beleza.cabelo.corte-de-cabelo",
+              "name": "Corte de cabelo",
+              "slug": "corte-de-cabelo",
+              "description": "Serviço de corte de cabelo.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "5626fed9-00a1-5522-8cb0-5c66138b35ce",
+              "code": "moda-e-beleza.cabelo.escova",
+              "name": "Escova",
+              "slug": "escova",
+              "description": "Serviço de escova.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "d9ae0fe9-61b4-5598-9ac1-4b2f0dd31acd",
+              "code": "moda-e-beleza.cabelo.hidratacao-capilar",
+              "name": "Hidratação capilar",
+              "slug": "hidratacao-capilar",
+              "description": "Serviço de hidratação capilar.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "3c4f0dba-2cf0-5e00-a455-067cee77875d",
+          "code": "moda-e-beleza.unhas",
+          "name": "Unhas",
+          "slug": "unhas",
+          "description": "Grupo de serviços: unhas.",
+          "isActive": false,
+          "sortOrder": 2,
+          "services": [
+            {
+              "id": "ecc19d04-8d28-51f2-ac41-84c57d3270b7",
+              "code": "moda-e-beleza.unhas.manicure",
+              "name": "Manicure",
+              "slug": "manicure",
+              "description": "Serviço de manicure.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "1748c574-3ec7-5909-b2ba-fd024839346d",
+              "code": "moda-e-beleza.unhas.pedicure",
+              "name": "Pedicure",
+              "slug": "pedicure",
+              "description": "Serviço de pedicure.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "39b53403-bb23-523b-9bcd-583ad9697c0c",
+              "code": "moda-e-beleza.unhas.alongamento-de-unhas",
+              "name": "Alongamento de unhas",
+              "slug": "alongamento-de-unhas",
+              "description": "Serviço de alongamento de unhas.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "5fc378f7-b6fe-554c-bf14-152c36bd896b",
+          "code": "moda-e-beleza.estetica",
+          "name": "Estética",
+          "slug": "estetica",
+          "description": "Grupo de serviços: estética.",
+          "isActive": false,
+          "sortOrder": 3,
+          "services": [
+            {
+              "id": "482e59bf-5bcd-5bb2-8afc-8f059ae5b370",
+              "code": "moda-e-beleza.estetica.maquiagem",
+              "name": "Maquiagem",
+              "slug": "maquiagem",
+              "description": "Serviço de maquiagem.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "d7ae5177-80af-5ba0-b565-f715a40f5248",
+              "code": "moda-e-beleza.estetica.limpeza-de-pele",
+              "name": "Limpeza de pele",
+              "slug": "limpeza-de-pele",
+              "description": "Serviço de limpeza de pele.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "ab2c47ae-0ba0-5e24-8489-2e053a9c52e3",
+              "code": "moda-e-beleza.estetica.depilacao",
+              "name": "Depilação",
+              "slug": "depilacao",
+              "description": "Serviço de depilação.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        },
+        {
+          "id": "fe7ba958-2af8-5c4f-9fcd-c835e2b26a36",
+          "code": "moda-e-beleza.costura",
+          "name": "Costura",
+          "slug": "costura",
+          "description": "Grupo de serviços: costura.",
+          "isActive": false,
+          "sortOrder": 4,
+          "services": [
+            {
+              "id": "43c80d40-604f-5a5d-b577-94d95b576a40",
+              "code": "moda-e-beleza.costura.ajuste-de-roupas",
+              "name": "Ajuste de roupas",
+              "slug": "ajuste-de-roupas",
+              "description": "Serviço de ajuste de roupas.",
+              "isActive": false,
+              "sortOrder": 1
+            },
+            {
+              "id": "67bd0fd1-f0de-5bae-af4a-74ded54e6fdd",
+              "code": "moda-e-beleza.costura.troca-de-ziper",
+              "name": "Troca de zíper",
+              "slug": "troca-de-ziper",
+              "description": "Serviço de troca de zíper.",
+              "isActive": false,
+              "sortOrder": 2
+            },
+            {
+              "id": "ec0cdb1c-13ab-5d3d-8f4c-372263c0dc69",
+              "code": "moda-e-beleza.costura.bainha",
+              "name": "Bainha",
+              "slug": "bainha",
+              "description": "Serviço de bainha.",
+              "isActive": false,
+              "sortOrder": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a31e5cc4-2247-5f42-b79d-c2f6b4311041",
+      "code": "saude",
+      "name": "Saúde",
+      "slug": "saude",
+      "description": "Categoria de serviços: saúde.",
+      "isActive": false,
+      "sortOrder": 10,
+      "groups": [
+        {
+          "id": "b8e42e08-4cf5-57e6-ad68-1f4282662150",
+          "code": "saude.fisioterapia",
+          "name": "Fisioterapia",
+          "slug": "fisioterapia",
+          "description": "Grupo de serviços: fisioterapia.",
+          "isActive": false,
+          "sortOrder": 1,
+          "services": [
+            {
+              "id": "daa9acc5-4c83-53d8-aff1-b69e8c2d59f6",
+              "code": "saude.fisioterapia.sessao-de-fisioterapia-domiciliar",
+              "name": "Sessão de fisioterapia domiciliar",
+              "slug": "sessao-de-fisioterapia-domiciliar",
+              "description": "Serviço de sessão de fisioterapia domiciliar.",
+              "isActive": false,
+              "sortOrder": 1
+            }
+          ]
+        },
+        {
+          "id": "41904e99-b0a6-5fd9-8f97-ce107184d20e",
+          "code": "saude.nutricao",
+          "name": "Nutrição",
+          "slug": "nutricao",
+          "description": "Grupo de serviços: nutrição.",
+          "isActive": false,
+          "sortOrder": 2,
+          "services": [
+            {
+              "id": "8085fe1b-19f1-5561-856c-6270455796ec",
+              "code": "saude.nutricao.consulta-nutricional",
+              "name": "Consulta nutricional",
+              "slug": "consulta-nutricional",
+              "description": "Serviço de consulta nutricional.",
+              "isActive": false,
+              "sortOrder": 1
+            }
+          ]
+        },
+        {
+          "id": "50b0d5f5-c06f-55be-b092-80359f4f99d7",
+          "code": "saude.enfermagem",
+          "name": "Enfermagem",
+          "slug": "enfermagem",
+          "description": "Grupo de serviços: enfermagem.",
+          "isActive": false,
+          "sortOrder": 3,
+          "services": [
+            {
+              "id": "2433f93d-b874-5cac-b8fb-9f482f3e1751",
+              "code": "saude.enfermagem.atendimento-domiciliar-de-enfermagem",
+              "name": "Atendimento domiciliar de enfermagem",
+              "slug": "atendimento-domiciliar-de-enfermagem",
+              "description": "Serviço de atendimento domiciliar de enfermagem.",
+              "isActive": false,
+              "sortOrder": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

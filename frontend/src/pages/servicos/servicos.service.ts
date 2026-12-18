@@ -1,7 +1,13 @@
 import { useQuasar } from "quasar";
 import type { AparenciaHttp, AparenciaInput } from "src/@modules/servicos/aparencia.http";
 import type { AvaliacaoHttp } from "src/@modules/servicos/avaliacao.http";
-import type { CategoriaHttp, CategoriaInput, CategoriaNo, ItemInput } from "src/@modules/servicos/categoria.http";
+import type {
+  CategoriaHttp,
+  CategoriaInput,
+  CategoriaNo,
+  ItemInput,
+  ResultadoCatalogo,
+} from "src/@modules/servicos/categoria.http";
 import type { OcorrenciaHttp, OcorrenciaStatus } from "src/@modules/servicos/ocorrencia.http";
 import type { ListarPedidosFiltro, PedidoHttp, PedidoStatus } from "src/@modules/servicos/pedido.http";
 import type { PlanoHttp, PlanoInput } from "src/@modules/servicos/plano.http";
@@ -36,6 +42,18 @@ export const OCORRENCIA_STATUS: Opcao<OcorrenciaStatus>[] = [
   { value: "aberta", label: "Aberta", color: "orange-8" },
   { value: "resolvida", label: "Resolvida", color: "positive" },
 ];
+
+function plural(n: number, singular: string, plural: string) {
+  return `${n} ${n === 1 ? singular : plural}`;
+}
+
+export function mensagemCatalogo(r: ResultadoCatalogo) {
+  if (!r.categorias && !r.grupos && !r.servicos) return "Nada novo: o catálogo base já estava cadastrado";
+  let msg = `Importados: ${plural(r.categorias, "categoria", "categorias")}, ${plural(r.grupos, "grupo", "grupos")}, ${plural(r.servicos, "serviço", "serviços")}`;
+  if (r.existentes) msg += ` (${r.existentes} já ${r.existentes === 1 ? "existia" : "existiam"})`;
+  if (r.ligados) msg += `; ${plural(r.ligados, "inclusão", "inclusões")} em perfis de prestadores`;
+  return msg;
+}
 
 export function labelDe<T extends string>(opcoes: Opcao<T>[], value: T | null | undefined) {
   return opcoes.find((o) => o.value === value)?.label ?? value ?? "-";
@@ -202,6 +220,17 @@ export class ServicosService {
   async excluirServico(uuid: string) {
     if (!(await this.$confirmacao.execute("Excluir este serviço? Esta ação não pode ser desfeita."))) return false;
     return (await this.executar(() => this.$categoriaHttp.excluirServico(uuid), "Serviço excluído")) !== null;
+  }
+
+  async cadastrarCatalogoBase() {
+    const confirmou = await this.$confirmacao.execute(
+      "Cadastrar os serviços base? Entram as categorias, grupos e serviços do catálogo que ainda não existem. O que já existe com o mesmo nome fica como está, e nada é apagado.",
+    );
+    if (!confirmou) return false;
+    const r = await this.executar(() => this.$categoriaHttp.cadastrarCatalogoBase());
+    if (!r) return false;
+    this.$q.notify({ type: "positive", message: mensagemCatalogo(r.data), timeout: 6000 });
+    return true;
   }
 
   // Planos

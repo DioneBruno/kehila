@@ -27,6 +27,10 @@ export type CategoriaPublicaNo = {
   grupos: { uuid: string; nome: string; servicos: { uuid: string; nome: string }[] }[];
 };
 
+export type CatalogoItem = { nome: string; ordem: number; ativo: boolean };
+export type CatalogoBase = { categorias: (CatalogoItem & { grupos: (CatalogoItem & { servicos: CatalogoItem[] })[] })[] };
+export type ResultadoCatalogo = { categorias: number; grupos: number; servicos: number; existentes: number; ligados: number };
+
 type LinhaCategoria = {
   uuid: string;
   nome: string;
@@ -59,6 +63,19 @@ function agruparPorPai<T>(linhas: LinhaItem[], mapear: (linha: LinhaItem) => T):
     porPai.set(linha.pai_uuid, irmaos);
   }
   return porPai;
+}
+
+/** Insere o item se não houver um de mesmo nome (sem diferenciar maiúsculas) no pai; senão devolve o uuid do existente. */
+async function garantirItem(
+  manager: EntityManager,
+  input: { inserir: string; buscar: string; companyUuid: string; paiUuid: string | null; item: CatalogoItem },
+): Promise<{ uuid: string; criado: boolean }> {
+  const { companyUuid, paiUuid, item } = input;
+  const extra = paiUuid ? [paiUuid] : [];
+  const [inserido] = await manager.query(input.inserir, [randomUUID(), companyUuid, item.nome, item.ordem, item.ativo, ...extra]);
+  if (inserido) return { uuid: inserido.uuid, criado: true };
+  const [existente] = await manager.query(input.buscar, [companyUuid, item.nome, ...extra]);
+  return { uuid: existente.uuid, criado: false };
 }
 
 export class ArvoreRepository {
@@ -246,6 +263,58 @@ export class ArvoreRepository {
       [companyUuid, uuids],
     );
     return linha.total;
+  }
+
+  /**
+   * Numa transação, acrescenta o que falta do catálogo: casa pelo nome (sem diferenciar maiúsculas) dentro do mesmo pai
+   * e não altera o que já existe. INSERT … ON CONFLICT DO NOTHING nos índices únicos de lower(nome): quem perde a corrida
+   * reaproveita a linha. Serviço novo em grupo que já existia passa pela mesma auto-ligação de incluirServico.
+   */
+  async importarCatalogo(companyUuid: string, catalogo: CatalogoBase): Promise<ResultadoCatalogo> {
+    return this.hub.database!.transaction(async (manager) => {
+      const r: ResultadoCatalogo = { categorias: 0, grupos: 0, servicos: 0, existentes: 0, ligados: 0 };
+      for (const c of catalogo.categorias) {
+        const categoria = await garantirItem(manager, {
+          inserir: `INSERT INTO servico_categorias (uuid, company_uuid, nome, ordem, ativa) VALUES ($1, $2, $3, $4, $5)
+                    ON CONFLICT (company_uuid, lower(nome)) WHERE deleted_at IS NULL DO NOTHING RETURNING uuid`,
+          buscar: `SELECT uuid FROM servico_categorias WHERE company_uuid = $1 AND lower(nome) = lower($2) AND deleted_at IS NULL`,
+          companyUuid,
+          paiUuid: null,
+          item: c,
+        });
+        r[categoria.criado ? "categorias" : "existentes"]++;
+        for (const g of c.grupos) {
+          const grupo = await garantirItem(manager, {
+            inserir: `INSERT INTO servico_grupos (uuid, company_uuid, categoria_uuid, nome, ordem, ativo) VALUES ($1, $2, $6, $3, $4, $5)
+                      ON CONFLICT (categoria_uuid, lower(nome)) WHERE deleted_at IS NULL DO NOTHING RETURNING uuid`,
+            buscar: `SELECT uuid FROM servico_grupos WHERE company_uuid = $1 AND lower(nome) = lower($2) AND categoria_uuid = $3 AND deleted_at IS NULL`,
+            companyUuid,
+            paiUuid: categoria.uuid,
+            item: g,
+          });
+          r[grupo.criado ? "grupos" : "existentes"]++;
+          for (const s of g.servicos) {
+            const servico = await garantirItem(manager, {
+              inserir: `INSERT INTO servico_servicos (uuid, company_uuid, grupo_uuid, nome, ordem, ativo) VALUES ($1, $2, $6, $3, $4, $5)
+                        ON CONFLICT (grupo_uuid, lower(nome)) WHERE deleted_at IS NULL DO NOTHING RETURNING uuid`,
+              buscar: `SELECT uuid FROM servico_servicos WHERE company_uuid = $1 AND lower(nome) = lower($2) AND grupo_uuid = $3 AND deleted_at IS NULL`,
+              companyUuid,
+              paiUuid: grupo.uuid,
+              item: s,
+            });
+            if (!servico.criado) {
+              r.existentes++;
+              continue;
+            }
+            r.servicos++;
+            // Grupo criado agora não tem marcação de ninguém: só o grupo que já existia pode ligar prestadores.
+            if (!grupo.criado)
+              r.ligados += await this.ligarAQuemTemOGrupo(manager, { companyUuid, grupoUuid: grupo.uuid, servicoUuid: servico.uuid });
+          }
+        }
+      }
+      return r;
+    });
   }
 
   private async alterarItem(input: {

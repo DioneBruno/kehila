@@ -16,6 +16,9 @@ export type GrupoNo = { uuid: string; nome: string; ordem: number; ativo: boolea
 export type CategoriaNo = Categoria & { grupos: GrupoNo[] };
 
 /** Grupo e serviço: nome 1..80; não mudam de pai (o pai só vai na inclusão). */
+/** O que o catálogo base criou; `existentes` conta itens do catálogo que já existiam e ficaram como estavam. */
+export type ResultadoCatalogo = { categorias: number; grupos: number; servicos: number; existentes: number; ligados: number };
+
 export type ItemInput = { nome: string; ordem?: number; ativo?: boolean };
 
 /** `imagemArquivoUuid`: ausente mantém a imagem, null remove, uuid troca (arquivo já confirmado). */
@@ -78,5 +81,10 @@ export class CategoriaHttp {
 
   async excluirServico(uuid: string) {
     return this.http.delete(`servicos/painel/servicos/${uuid}`);
+  }
+
+  /** Só admin: cadastra o catálogo base, só acrescentando o que falta. */
+  async cadastrarCatalogoBase(): Promise<{ data: ResultadoCatalogo }> {
+    return this.http.post("servicos/painel/catalogo-base", {});
   }
 }

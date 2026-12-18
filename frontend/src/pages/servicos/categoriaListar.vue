@@ -5,7 +5,17 @@
         <p class="text-h5 text-weight-bold q-ma-none text-primary">Categorias</p>
         <p class="text-caption text-grey-6 q-ma-none">Categorias, grupos e serviços oferecidos no app</p>
       </div>
-      <div class="col-auto">
+      <div class="col-auto row q-gutter-sm">
+        <q-btn
+          v-if="ehAdmin"
+          outline
+          color="primary"
+          icon="playlist_add"
+          label="Cadastrar Serviços Base"
+          @click="cadastrarCatalogoBase"
+        >
+          <q-tooltip>Cadastra as categorias, grupos e serviços do catálogo base que ainda não existem</q-tooltip>
+        </q-btn>
         <q-btn
           unelevated
           color="primary"
@@ -494,6 +504,10 @@ export default defineComponent({
       if (await $service.excluirServico(uuid)) await carregar();
     }
 
+    async function cadastrarCatalogoBase() {
+      if (await $service.cadastrarCatalogoBase()) await carregar();
+    }
+
     function contarGrupos(c: CategoriaNo) {
       return plural(c.grupos.length, "grupo", "grupos");
     }
@@ -523,6 +537,7 @@ export default defineComponent({
       salvarItem,
       excluirGrupo,
       excluirServico,
+      cadastrarCatalogoBase,
       contarGrupos,
       contarServicos,
     };
