@@ -14,6 +14,17 @@ const SMS_INTERVALO_SEGUNDOS = 60;
 const CACHE_TTL_SECONDS = 60 * 15; // 15 minutos
 export const MAX_TENTATIVAS_CODIGO = 5;
 
+type ContadorSms = { total: number; inicio: number };
+
+/** O Redis (HGETALL) devolve os campos como texto: converte para número ao ler. */
+function lerContadorSms(salvo: any): ContadorSms | null {
+  if (!salvo) return null;
+  const total = Number(salvo.total);
+  const inicio = Number(salvo.inicio);
+  if (!Number.isFinite(total) || !Number.isFinite(inicio)) return null;
+  return { total, inicio };
+}
+
 export class GenerateTokenAuthenticationRandomCodeRepository {
   constructor(readonly connectionHub: ConnectionHub) {}
 
@@ -57,12 +68,14 @@ export class GenerateTokenAuthenticationRandomCodeRepository {
   async buscarCodigoNoCache(companyUuid: string, username: string): Promise<{ code: string; userUuid: string; tentativas?: number } | null> {
     const key = `auth_random_code:${companyUuid}:${username}`;
     const result = await this.connectionHub.cache!.findKey(key);
-    return result as { code: string; userUuid: string; tentativas?: number } | null;
+    if (!result) return null;
+    // Texto vindo do Redis: tentativas vira número.
+    return { ...result, tentativas: Number(result.tentativas) || 0 } as { code: string; userUuid: string; tentativas?: number };
   }
 
   async registrarTentativaInvalida(companyUuid: string, username: string, cached: { code: string; userUuid: string; tentativas?: number }) {
     const key = `auth_random_code:${companyUuid}:${username}`;
-    const tentativas = (cached.tentativas ?? 0) + 1;
+    const tentativas = (Number(cached.tentativas) || 0) + 1;
     if (tentativas >= MAX_TENTATIVAS_CODIGO) {
       await this.connectionHub.cache!.deleteKey(key);
       return;
@@ -142,7 +155,7 @@ export class GenerateTokenAuthenticationRandomCodeRepository {
     if (await cache.findKey(keyUltimo)) throw new ApiError("Aguarde para pedir um novo código", 429);
 
     const agora = Date.now();
-    const contador = (await cache.findKey(keyLimite)) as { total: number; inicio: number } | null;
+    const contador = lerContadorSms(await cache.findKey(keyLimite));
     if (contador && contador.total >= SMS_MAX_POR_HORA) throw new ApiError("Aguarde para pedir um novo código", 429);
 
     const inicio = contador?.inicio ?? agora;
@@ -156,7 +169,7 @@ export class GenerateTokenAuthenticationRandomCodeRepository {
     const cache = this.connectionHub.cache!;
     const keyLimite = `auth_sms_limite:${companyUuid}:${telefone}`;
     await cache.deleteKey(`auth_sms_ultimo:${companyUuid}:${telefone}`);
-    const contador = (await cache.findKey(keyLimite)) as { total: number; inicio: number } | null;
+    const contador = lerContadorSms(await cache.findKey(keyLimite));
     if (!contador) return;
     const restante = Math.max(1, Math.ceil((contador.inicio + SMS_JANELA_SEGUNDOS * 1000 - Date.now()) / 1000));
     if (contador.total <= 1) await cache.deleteKey(keyLimite);

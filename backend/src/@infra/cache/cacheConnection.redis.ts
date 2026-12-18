@@ -16,7 +16,8 @@ export class ConnectionCacheRedis implements ConnectionCacheInterface {
     if (!expireSeconds) expireSeconds = 5;
     for (let i = 0; i < Object.keys(object).length; i++) {
       const objectKey = Object.keys(object)[i];
-      if (!object[objectKey]) continue;
+      // Só pula ausentes: 0, false e "" são valores (um contador zerado precisa ser gravado).
+      if (object[objectKey] === undefined || object[objectKey] === null) continue;
       await this.client.HSET(key, objectKey, object[objectKey]);
     }
     const time = Math.round(1000 * expireSeconds);
