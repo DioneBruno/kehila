@@ -1,6 +1,10 @@
 <template>
   <div>
-    <q-form v-if="!telefoneEnviado" class="column q-gutter-y-md" @submit.prevent="pedirCodigo">
+    <q-form
+      v-if="!telefoneEnviado"
+      class="column q-gutter-y-md"
+      @submit.prevent="pedirCodigo"
+    >
       <div class="text-subtitle1">Digite seu celular para entrar.</div>
       <q-input
         v-model="telefone"
@@ -12,11 +16,28 @@
         autocomplete="tel-national"
         mask="(##) #####-####"
         unmasked-value
-        :rules="[(v: string) => [10, 11].includes(v?.length) || 'Informe o DDD e o número']"
+        :rules="[
+          (v: string) =>
+            [10, 11].includes(v?.length) || 'Informe o DDD e o número',
+        ]"
         lazy-rules
       />
-      <q-btn type="submit" color="primary" label="Receber código" class="botao-grande" no-caps unelevated :loading="enviando" />
-      <q-btn flat no-caps color="primary" label="Não tenho cadastro" :to="{ name: 'cadastro' }" />
+      <q-btn
+        type="submit"
+        color="primary"
+        label="Receber código"
+        class="botao-grande"
+        no-caps
+        unelevated
+        :loading="enviando"
+      />
+      <q-btn
+        flat
+        no-caps
+        color="primary"
+        label="Não tenho cadastro"
+        :to="{ name: 'cadastro' }"
+      />
       <template v-if="marca.googleClientId">
         <div class="row items-center q-gutter-x-sm text-grey-7">
           <q-separator class="col" />
@@ -24,11 +45,19 @@
           <q-separator class="col" />
         </div>
         <q-inner-loading :showing="entrandoGoogle" />
-        <botao-google :client-id="marca.googleClientId" texto="continue_with" @credential="entrarComGoogle" />
+        <botao-google
+          :client-id="marca.googleClientId"
+          texto="continue_with"
+          @credential="entrarComGoogle"
+        />
       </template>
     </q-form>
 
-    <codigo-sms v-else :telefone="telefoneEnviado" @voltar="telefoneEnviado = ''" />
+    <codigo-sms
+      v-else
+      :telefone="telefoneEnviado"
+      @voltar="telefoneEnviado = ''"
+    />
   </div>
 </template>
 
@@ -59,7 +88,11 @@ async function entrarComGoogle(credential: string) {
   } catch (error: any) {
     // Erro do servidor (inclusive o 409 de e-mail já cadastrado) já foi mostrado pelo interceptor.
     if (!error?.isAxiosError) {
-      Notify.create({ type: "negative", message: error?.message || "Não foi possível entrar. Tente de novo.", position: "bottom" });
+      Notify.create({
+        type: "negative",
+        message: error?.message || "Não foi possível entrar. Tente de novo.",
+        position: "bottom",
+      });
     }
   } finally {
     entrandoGoogle.value = false;
