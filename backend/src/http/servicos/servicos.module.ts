@@ -3,7 +3,16 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { ConnectionStorageAwsS3 } from "src/@infra/storage/connectionStorage.awsS3";
 import { ConfigServicos } from "src/@modules/servicos/config/configServicos";
 import { ArvoreRepository } from "src/@modules/servicos/arvore/arvore.repository";
-import { ArvorePublicaUsecase } from "src/@modules/servicos/arvore/arvore.usecases";
+import {
+  AlterarGrupoUsecase,
+  AlterarServicoUsecase,
+  ArvorePainelUsecase,
+  ArvorePublicaUsecase,
+  DeletarGrupoUsecase,
+  DeletarServicoUsecase,
+  IncluirGrupoUsecase,
+  IncluirServicoUsecase,
+} from "src/@modules/servicos/arvore/arvore.usecases";
 import { ConfigServicosRepository } from "src/@modules/servicos/config/config.repository";
 import { DominioMiddleware } from "../middleware/dominio.middleware";
 import { ModuloServicosMiddleware } from "../middleware/modulo.middleware";
@@ -32,7 +41,6 @@ import {
   AlterarCategoriaUsecase,
   DeletarCategoriaUsecase,
   IncluirCategoriaUsecase,
-  ListarCategoriasUsecase,
 } from "src/@modules/servicos/categorias/categorias.usecases";
 import { PlanosRepository } from "src/@modules/servicos/planos/planos.repository";
 import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "src/@modules/servicos/planos/planos.usecases";
@@ -160,11 +168,17 @@ import {
     { provide: OcorrenciasRepository, useFactory: (hub: ConnectionHub) => new OcorrenciasRepository(hub), inject: [ConnectionHub] },
     { provide: RegistrarNaoRealizadoUsecase, useFactory: (r: OcorrenciasRepository) => new RegistrarNaoRealizadoUsecase(r), inject: [OcorrenciasRepository] },
     { provide: CategoriasRepository, useFactory: (hub: ConnectionHub) => new CategoriasRepository(hub), inject: [ConnectionHub] },
+    { provide: ArvoreRepository, useFactory: (hub: ConnectionHub) => new ArvoreRepository(hub), inject: [ConnectionHub] },
     {
-      provide: ListarCategoriasUsecase,
-      useFactory: (repository: CategoriasRepository) => new ListarCategoriasUsecase(repository, new ConnectionStorageAwsS3()),
-      inject: [CategoriasRepository],
+      provide: ArvorePainelUsecase,
+      useFactory: (repository: ArvoreRepository) => new ArvorePainelUsecase(repository, new ConnectionStorageAwsS3()),
+      inject: [ArvoreRepository],
     },
+    ...[IncluirGrupoUsecase, AlterarGrupoUsecase, DeletarGrupoUsecase, IncluirServicoUsecase, AlterarServicoUsecase, DeletarServicoUsecase].map((Usecase) => ({
+      provide: Usecase,
+      useFactory: (repository: ArvoreRepository) => new Usecase(repository),
+      inject: [ArvoreRepository],
+    })),
     {
       provide: CategoriaImagemUsecase,
       useFactory: (a: ArquivosService) => new CategoriaImagemUsecase(a),

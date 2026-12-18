@@ -106,4 +106,57 @@ describe("/servicos/painel: perfil do token", () => {
       expect(vazio.body.message).toBe("Envie uma imagem");
     });
   });
+
+  describe("árvore: grupos e serviços", () => {
+    const admin = () => token({ uuid: U_EXTERNO, position: "admin", roles: [] });
+    const lider = () => token({ uuid: U_EXTERNO, position: "lider", roles: [] });
+    const enviarJson = (metodo: "post" | "patch" | "delete", rota: string, jwt: string, corpo?: object) =>
+      request(app.getHttpServer())[metodo](`/servicos/painel/${rota}`).set("Authorization", `Bearer ${jwt}`).send(corpo);
+
+    afterAll(async () => {
+      await dataSource.query(`DELETE FROM servico_servicos WHERE company_uuid = $1`, [EMPRESA]);
+      await dataSource.query(`DELETE FROM servico_grupos WHERE company_uuid = $1`, [EMPRESA]);
+      await dataSource.query(`DELETE FROM servico_categorias WHERE company_uuid = $1`, [EMPRESA]);
+    });
+
+    test("cria categoria, grupo e serviço, e lista a árvore com inativos", async () => {
+      const categoria = await enviarJson("post", "categorias", admin(), { nome: "Casa" }).expect(201);
+      const grupo = await enviarJson("post", "grupos", admin(), { categoriaUuid: categoria.body.data.uuid, nome: "Elétrica" }).expect(201);
+      expect(grupo.body.data.uuid).toBeDefined();
+      const servico = await enviarJson("post", "servicos", admin(), { grupoUuid: grupo.body.data.uuid, nome: "Tomada", ativo: false }).expect(201);
+      expect(servico.body.data).toMatchObject({ uuid: expect.any(String), ligados: 0 });
+      const arvore = await get("categorias", admin()).expect(200);
+      const no = arvore.body.data.find((c: any) => c.uuid === categoria.body.data.uuid);
+      expect(no.grupos[0]).toMatchObject({ uuid: grupo.body.data.uuid, nome: "Elétrica" });
+      expect(no.grupos[0].servicos[0]).toMatchObject({ uuid: servico.body.data.uuid, nome: "Tomada", ativo: false });
+    });
+
+    test("PATCH ignora categoriaUuid e grupoUuid", async () => {
+      const [outra, categoria] = [randomUUID(), randomUUID()];
+      for (const uuid of [outra, categoria])
+        await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome) VALUES ($1, $2, $3)`, [uuid, EMPRESA, `C ${uuid}`]);
+      const grupo = await enviarJson("post", "grupos", admin(), { categoriaUuid: categoria, nome: "G" }).expect(201);
+      await enviarJson("patch", `grupos/${grupo.body.data.uuid}`, admin(), { categoriaUuid: outra, nome: "G2" }).expect(200);
+      const [linha] = await dataSource.query(`SELECT categoria_uuid, nome FROM servico_grupos WHERE uuid = $1`, [grupo.body.data.uuid]);
+      expect(linha).toEqual({ categoria_uuid: categoria, nome: "G2" });
+      const servico = await enviarJson("post", "servicos", admin(), { grupoUuid: grupo.body.data.uuid, nome: "S" }).expect(201);
+      const [grupoOutro] = await dataSource.query(`SELECT uuid FROM servico_grupos WHERE uuid <> $1 AND company_uuid = $2 LIMIT 1`, [
+        grupo.body.data.uuid,
+        EMPRESA,
+      ]);
+      await enviarJson("patch", `servicos/${servico.body.data.uuid}`, admin(), { grupoUuid: grupoOutro.uuid, nome: "S2" }).expect(200);
+      const [s] = await dataSource.query(`SELECT grupo_uuid, nome FROM servico_servicos WHERE uuid = $1`, [servico.body.data.uuid]);
+      expect(s).toEqual({ grupo_uuid: grupo.body.data.uuid, nome: "S2" });
+    });
+
+    test("DELETE exige admin: não admin recebe 403, admin recebe 200", async () => {
+      const categoria = await enviarJson("post", "categorias", admin(), { nome: "Del" }).expect(201);
+      const grupo = await enviarJson("post", "grupos", admin(), { categoriaUuid: categoria.body.data.uuid, nome: "G" }).expect(201);
+      const servico = await enviarJson("post", "servicos", admin(), { grupoUuid: grupo.body.data.uuid, nome: "S" }).expect(201);
+      await enviarJson("delete", `servicos/${servico.body.data.uuid}`, lider()).expect(403);
+      await enviarJson("delete", `grupos/${grupo.body.data.uuid}`, lider()).expect(403);
+      await enviarJson("delete", `servicos/${servico.body.data.uuid}`, admin()).expect(200);
+      await enviarJson("delete", `grupos/${grupo.body.data.uuid}`, admin()).expect(200);
+    });
+  });
 });

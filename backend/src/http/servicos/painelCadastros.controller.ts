@@ -4,8 +4,16 @@ import {
   AlterarCategoriaUsecase,
   DeletarCategoriaUsecase,
   IncluirCategoriaUsecase,
-  ListarCategoriasUsecase,
 } from "src/@modules/servicos/categorias/categorias.usecases";
+import {
+  AlterarGrupoUsecase,
+  AlterarServicoUsecase,
+  ArvorePainelUsecase,
+  DeletarGrupoUsecase,
+  DeletarServicoUsecase,
+  IncluirGrupoUsecase,
+  IncluirServicoUsecase,
+} from "src/@modules/servicos/arvore/arvore.usecases";
 import { CategoriaImagemUsecase } from "src/@modules/servicos/categorias/categoriaImagem.usecase";
 import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "src/@modules/servicos/planos/planos.usecases";
 import { exigirAdmin } from "../middleware/perfil.middleware";
@@ -13,6 +21,10 @@ import { ImagemGrandeInterceptor, UPLOAD_IMAGEM } from "./uploadImagem";
 
 function camposCategoria(body: any) {
   return { nome: body?.nome, icone: body?.icone, ordem: body?.ordem, ativa: body?.ativa, imagemArquivoUuid: body?.imagemArquivoUuid };
+}
+
+function camposItem(body: any) {
+  return { nome: body?.nome, ordem: body?.ordem, ativo: body?.ativo };
 }
 
 function camposPlano(body: any) {
@@ -29,11 +41,17 @@ function camposPlano(body: any) {
 @Controller("servicos/painel")
 export class PainelCadastrosController {
   constructor(
-    readonly listarCategorias: ListarCategoriasUsecase,
+    readonly arvorePainel: ArvorePainelUsecase,
     readonly incluirCategoria: IncluirCategoriaUsecase,
     readonly alterarCategoria: AlterarCategoriaUsecase,
     readonly deletarCategoria: DeletarCategoriaUsecase,
     readonly imagemCategoria: CategoriaImagemUsecase,
+    readonly incluirGrupo: IncluirGrupoUsecase,
+    readonly alterarGrupo: AlterarGrupoUsecase,
+    readonly deletarGrupo: DeletarGrupoUsecase,
+    readonly incluirServico: IncluirServicoUsecase,
+    readonly alterarServico: AlterarServicoUsecase,
+    readonly deletarServico: DeletarServicoUsecase,
     readonly listarPlanos: ListarPlanosUsecase,
     readonly incluirPlano: IncluirPlanoUsecase,
     readonly alterarPlano: AlterarPlanoUsecase,
@@ -42,7 +60,7 @@ export class PainelCadastrosController {
 
   @Get("categorias")
   async categorias(@Req() req: Request | any, @Res() res: Response) {
-    return res.status(200).json({ success: true, data: await this.listarCategorias.execute(req.companyUuid) });
+    return res.status(200).json({ success: true, data: await this.arvorePainel.execute(req.companyUuid) });
   }
 
   @Post("categorias")
@@ -68,6 +86,44 @@ export class PainelCadastrosController {
   async excluirCategoria(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
     exigirAdmin(req);
     await this.deletarCategoria.execute({ companyUuid: req.companyUuid, uuid });
+    return res.status(200).json({ success: true });
+  }
+
+  @Post("grupos")
+  async novoGrupo(@Req() req: Request | any, @Body() body: any, @Res() res: Response) {
+    const data = await this.incluirGrupo.execute({ companyUuid: req.companyUuid, categoriaUuid: body?.categoriaUuid, ...camposItem(body) });
+    return res.status(201).json({ success: true, data });
+  }
+
+  @Patch("grupos/:uuid")
+  async editarGrupo(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
+    await this.alterarGrupo.execute({ companyUuid: req.companyUuid, uuid, ...camposItem(body) });
+    return res.status(200).json({ success: true });
+  }
+
+  @Delete("grupos/:uuid")
+  async excluirGrupo(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
+    exigirAdmin(req);
+    await this.deletarGrupo.execute({ companyUuid: req.companyUuid, uuid });
+    return res.status(200).json({ success: true });
+  }
+
+  @Post("servicos")
+  async novoServico(@Req() req: Request | any, @Body() body: any, @Res() res: Response) {
+    const data = await this.incluirServico.execute({ companyUuid: req.companyUuid, grupoUuid: body?.grupoUuid, ...camposItem(body) });
+    return res.status(201).json({ success: true, data });
+  }
+
+  @Patch("servicos/:uuid")
+  async editarServico(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
+    await this.alterarServico.execute({ companyUuid: req.companyUuid, uuid, ...camposItem(body) });
+    return res.status(200).json({ success: true });
+  }
+
+  @Delete("servicos/:uuid")
+  async excluirServico(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
+    exigirAdmin(req);
+    await this.deletarServico.execute({ companyUuid: req.companyUuid, uuid });
     return res.status(200).json({ success: true });
   }
 
