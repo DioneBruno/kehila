@@ -28,7 +28,7 @@ Backend: [serviços](../../backend/modulos/servicos.md).
 | `servicos.pedidos` / `.detalhe` | `pedidoListar.vue` / `pedidoDetalhe.vue` | consulta por status, categoria, cidade e período; detalhe sem conversas (chat é privado) |
 | `servicos.ocorrencias` / `.detalhe` | `ocorrenciaListar.vue` / `ocorrenciaDetalhe.vue` | "serviço não realizado"; conversa do pedido com os anexos visíveis (foto ampliável, vídeo, player de áudio); resolver com observação |
 | `servicos.avaliacoes` | `avaliacaoListar.vue` | lista; ocultar/reexibir comentário (a nota continua contando) |
-| `servicos.categorias` | `categoriaListar.vue` | CRUD com ícone material e ordem; excluir só admin |
+| `servicos.categorias` | `categoriaListar.vue` | CRUD com ícone material, imagem (JPG/PNG/WebP, prévia, remover; sobe ao salvar) e ordem; miniatura na lista; excluir só admin |
 | `servicos.planos` | `planoListar.vue` | CRUD (nome, prioridade, atraso do aviso em minutos; valor e dias grátis para a etapa 2); excluir só admin |
 | `servicos.aparencia` | `aparencia.vue` | nome do app, cor primária (`#RRGGBB`), ícone PNG (envio por URL pré-assinada) e **Client ID do Google** (opcional; vazio usa o do ambiente; ver [Google Cloud](../../backend/modulos/servicos.md#google-cloud-passo-a-passo)) |
 
@@ -52,7 +52,7 @@ envia `Tenant`.
 | `entrar` / `cadastro` | `pages/entrar.vue`, `pages/cadastro.vue` | login por código SMS (celular) ou **Entrar com Google** (botão abaixo do "ou", só se a empresa tem Client ID); o aparelho fica sempre como dispositivo confiável (`trustDevice: true`, sem opção na tela); cadastro rápido só com nome, celular e tipo (o e-mail é informado depois, no Perfil) |
 | `inicio` | `pages/inicio.vue` | modo cliente: botão "Pedir um serviço" e os pedidos abertos; modo prestador: mostra `pages/prestador/pedidosParaMim.vue` |
 | (dentro de `inicio`) | `pages/prestador/pedidosParaMim.vue` | pedidos liberados para o prestador (sem rota própria; é o início no modo prestador) |
-| `pedidos`, `pedidos/novo` | `pages/cliente/meusPedidos.vue`, `novoPedido.vue` | meus pedidos; novo pedido em 3 passos (categoria, descrição com áudio/foto/vídeo, onde e quando) |
+| `pedidos`, `pedidos/novo` | `pages/cliente/meusPedidos.vue`, `novoPedido.vue` | meus pedidos; novo pedido em 3 passos (categoria — com a imagem cadastrada, ou o ícone se não houver —, descrição com áudio/foto/vídeo, onde e quando) |
 | `pedidos/:uuid` | `pages/cliente/pedido.vue` | interessados com cartão do prestador (foto, nota, descrição, portfólio, comentários), conversar, contratar, cancelar, contato após contratar |
 | `pedidos/:uuid/avaliar`, `.../nao-realizado` | `pages/cliente/avaliar.vue`, `naoRealizado.vue` | nota 1..5 e comentário; "não foi realizado" (a partir de 7 dias da contratação) |
 | `conversas`, `conversas/:uuid` | `pages/conversas.vue`, `conversa.vue` | chat com texto, foto e áudio; tempo real com polling de reserva |

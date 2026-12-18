@@ -41,7 +41,7 @@
 
 As migrations **não** rodam sozinhas (`backend/start.sh`). Rode `npm run migration:run` **antes** de subir o
 código novo. São 16 migrations do módulo, timestamps `1793000000100..1793000001600`, mais 3 do login com
-Google (`1793000001700..1793000001900`, tabela abaixo):
+Google (`1793000001700..1793000001900`) e 1 da imagem de categoria (`1793000002000`), tabela abaixo:
 
 | Migration | Cria |
 |---|---|
@@ -64,6 +64,7 @@ Google (`1793000001700..1793000001900`, tabela abaixo):
 | `1793000001700-create-auth_user_identidades` | `auth_user_identidades` (contas Google ligadas a `auth_users`) |
 | `1793000001800-servico_pessoas-telefone-opcional` | `servico_pessoas.telefone` passa a aceitar `NULL` |
 | `1793000001900-servico_config-google_client_id` | coluna `servico_config.google_client_id` |
+| `1793000002000-servico_categorias-imagem` | dono de arquivo `categoria` e coluna `servico_categorias.imagem_arquivo_uuid` |
 
 Observações de release:
 
@@ -266,12 +267,12 @@ Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), 
 
 | Tabela | Observações |
 |---|---|
-| `servico_categorias` | `nome` (único por empresa, sem diferenciar maiúsculas, entre ativas), `icone` (nome de ícone material), `ordem`, `ativa` |
+| `servico_categorias` | `nome` (único por empresa, sem diferenciar maiúsculas, entre ativas), `icone` (nome de ícone material), `imagem_arquivo_uuid` (arquivo `categoria`, opcional), `ordem`, `ativa` |
 | `servico_planos` | `nome`, `prioridade` (1 = mais alta; única entre ativos), `atraso_aviso_minutos`, `valor_mensal` e `dias_gratis` (usados só na etapa 2), `ativo` |
 | `servico_pessoas` | `user_uuid` (único por empresa), `tipo` PF/PJ, `documento` (só dígitos; nulo para cliente, obrigatório para prestador; único), `nome`, `nome_fantasia`, `telefone` (**nulo** para quem entrou pelo Google e ainda não confirmou o celular), `email`, `endereco_*`, `cidade_ibge`, `eh_cliente`, `eh_prestador`, `foto_arquivo_uuid` |
 | `servico_prestadores` | 1:1 com a pessoa: `descricao`, `status` (`pendente/aprovado/recusado/suspenso`), `motivo_status`, `plano_uuid`, `aprovado_em/por`, `nota_media`, `avaliacoes_qtd` |
 | `servico_prestador_categorias` / `servico_prestador_cidades` | categorias e cidades atendidas (cidade por código IBGE, lista estática em `cidades/municipios.json`) |
-| `servico_arquivos` | toda mídia: `dono_tipo` (`pedido/portfolio/mensagem/foto_pessoa/icone_app`), `midia` (`foto/video/audio`), `path`, `mime`, `tamanho_bytes`, `duracao_segundos`, `confirmado` |
+| `servico_arquivos` | toda mídia: `dono_tipo` (`pedido/portfolio/mensagem/foto_pessoa/icone_app/categoria`), `midia` (`foto/video/audio`), `path`, `mime`, `tamanho_bytes`, `duracao_segundos`, `confirmado` |
 | `servico_config` | aparência por empresa: nome do app, cor primária, ícone, `google_client_id` (nulo → usa `SERVICOS_GOOGLE_CLIENT_ID`) |
 | `servico_pedidos` | `cliente_uuid`, `categoria_uuid`, `titulo`, `descricao`, `quando`, `endereco_*`, `status`, `prestador_contratado_uuid`, `contratado_em`, `finalizado_em`, `cancelado_em`, `expira_em` |
 | `servico_avisos` | fila de ondas: único `(pedido_uuid, prestador_uuid)`, `liberar_em`, `enviado_em`, `canal`, `erro` |
@@ -338,7 +339,8 @@ webm/ogg/m4a/mp3. Fluxo: `solicitar` (valida tipo, formato, tamanho, duração e
 ainda sem pedido conta por 24 h se confirmado e só nos primeiros 15 min se nunca foi confirmado. Leitura sempre por URL
 assinada de 10 min, só para quem pode ver o dono (cliente do pedido, prestador com aviso liberado,
 participantes da conversa, equipe; portfólio de prestador aprovado: qualquer logado da empresa). O ícone do app
-(`icone_app`) é só PNG e só a equipe envia, pela rota do painel.
+(`icone_app`) é só PNG e só a equipe envia, pela rota do painel; a imagem de categoria (`categoria`) também é só da
+equipe, em JPG, PNG ou WebP (sem HEIC, porque aparece no app em qualquer navegador).
 
 ## Endpoints
 
@@ -350,7 +352,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | Método e rota | Notas |
 |---|---|
 | `GET /cidades?busca=&uf=` | lista de municípios IBGE (estática) |
-| `GET /categorias` | categorias ativas da empresa |
+| `GET /categorias` | categorias ativas da empresa: `{ uuid, nome, icone, imagemUrl }` (`imagemUrl` assinada por 24 h; `null` sem imagem) |
 | `GET /layout` | `nomeApp`, `corPrimaria`, `iconeUrl`, `googleClientId` (ou `null`), `limites` de mídia |
 | `GET /manifest.webmanifest` | manifest PWA da empresa (`application/manifest+json`); com `Origin` (sem header `platform`) os ícones padrão, `start_url` e `scope` saem absolutos nessa origem (`https://app.exemplo/icons/icon-192x192.png`), senão relativos |
 | `POST /cadastro` | `{ nome, telefone, tipo? }` → 201; cria usuário externo e pessoa (e-mail não é aceito; 409/429, ver acima) |
@@ -363,7 +365,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /eu` / `PATCH /eu` | cadastro da pessoa logada (`GET` inclui `temGoogle`) |
 | `POST /eu/google` | `{ credential }` → 204; conecta a conta Google ao cadastro logado |
 | `POST /eu/celular` · `POST /eu/celular/confirmar` | `{ telefone }` → `{ telefone }` mascarado; `{ codigo }` → `{ pessoa }` (ver [Login com Google](#login-com-google)) |
-| `POST /arquivos/solicitar` | `{ donoTipo, donoUuid?, midia, mime, tamanhoBytes, duracaoSegundos? }` → 201 `{ uuid, uploadUrl }`; nunca aceita `icone_app` |
+| `POST /arquivos/solicitar` | `{ donoTipo, donoUuid?, midia, mime, tamanhoBytes, duracaoSegundos? }` → 201 `{ uuid, uploadUrl }`; nunca aceita `icone_app` nem `categoria` |
 | `POST /arquivos/:uuid/confirmar` | confirma o upload |
 | `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
 | `POST /pedidos` | cliente cria: `{ categoriaUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge, bairro, cep?, ... }, arquivosUuids? }` → 201 `{ uuid }` |
@@ -390,7 +392,8 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 
 | Método e rota | Notas |
 |---|---|
-| `GET /categorias`, `POST /categorias`, `PATCH /categorias/:uuid`, `DELETE /categorias/:uuid` | exclusão só admin |
+| `GET /categorias`, `POST /categorias`, `PATCH /categorias/:uuid`, `DELETE /categorias/:uuid` | exclusão só admin. Corpo: `nome`, `icone`, `ordem`, `ativa`, `imagemArquivoUuid` (ausente mantém; `null`/vazio remove; uuid de arquivo `categoria` confirmado da empresa, senão 400 "Imagem inválida"). A lista traz `imagemUrl` |
+| `POST /categorias/imagem/solicitar` → `POST /categorias/imagem/:uuid/confirmar` | upload da imagem da categoria: `{ mime, tamanhoBytes }`, só JPG, PNG ou WebP ("Envie a imagem em JPG, PNG ou WebP"), limite de foto (`SERVICOS_FOTO_MAX_MB`); vira arquivo `categoria` sem pessoa |
 | `GET /planos`, `POST /planos`, `PATCH /planos/:uuid`, `DELETE /planos/:uuid` | exclusão só admin |
 | `GET /prestadores?...`, `GET /prestadores/:uuid` | filtros de status, categoria, cidade e busca; detalhe com perfil, portfólio e avaliações |
 | `POST /prestadores/:uuid/aprovar` | `{ planoUuid }` (obrigatório) |
