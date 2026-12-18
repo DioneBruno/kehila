@@ -4,6 +4,7 @@ import routes from "./routes";
 import { useSessaoStore } from "src/stores/sessao";
 import { registrarAoExpirarSessao, registrarRenovacaoSessao } from "src/boot/axios";
 import { armazenamento } from "src/@modules/sessao/armazenamento";
+import { destino } from "src/@modules/sessao/destino";
 
 export default defineRouter(({ store }) => {
   const createHistory = process.env.SERVER
@@ -23,7 +24,11 @@ export default defineRouter(({ store }) => {
   router.beforeEach(async (to) => {
     await sessao.iniciar();
     if (to.meta.publica) return sessao.logado ? { name: "inicio" } : true;
-    return sessao.logado ? true : { name: "entrar" };
+    if (sessao.logado) return true;
+    // Sem login, o início é a vitrine; nas outras telas, entra e depois volta para onde ia.
+    if (to.name === "inicio") return { name: "vitrine" };
+    destino.definir(to.fullPath);
+    return { name: "entrar" };
   });
 
   // 401 com dispositivo confiável: troca o deviceToken por um token novo (o socket reconecta ao mudar o token).

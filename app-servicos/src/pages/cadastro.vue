@@ -40,6 +40,7 @@
 
       <q-btn type="submit" color="primary" label="Cadastrar e receber código" class="botao-grande" no-caps unelevated :loading="enviando" />
       <q-btn flat no-caps color="primary" label="Já tenho cadastro" :to="{ name: 'entrar' }" />
+      <q-btn flat no-caps color="grey-8" icon="arrow_back" label="Ver os serviços" :to="{ name: 'vitrine' }" />
     </q-form>
 
     <codigo-sms v-else :telefone="telefoneEnviado" @voltar="telefoneEnviado = ''" />

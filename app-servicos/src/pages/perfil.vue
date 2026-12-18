@@ -127,6 +127,6 @@ async function conectarGoogle(credential: string) {
 async function sair() {
   saindo.value = true;
   await sessao.sair();
-  await router.replace({ name: "entrar" });
+  await router.replace({ name: "vitrine" });
 }
 </script>

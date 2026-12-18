@@ -39,6 +39,7 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import { Notify } from "quasar";
 import { useRouter } from "vue-router";
 import { useSessaoStore } from "src/stores/sessao";
+import { irDepoisDeEntrar } from "src/@modules/sessao/destino";
 
 const props = defineProps<{ telefone: string }>();
 const emit = defineEmits<{ voltar: [] }>();
@@ -65,7 +66,7 @@ async function confirmar() {
   enviando.value = true;
   try {
     await sessao.entrar(props.telefone, codigo.value);
-    await router.replace({ name: "inicio" });
+    await irDepoisDeEntrar(router);
   } catch (error: any) {
     // Erro do servidor já foi mostrado pelo interceptor; o que sobra é a falha de abrir a conta depois do código.
     if (!error?.isAxiosError) {

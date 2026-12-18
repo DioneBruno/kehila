@@ -5,6 +5,10 @@
       class="column q-gutter-y-md"
       @submit.prevent="pedirCodigo"
     >
+      <q-banner v-if="vindoDoPedido" rounded class="bg-blue-1 text-grey-9">
+        <template #avatar><q-icon name="info" color="primary" /></template>
+        Para fazer seu pedido, entre com seu celular ou crie seu cadastro. É rápido.
+      </q-banner>
       <div class="text-subtitle1">Digite seu celular para entrar.</div>
       <q-input
         v-model="telefone"
@@ -51,6 +55,7 @@
           @credential="entrarComGoogle"
         />
       </template>
+      <q-btn flat no-caps color="grey-8" icon="arrow_back" label="Ver os serviços" :to="{ name: 'vitrine' }" />
     </q-form>
 
     <codigo-sms
@@ -69,11 +74,13 @@ import BotaoGoogle from "components/BotaoGoogle.vue";
 import CodigoSms from "components/CodigoSms.vue";
 import { useMarcaStore } from "src/stores/marca";
 import { useSessaoStore } from "src/stores/sessao";
+import { destino, irDepoisDeEntrar } from "src/@modules/sessao/destino";
 
 const sessao = useSessaoStore();
 const marca = useMarcaStore();
 const router = useRouter();
 const entrandoGoogle = ref(false);
+const vindoDoPedido = destino.existe();
 
 const telefone = ref("");
 const telefoneEnviado = ref("");
@@ -84,7 +91,7 @@ async function entrarComGoogle(credential: string) {
   entrandoGoogle.value = true;
   try {
     await sessao.entrarComGoogle(credential);
-    await router.replace({ name: "inicio" });
+    await irDepoisDeEntrar(router);
   } catch (error: any) {
     // Erro do servidor (inclusive o 409 de e-mail já cadastrado) já foi mostrado pelo interceptor.
     if (!error?.isAxiosError) {

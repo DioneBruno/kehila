@@ -131,7 +131,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { Notify } from "quasar";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import CapturaMidia from "components/CapturaMidia.vue";
 import GravadorAudio from "components/GravadorAudio.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
@@ -150,6 +150,7 @@ const OPCOES_QUANDO = ["Hoje", "Esta semana", "Sem pressa"];
 const MSG_SEM_CONTEUDO = "Conte o que precisa por texto, áudio ou foto";
 
 const router = useRouter();
+const route = useRoute();
 const marca = useMarcaStore();
 const sessao = useSessaoStore();
 
@@ -186,6 +187,9 @@ onMounted(async () => {
   void carregarLimites();
   try {
     categorias.value = await categoriaHttp.listar();
+    // Vindo da vitrine com uma categoria escolhida: já começa no passo 2.
+    const escolhida = route.query.categoria;
+    if (typeof escolhida === "string" && categorias.value.some((c) => c.uuid === escolhida)) escolherCategoria(escolhida);
   } catch {
     // o erro já foi mostrado
   } finally {

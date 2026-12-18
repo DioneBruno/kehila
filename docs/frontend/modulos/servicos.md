@@ -21,6 +21,12 @@ Backend: [serviços](../../backend/modulos/servicos.md).
 
 ### Telas
 
+Destino depois do login (`@modules/sessao/destino.ts`): a vitrine e o guard do router (rota protegida sem sessão)
+guardam o caminho na `sessionStorage` (`servicos:destino`); `entrar` (Google) e `CodigoSms` chamam
+`irDepoisDeEntrar`, que vai para ele (só caminho interno) ou para o `inicio`. Abrir a vitrine ou o "Entrar" do
+topo dela limpa o destino; na tela de entrar, com destino guardado, aparece o aviso "Para fazer seu pedido...".
+
+
 | Rota | Arquivo | Conteúdo |
 |---|---|---|
 | `servicos.prestadores` | `prestadorListar.vue` | lista com filtros de status, categoria, cidade e busca |
@@ -49,10 +55,11 @@ envia `Tenant`.
 
 | Rota | Arquivo | Conteúdo |
 |---|---|---|
+| `vitrine` (`/servicos`) | `pages/vitrine.vue`, `layouts/VitrineLayout.vue` | espaço público: quem abre o app sem login cai aqui (o `inicio` sem sessão redireciona). Mostra as categorias ativas (`/servicos/publico/categorias`, com imagem ou ícone; busca quando há mais de 6), "Pedir um serviço" e "Quero trabalhar". Tocar em uma categoria ou em "Pedir" guarda o destino `pedidos/novo?categoria=<uuid>` e vai para `entrar`; "Quero trabalhar" guarda `prestador/perfil` e vai para `cadastro`. Sair do Perfil volta para cá |
 | `entrar` / `cadastro` | `pages/entrar.vue`, `pages/cadastro.vue` | login por código SMS (celular) ou **Entrar com Google** (botão abaixo do "ou", só se a empresa tem Client ID); o aparelho fica sempre como dispositivo confiável (`trustDevice: true`, sem opção na tela); cadastro rápido só com nome, celular e tipo (o e-mail é informado depois, no Perfil) |
 | `inicio` | `pages/inicio.vue` | modo cliente: botão "Pedir um serviço" e os pedidos abertos; modo prestador: mostra `pages/prestador/pedidosParaMim.vue` |
 | (dentro de `inicio`) | `pages/prestador/pedidosParaMim.vue` | pedidos liberados para o prestador (sem rota própria; é o início no modo prestador) |
-| `pedidos`, `pedidos/novo` | `pages/cliente/meusPedidos.vue`, `novoPedido.vue` | meus pedidos; novo pedido em 3 passos (categoria — com a imagem cadastrada, ou o ícone se não houver —, descrição com áudio/foto/vídeo, onde e quando) |
+| `pedidos`, `pedidos/novo` | `pages/cliente/meusPedidos.vue`, `novoPedido.vue` | meus pedidos; novo pedido em 3 passos (categoria — com a imagem cadastrada, ou o ícone se não houver —, descrição com áudio/foto/vídeo, onde e quando); com `?categoria=<uuid>` válido já começa no passo 2 |
 | `pedidos/:uuid` | `pages/cliente/pedido.vue` | interessados com cartão do prestador (foto, nota, descrição, portfólio, comentários), conversar, contratar, cancelar, contato após contratar |
 | `pedidos/:uuid/avaliar`, `.../nao-realizado` | `pages/cliente/avaliar.vue`, `naoRealizado.vue` | nota 1..5 e comentário; "não foi realizado" (a partir de 7 dias da contratação) |
 | `conversas`, `conversas/:uuid` | `pages/conversas.vue`, `conversa.vue` | chat com texto, foto e áudio; tempo real com polling de reserva |
