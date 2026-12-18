@@ -4,7 +4,7 @@ import { cidadePorIbge } from "../cidades/cidades";
 import { normalizarTelefone } from "../shared/telefone";
 import { PessoaTipo } from "../shared/servicos.tipos";
 import { LimiteCadastroServicos } from "./limiteCadastro";
-import { MSG_CELULAR_JA_CADASTRADO, PessoaAlteracao, PessoaServico, PessoasRepository } from "./pessoas.repository";
+import { MSG_CELULAR_JA_CADASTRADO, MSG_CELULAR_NAO_CADASTRAVEL, PessoaAlteracao, PessoaServico, PessoasRepository } from "./pessoas.repository";
 
 export type EnviadorDeCodigo = { execute(input: { companyUuid: string; username: string }): Promise<unknown> };
 
@@ -52,7 +52,8 @@ export class CadastrarClienteUsecase {
 
   /**
    * Rota pública: não prova posse de nada. Por isso não aceita e-mail (o campo é ignorado; ele só entra depois,
-   * autenticado por SMS, pelo PATCH /eu) e não toca em usuário que já tenha vínculo com a empresa.
+   * autenticado por SMS, pelo PATCH /eu), não toca em usuário que já tenha vínculo com a empresa e só reaproveita
+   * conta sem e-mail, CPF ou senha.
    */
   async execute(input: CadastroClienteInput): Promise<{ telefone: string }> {
     await this.limite?.consumir(input.companyUuid, input.ip);
@@ -62,8 +63,12 @@ export class CadastrarClienteUsecase {
     const tipo = tipoValido(input.tipo);
 
     if (await this.repository.porTelefone(input.companyUuid, telefone)) throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
-    const usuario = await this.repository.usuarioPorTelefone(telefone);
-    if (usuario && (await this.repository.usuarioTemVinculo(input.companyUuid, usuario.uuid))) throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
+    const usuarios = await this.repository.usuariosPorTelefone(input.companyUuid, telefone);
+    if (usuarios.some((u) => u.vinculadoNaEmpresa)) throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
+    // Conta que entra por e-mail, CPF ou senha não é reaproveitada: ninguém provou esses dados aqui, e quem os
+    // conhece entraria na mesma conta. Só a conta "só SMS" (como as criadas pelo Serviços) é reaproveitada.
+    if (usuarios.some((u) => u.temCredencial)) throw new ApiError(MSG_CELULAR_NAO_CADASTRAVEL, 409);
+    const usuario = usuarios[0];
 
     await this.repository.cadastrarCliente({ companyUuid: input.companyUuid, nome, telefone, email: null, tipo }, usuario?.uuid ?? null);
     await this.enviarCodigo.execute({ companyUuid: input.companyUuid, username: telefone });

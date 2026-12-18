@@ -135,7 +135,12 @@ com mensagem em português.
     entra depois, já autenticado por SMS, pelo `PATCH /servicos/app/eu` (só em `servico_pessoas.email`);
   - celular que já tem `servico_pessoas` na empresa, ou cujo `auth_users` já tem vínculo com a empresa (veio de
     outro módulo), → **409** "Este celular já tem cadastro. Entre com o código." sem alterar nada;
-  - `auth_users` achado pelo celular **sem** vínculo com a empresa é reaproveitado (só o `phone` é normalizado);
+  - `auth_users` achado pelo celular que tem **e-mail, CPF ou senha** (entra por algo além do SMS: login por
+    senha usa e-mail/CPF; o login por código aceita CPF, e-mail ou celular) → **409** "Não foi possível cadastrar
+    este celular. Fale com o suporte." sem alterar nada. Reaproveitar essa conta daria a ela dados que ninguém
+    provou aqui (ex.: conta do Portal de Eventos com e-mail e celular livres);
+  - só a conta **"só SMS"** (sem e-mail, CPF nem senha, como as criadas pelo próprio Serviços) e sem vínculo com a
+    empresa é reaproveitada (só o `phone` é normalizado);
   - limite no Redis por IP (`SERVICOS_CADASTRO_LIMITE_IP_HORA`, padrão 10/h) e por empresa
     (`SERVICOS_CADASTRO_LIMITE_EMPRESA_HORA`, padrão 200/h) → **429** "Muitas tentativas. Tente mais tarde.".
     O IP é o `req.ip` (o `main.ts` usa `trust proxy`, então vale o `X-Forwarded-For` do nginx).

@@ -148,13 +148,54 @@ describe("cadastro do cliente no app e perfil", () => {
     expect(enviar.execute).not.toHaveBeenCalled();
   });
 
-  test("usuário achado pelo celular sem vínculo com a empresa é reaproveitado e o e-mail dele não muda", async () => {
+  test("conta global com e-mail, CPF ou senha não é reaproveitada: 409 neutro, sem vínculo, pessoa nem SMS", async () => {
+    const casos: [string, string, string | null, string | null, string | null][] = [
+      ["email", TEL(18), MAIL(18), null, null],
+      ["cpf", TEL(19), null, CPF_VALIDO, null],
+      ["senha", TEL(20), null, null, "$2b$10$hashqualquerdeteste"],
+    ];
+    for (const [caso, tel, email, cpf, senha] of casos) {
+      const dono = randomUUID();
+      await dataSource.query(`INSERT INTO auth_users (uuid, name, email, cpf, password, phone) VALUES ($1, 'Teste Cadastro App Conta', $2, $3, $4, $5)`, [
+        dono,
+        email,
+        cpf,
+        senha,
+        tel,
+      ]);
+      const e = await erro(() => cadastrar.execute({ companyUuid: A, nome: `Teste Cadastro App Atacante ${caso}`, telefone: tel }));
+      expect([caso, e]).toEqual([caso, { status: 409, message: "Não foi possível cadastrar este celular. Fale com o suporte." }]);
+      const [u] = await dataSource.query(`SELECT name, email, cpf, password, phone FROM auth_users WHERE uuid = $1`, [dono]);
+      expect(u).toEqual({ name: "Teste Cadastro App Conta", email, cpf, password: senha, phone: tel });
+      expect(await dataSource.query(`SELECT 1 FROM auth_users_companies WHERE user_uuid = $1`, [dono])).toHaveLength(0);
+      expect(await dataSource.query(`SELECT 1 FROM auth_users WHERE phone = $1`, [tel])).toHaveLength(1);
+    }
+    expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE company_uuid = $1`, [A])).toHaveLength(0);
+    expect(enviar.execute).not.toHaveBeenCalled();
+  });
+
+  test("conta só com celular (sem e-mail, CPF ou senha) criada em outra empresa é reaproveitada", async () => {
     const dono = randomUUID();
-    await dataSource.query(`INSERT INTO auth_users (uuid, name, email, phone) VALUES ($1, 'Teste Cadastro App Mesmo', $2, $3)`, [dono, MAIL(8), TEL(8)]);
-    await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Mesmo", telefone: TEL(8), ...emailNoCorpo(MAIL(17)) });
-    expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE user_uuid = $1 AND email IS NULL`, [dono])).toHaveLength(1);
-    const [u] = await dataSource.query(`SELECT email FROM auth_users WHERE uuid = $1`, [dono]);
-    expect(u.email).toBe(MAIL(8));
+    await dataSource.query(`INSERT INTO auth_users (uuid, name, phone, email, cpf) VALUES ($1, 'Teste Cadastro App So Celular', $2, '', '  ')`, [dono, TEL(21)]);
+    await dataSource.query(`INSERT INTO auth_users_companies (uuid, user_uuid, company_uuid, is_accepted, roles) VALUES ($1, $2, $3, true, '["usuario-externo"]')`, [
+      randomUUID(),
+      dono,
+      B,
+    ]);
+    await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App So Celular", telefone: TEL(21) });
+    expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE user_uuid = $1 AND company_uuid = $2`, [dono, A])).toHaveLength(1);
+    const vinculos = await dataSource.query(`SELECT company_uuid FROM auth_users_companies WHERE user_uuid = $1`, [dono]);
+    expect(vinculos.map((v: any) => v.company_uuid).sort()).toEqual([A, B].sort());
+    expect(await dataSource.query(`SELECT 1 FROM auth_users WHERE phone = $1`, [TEL(21)])).toHaveLength(1);
+    expect(enviar.execute).toHaveBeenCalledWith({ companyUuid: A, username: TEL(21) });
+  });
+
+  test("celular novo: cria a conta", async () => {
+    await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Novo", telefone: TEL(22) });
+    const users = await dataSource.query(`SELECT uuid, email, cpf, password FROM auth_users WHERE phone = $1`, [TEL(22)]);
+    expect(users).toHaveLength(1);
+    expect(users[0]).toMatchObject({ email: null, cpf: null, password: null });
+    expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE user_uuid = $1 AND company_uuid = $2`, [users[0].uuid, A])).toHaveLength(1);
   });
 
   test("valida nome, celular e tipo", async () => {

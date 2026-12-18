@@ -66,7 +66,7 @@ async function cadastrar() {
     });
     telefoneEnviado.value = form.telefone;
   } catch {
-    // o 409 (celular já cadastrado) e o 429 aparecem com a mensagem do backend
+    // os 409 (celular já cadastrado ou conta que não pode ser reaproveitada) e o 429 aparecem com a mensagem do backend (interceptor)
   } finally {
     enviando.value = false;
   }

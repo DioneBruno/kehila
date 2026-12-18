@@ -5,6 +5,7 @@ import { PessoaTipo } from "../shared/servicos.tipos";
 import { statusAposSalvar } from "../prestadores/prestadores.repository";
 
 export const MSG_CELULAR_JA_CADASTRADO = "Este celular já tem cadastro. Entre com o código.";
+export const MSG_CELULAR_NAO_CADASTRAVEL = "Não foi possível cadastrar este celular. Fale com o suporte.";
 export const MSG_DOCUMENTO_DUPLICADO = "Este documento já está cadastrado";
 
 export type PessoaServico = {
@@ -96,23 +97,29 @@ export class PessoasRepository {
     return linha ? mapear(linha) : null;
   }
 
-  /** Usuário (global, sem empresa) pelo celular, comparando só os dígitos (aceita máscara e 55). */
-  async usuarioPorTelefone(telefone: string): Promise<{ uuid: string; email: string | null; phone: string | null } | null> {
-    const [linha] = await this.hub.database!.query(
-      `SELECT uuid, email, phone FROM auth_users
-        WHERE deleted_at IS NULL AND regexp_replace(coalesce(phone, ''), '\\D', '', 'g') IN ($1, $2)
-        ORDER BY created_at LIMIT 1`,
-      [telefone, `55${telefone}`],
-    );
-    return linha ?? null;
-  }
-
-  async usuarioTemVinculo(companyUuid: string, userUuid: string): Promise<boolean> {
+  /**
+   * Usuários (globais) com este celular, comparando só os dígitos (aceita máscara e 55), do mais antigo ao mais novo.
+   * `temCredencial`: tem e-mail, CPF ou senha, isto é, entra por algo além do SMS (login por senha usa e-mail/CPF;
+   * o login por código aceita CPF, e-mail ou celular).
+   * `vinculadoNaEmpresa`: já tem vínculo ativo com a empresa.
+   */
+  async usuariosPorTelefone(
+    companyUuid: string,
+    telefone: string,
+  ): Promise<{ uuid: string; temCredencial: boolean; vinculadoNaEmpresa: boolean }[]> {
     const linhas = await this.hub.database!.query(
-      `SELECT 1 FROM auth_users_companies WHERE user_uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL LIMIT 1`,
-      [userUuid, companyUuid],
+      `SELECT u.uuid,
+              (nullif(trim(coalesce(u.email, '')), '') IS NOT NULL
+               OR nullif(trim(coalesce(u.cpf, '')), '') IS NOT NULL
+               OR nullif(coalesce(u.password, ''), '') IS NOT NULL) AS tem_credencial,
+              EXISTS (SELECT 1 FROM auth_users_companies uc
+                       WHERE uc.user_uuid = u.uuid AND uc.company_uuid = $3 AND uc.deleted_at IS NULL) AS vinculado
+         FROM auth_users u
+        WHERE u.deleted_at IS NULL AND regexp_replace(coalesce(u.phone, ''), '\\D', '', 'g') IN ($1, $2)
+        ORDER BY u.created_at`,
+      [telefone, `55${telefone}`, companyUuid],
     );
-    return linhas.length > 0;
+    return linhas.map((l: any) => ({ uuid: l.uuid, temCredencial: l.tem_credencial, vinculadoNaEmpresa: l.vinculado }));
   }
 
   async usuario(userUuid: string): Promise<{ nome: string; email: string | null; phone: string | null } | null> {
@@ -122,7 +129,7 @@ export class PessoasRepository {
 
   /**
    * Cria (ou reaproveita) o auth_users, o vínculo com a empresa e a pessoa, numa transação.
-   * `usuarioExistente` já vem decidido pelo usecase (sem vínculo com a empresa); o phone gravado é sempre o normalizado.
+   * `usuarioExistente` já vem decidido pelo usecase (sem vínculo com a empresa e sem e-mail, CPF ou senha); o phone gravado é sempre o normalizado.
    * Do usuário reaproveitado só o phone é tocado (normalização); o e-mail nunca vem do cadastro público.
    */
   async cadastrarCliente(nova: Omit<PessoaNova, "userUuid">, usuarioExistenteUuid: string | null): Promise<PessoaServico> {
