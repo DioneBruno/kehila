@@ -72,15 +72,20 @@
         @click="cancelar"
       />
     </template>
+
+    <confirmar-celular ref="celular" />
   </q-page>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { Notify } from "quasar";
+import ConfirmarCelular from "components/ConfirmarCelular.vue";
 import CartaoPrestador from "components/CartaoPrestador.vue";
 import MidiaArquivo from "components/MidiaArquivo.vue";
 import PlayerAudio from "components/PlayerAudio.vue";
+import { celularNecessario } from "src/boot/axios";
+import { useSessaoStore } from "src/stores/sessao";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import type { Contato, Interessado, PedidoDetalhe } from "src/@modules/servicos/pedido.http";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
@@ -90,6 +95,8 @@ import { podeInformarNaoRealizado, statusPedido } from "src/@modules/servicos/st
 
 const props = defineProps<{ uuid: string }>();
 
+const sessao = useSessaoStore();
+const celular = ref<InstanceType<typeof ConfirmarCelular> | null>(null);
 const detalhe = ref<PedidoDetalhe | null>(null);
 const contato = ref<Contato | null>(null);
 const carregando = ref(true);
@@ -125,9 +132,16 @@ async function carregar() {
 
 async function contratar(i: Interessado) {
   if (!(await confirmar("Contratar este prestador?", `Você vai fechar com ${i.nome}. As outras conversas serão encerradas e vocês poderão ver o telefone um do outro.`, "Contratar"))) return;
+  // Quem entrou pelo Google ainda pode não ter celular: confirma antes de contratar.
+  if (!sessao.pessoa?.telefone && !(await celular.value?.abrir())) return;
   contratando.value = i.prestadorUuid;
   try {
-    await pedidoHttp.contratar(props.uuid, i.prestadorUuid);
+    try {
+      await pedidoHttp.contratar(props.uuid, i.prestadorUuid);
+    } catch (error: any) {
+      if (!celularNecessario(error) || !(await celular.value?.abrir())) throw error;
+      await pedidoHttp.contratar(props.uuid, i.prestadorUuid);
+    }
     Notify.create({ type: "positive", message: "Prestador contratado!", position: "bottom" });
     await carregar();
   } catch {

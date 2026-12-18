@@ -46,7 +46,12 @@ function renovarUmaVez(): Promise<boolean> {
 }
 
 /** Rotas de login: 401 nelas é credencial errada, não sessão expirada. */
-const ROTAS_DE_LOGIN = ["random-code-authentication", "trusted-device"];
+const ROTAS_DE_LOGIN = ["random-code-authentication", "trusted-device", "servicos/publico/google"];
+
+/** 409 do backend pedindo o celular confirmado: a tela abre a confirmação em vez de mostrar erro. */
+export function celularNecessario(error: any): boolean {
+  return error?.response?.status === 409 && error?.response?.data?.data?.codigo === "CELULAR_NECESSARIO";
+}
 
 api.interceptors.request.use((config) => {
   const token = armazenamento.token();
@@ -75,7 +80,7 @@ api.interceptors.response.use(
         return api({ ...config, renovada: true });
       }
       aoExpirarSessao();
-    } else if (!config.semNotificacao) {
+    } else if (!config.semNotificacao && !celularNecessario(error)) {
       mensagensDe(error).forEach((message) =>
         Notify.create({ type: "negative", message, position: "bottom", actions: [{ icon: "close", color: "white", round: true }] }),
       );

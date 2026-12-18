@@ -9,6 +9,7 @@ interface EstadoSessao {
   token: string | null;
   pessoa: Pessoa | null;
   prestador: Eu["prestador"];
+  temGoogle: boolean;
   modo: Modo;
 }
 
@@ -19,6 +20,7 @@ export const useSessaoStore = defineStore("sessao", {
     token: armazenamento.token(),
     pessoa: null,
     prestador: null,
+    temGoogle: false,
     modo: "cliente",
   }),
 
@@ -44,6 +46,7 @@ export const useSessaoStore = defineStore("sessao", {
     aplicarEu(eu: Eu) {
       this.pessoa = eu.pessoa;
       this.prestador = eu.prestador;
+      this.temGoogle = !!eu.temGoogle;
       // Sem perfil de prestador só existe o modo cliente; quem só presta serviço fica no modo prestador;
       // quem faz as duas coisas volta ao último modo escolhido neste aparelho.
       if (!eu.prestador) this.modo = "cliente";
@@ -77,7 +80,14 @@ export const useSessaoStore = defineStore("sessao", {
     },
 
     async entrar(username: string, code: string) {
-      const tokens = await servicosHttp.validarCodigo(username, code);
+      await this.abrirConta(await servicosHttp.validarCodigo(username, code));
+    },
+
+    async entrarComGoogle(credential: string) {
+      await this.abrirConta(await servicosHttp.entrarComGoogle(credential));
+    },
+
+    async abrirConta(tokens: { token: string; deviceToken?: string }) {
       this.receberTokens(tokens);
       try {
         this.aplicarEu(await servicosHttp.eu(true));
@@ -129,6 +139,7 @@ export const useSessaoStore = defineStore("sessao", {
       this.token = null;
       this.pessoa = null;
       this.prestador = null;
+      this.temGoogle = false;
       this.modo = "cliente";
     },
   },

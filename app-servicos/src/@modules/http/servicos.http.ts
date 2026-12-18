@@ -20,12 +20,13 @@ export interface Layout {
   corPrimaria: string;
   iconeUrl: string | null;
   limites?: Limites;
+  googleClientId?: string | null;
 }
 
 export interface Pessoa {
   uuid: string;
   nome: string;
-  telefone: string;
+  telefone: string | null;
   email: string | null;
   tipo: "PF" | "PJ";
   documento: string | null;
@@ -59,6 +60,7 @@ export interface PrestadorEu {
 export interface Eu {
   pessoa: Pessoa;
   prestador: PrestadorEu | null;
+  temGoogle: boolean;
 }
 
 export interface EnderecoPerfil {
@@ -95,6 +97,12 @@ export const servicosHttp = {
   pedirCodigo: (username: string) => http.post("/random-code-authentication/generate", { username }),
   validarCodigo: (username: string, code: string): Promise<TokenResposta> =>
     http.post("/random-code-authentication/validate", { username, code, trustDevice: true }),
+  entrarComGoogle: (credential: string): Promise<TokenResposta> =>
+    http.post("/servicos/publico/google", { credential, trustDevice: true }),
+  // A tela mostra os próprios erros (inclusive o 401 de credencial recusada, que não é sessão vencida).
+  conectarGoogle: (credential: string): Promise<void> => http.post("/servicos/app/eu/google", { credential }, { silencioso: true }),
+  pedirCelular: (telefone: string): Promise<{ telefone: string }> => http.post("/servicos/app/eu/celular", { telefone }),
+  confirmarCelular: (codigo: string): Promise<{ pessoa: Pessoa }> => http.post("/servicos/app/eu/celular/confirmar", { codigo }),
   loginDispositivo: (deviceToken: string): Promise<TokenResposta> =>
     http.post("/trusted-device/login", { deviceToken }, { silencioso: true }),
   revogarDispositivo: (deviceToken: string) => http.post("/trusted-device/revoke", { deviceToken }, { silencioso: true }),

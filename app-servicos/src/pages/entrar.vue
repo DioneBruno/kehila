@@ -17,6 +17,15 @@
       />
       <q-btn type="submit" color="primary" label="Receber código" class="botao-grande" no-caps unelevated :loading="enviando" />
       <q-btn flat no-caps color="primary" label="Não tenho cadastro" :to="{ name: 'cadastro' }" />
+      <template v-if="marca.googleClientId">
+        <div class="row items-center q-gutter-x-sm text-grey-7">
+          <q-separator class="col" />
+          <div>ou</div>
+          <q-separator class="col" />
+        </div>
+        <q-inner-loading :showing="entrandoGoogle" />
+        <botao-google :client-id="marca.googleClientId" texto="continue_with" @credential="entrarComGoogle" />
+      </template>
     </q-form>
 
     <codigo-sms v-else :telefone="telefoneEnviado" @voltar="telefoneEnviado = ''" />
@@ -25,14 +34,37 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { Notify } from "quasar";
+import { useRouter } from "vue-router";
+import BotaoGoogle from "components/BotaoGoogle.vue";
 import CodigoSms from "components/CodigoSms.vue";
+import { useMarcaStore } from "src/stores/marca";
 import { useSessaoStore } from "src/stores/sessao";
 
 const sessao = useSessaoStore();
+const marca = useMarcaStore();
+const router = useRouter();
+const entrandoGoogle = ref(false);
 
 const telefone = ref("");
 const telefoneEnviado = ref("");
 const enviando = ref(false);
+
+async function entrarComGoogle(credential: string) {
+  if (entrandoGoogle.value) return;
+  entrandoGoogle.value = true;
+  try {
+    await sessao.entrarComGoogle(credential);
+    await router.replace({ name: "inicio" });
+  } catch (error: any) {
+    // Erro do servidor (inclusive o 409 de e-mail já cadastrado) já foi mostrado pelo interceptor.
+    if (!error?.isAxiosError) {
+      Notify.create({ type: "negative", message: error?.message || "Não foi possível entrar. Tente de novo.", position: "bottom" });
+    }
+  } finally {
+    entrandoGoogle.value = false;
+  }
+}
 
 async function pedirCodigo() {
   enviando.value = true;

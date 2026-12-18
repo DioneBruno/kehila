@@ -2,7 +2,8 @@ export function soDigitos(valor: string | null | undefined): string {
   return (valor ?? "").replace(/\D/g, "");
 }
 
-export function formatarTelefone(telefone: string): string {
+export function formatarTelefone(telefone: string | null | undefined): string {
+  if (!telefone) return "Sem celular";
   const d = soDigitos(telefone);
   if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
   if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;

@@ -80,6 +80,8 @@
 
       <q-btn type="submit" color="primary" unelevated no-caps :label="sessao.prestador ? 'Salvar' : 'Enviar para análise'" class="botao-grande" :loading="salvando" />
     </q-form>
+
+    <confirmar-celular ref="celular" />
   </q-page>
 </template>
 
@@ -92,6 +94,8 @@ import SeletorCidade from "components/SeletorCidade.vue";
 import StatusPrestador from "components/StatusPrestador.vue";
 import { enviarArquivo, urlDoArquivo } from "src/@modules/servicos/arquivo.http";
 import type { MidiaPendente } from "src/@modules/servicos/arquivo.http";
+import ConfirmarCelular from "components/ConfirmarCelular.vue";
+import { celularNecessario } from "src/boot/axios";
 import { categoriaHttp } from "src/@modules/servicos/categoria.http";
 import type { Categoria } from "src/@modules/servicos/categoria.http";
 import type { Cidade } from "src/@modules/servicos/cidade.http";
@@ -105,6 +109,7 @@ import { useSessaoStore } from "src/stores/sessao";
 const sessao = useSessaoStore();
 const marca = useMarcaStore();
 
+const celular = ref<InstanceType<typeof ConfirmarCelular> | null>(null);
 const carregando = ref(true);
 const salvando = ref(false);
 const tentou = ref(false);
@@ -215,10 +220,12 @@ async function salvar() {
   if (sessao.prestador?.status === "aprovado" && mudouDadosSensiveis()) {
     if (!(await confirmar("Alterar dados?", "Alterar esses dados envia seu perfil para nova análise", "Salvar mesmo assim", "Voltar"))) return;
   }
+  // Quem entrou pelo Google ainda pode não ter celular: confirma antes de criar o perfil de prestador.
+  if (!sessao.prestador && !sessao.pessoa?.telefone && !(await celular.value?.abrir())) return;
   salvando.value = true;
   try {
     // Sem prestador ainda, o portfólio não existe: só vai depois do primeiro salvamento.
-    await prestadorHttp.salvar({
+    const input = {
       tipo: form.tipo,
       documento: soDigitos(form.documento),
       nome: form.nome.trim(),
@@ -228,7 +235,13 @@ async function salvar() {
       cidadesIbge: cidades.value.map((c) => c.ibge),
       fotoArquivoUuid: fotoArquivoUuid.value,
       ...(sessao.prestador ? { portfolioUuids: portfolio.value } : {}),
-    });
+    };
+    try {
+      await prestadorHttp.salvar(input);
+    } catch (error: any) {
+      if (!celularNecessario(error) || !(await celular.value?.abrir())) throw error;
+      await prestadorHttp.salvar(input);
+    }
     const primeira = !sessao.prestador;
     await sessao.carregarEu();
     preencher();
