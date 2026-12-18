@@ -152,6 +152,35 @@ Lacunas conhecidas dos [documentos do imóvel](backend/modulos/imoveis.md#docume
 - Cada aviso de pedido tem uma única tentativa de envio; o e-mail agrupado de mensagem nova consome a janela
   de 15 min mesmo quando falha.
 - Etapa 2 (mensalidade Asaas) e etapa 3 (push/apps de loja) ainda não foram feitas.
+- Menores que ficaram da revisão final (dez/2026):
+  - Login/SMS: reserva de SMS não atômica (trocar por `INCR`/`SET NX`); enumeração de telefone pelo login e
+    pelo cadastro; `salvarCodigoNoCache` fora do `try`. O limite do cadastro público usa o mesmo padrão não
+    atômico (ler + gravar no cache).
+  - Manifest: `short_name` cortado em 12 caracteres e sem `Cache-Control`; busca vazia de cidades.
+  - Painel: `PATCH` de categoria/plano não atômico (lê e grava separado) e `PATCH` vazio aceito.
+  - Pessoa: `GET /eu` concorrente pode dar 409 com a mensagem de celular; `catch` genérico de `23505`;
+    `endereco: {}` apaga o endereço.
+  - Mídia: PUT pré-assinado sem `ContentLength` (dá para sobrescrever depois de confirmar); duração opcional
+    burlável; anexar a pedido não aberto ou a conversa somente leitura; portfólio de prestador não aprovado
+    visível a logados (§6 do spec).
+  - Prestador: portfólio excluído não sai do S3; reativar sobrescreve `aprovado_em`; `alterarPlano` em qualquer
+    status.
+  - SQL: JOINs de interessados/contato sem filtro de `company_uuid`/`deleted_at` nos relacionados; constantes
+    duplicadas; `timestamp` sem fuso.
+  - Avisos de prestador que deixou de ser aprovado nunca são descartados (ficam pendentes).
+  - Conversa: interesse repetido duplica a mensagem; o SMTP do e-mail agrupado é aguardado dentro do request.
+  - Socket: sem `disconnectSockets` ao desativar pessoa; JWT só no handshake; instância única.
+  - Instante sem fuso tratado como UTC; regex de UUID duplicada; aparência faz 2 queries.
+  - App: início não redireciona empresa só-serviços; "quando" exibido cru; prioridade do plano sem validação;
+    blob do ícone não revogado; ordem das rotas sensível (o `AppLayout` precisa vir antes do `PublicoLayout`).
+  - Auth: helper do `deviceToken` duplicado no `auth.controller`; falta teste HTTP de validate + `trustDevice`.
+  - Chat no app: rolagem ao carregar anteriores; progresso de upload indeterminado; sem contador de não lidas.
+  - Avaliações: total pelo contador denormalizado; "Ver pedido" depende do modo; início busca pedidos de cliente
+    no modo prestador; imports duplicados.
+  - Pedido: a mídia do pedido segue visível ao prestador avisado depois que o pedido fecha (§6 x §4 do spec;
+    decisão de produto).
+  - Áudio webm/opus pode não tocar em iPhones antigos; o `try_files` do nginx devolve HTML para asset com hash
+    ausente; o portfólio faz 1 chamada `/url` por foto.
 - Detalhes: seção "Limitações conhecidas / pendências" em [backend › serviços](backend/modulos/servicos.md#limitações-conhecidas--pendências).
 
 ## Admin (empresas)

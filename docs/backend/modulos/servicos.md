@@ -90,6 +90,9 @@ Todas opcionais, com os padrões abaixo (valor inválido ou ≤ 0 cai no padrão
 | `SERVICOS_AUDIO_MAX_MB` | 10 | tamanho máximo do áudio |
 | `SERVICOS_AUDIO_MAX_SEG` | 180 | duração máxima do áudio |
 | `SERVICOS_PORTFOLIO_MAX_FOTOS` | 20 | fotos do portfólio do prestador |
+| `SERVICOS_AVISO_SMS` | `true` | `false` desliga **só** o SMS do aviso de pedido novo (o e-mail continua); SMS de login, de contratado/finalizado e de aprovação não dependem dela |
+| `SERVICOS_CADASTRO_LIMITE_IP_HORA` | 10 | cadastros públicos por IP por hora (acima → 429) |
+| `SERVICOS_CADASTRO_LIMITE_EMPRESA_HORA` | 200 | cadastros públicos por empresa por hora (acima → 429) |
 
 Outras variáveis usadas pelo módulo (já existentes, agora também documentadas no `.env.example`):
 
@@ -99,10 +102,9 @@ Outras variáveis usadas pelo módulo (já existentes, agora também documentada
 | `NOTIFICACAO_SMTP_HOST/PORT/SECURE/USER/PASS` | fallback do e-mail (avisos, mensagens) quando a empresa não tem gateway `email` |
 | `AUTH_TRUSTED_DEVICE_DAYS` | validade do dispositivo confiável do app (padrão 30 dias) |
 | `STORAGE_*` | S3 da mídia |
-| `REDIS_URL` | cache dos módulos, limites de SMS e códigos de login |
+| `REDIS_URL` | cache dos módulos, limites de SMS, limite do cadastro público e códigos de login |
 
-Não existe variável para ligar/desligar o SMS dos avisos: ele sai sempre que a pessoa tem celular (o spec
-previa um flag, não foi implementado). Os limites também chegam ao app em `GET /servicos/publico/layout`.
+Os limites de mídia também chegam ao app em `GET /servicos/publico/layout`.
 
 ## Acesso
 
@@ -127,7 +129,16 @@ com mensagem em português.
   `deviceToken` junto do `token`; o app guarda o `deviceToken` e reloga por ele sem pedir código novo
   (`TrustedDeviceUsecase`, validade `AUTH_TRUSTED_DEVICE_DAYS`).
 - Cadastro rápido: `POST /servicos/publico/cadastro` cria/acha o `auth_users`, o vínculo como **usuário
-  externo** (`usuario-externo`, sem `position`) e a `servico_pessoas`.
+  externo** (`usuario-externo`, sem `position`) e a `servico_pessoas`, e dispara o SMS com o código.
+  A rota é pública e não prova posse de nada, por isso:
+  - **não aceita e-mail** (campo ignorado; nada é gravado em `auth_users` nem em `servico_pessoas`). O e-mail
+    entra depois, já autenticado por SMS, pelo `PATCH /servicos/app/eu` (só em `servico_pessoas.email`);
+  - celular que já tem `servico_pessoas` na empresa, ou cujo `auth_users` já tem vínculo com a empresa (veio de
+    outro módulo), → **409** "Este celular já tem cadastro. Entre com o código." sem alterar nada;
+  - `auth_users` achado pelo celular **sem** vínculo com a empresa é reaproveitado (só o `phone` é normalizado);
+  - limite no Redis por IP (`SERVICOS_CADASTRO_LIMITE_IP_HORA`, padrão 10/h) e por empresa
+    (`SERVICOS_CADASTRO_LIMITE_EMPRESA_HORA`, padrão 200/h) → **429** "Muitas tentativas. Tente mais tarde.".
+    O IP é o `req.ip` (o `main.ts` usa `trust proxy`, então vale o `X-Forwarded-For` do nginx).
 - Celular: só dígitos com DDD, **10 ou 11 dígitos** (sem `55`); obrigatório e **único por empresa** entre as
   `servico_pessoas` ativas.
 - A mesma pessoa pode ser cliente e prestador (flags `eh_cliente`/`eh_prestador`).
@@ -164,8 +175,8 @@ aberto ─contratar─► contratado ─finalizar (prestador)─► finalizado �
   └─30 dias sem contratação─► expirado
 ```
 
-- **Criar:** categoria ativa, `endereco.cidadeIbge` válido, `endereco.bairro` e (descrição ou ao menos uma
-  mídia) obrigatórios; `titulo` opcional (padrão: nome da categoria); CEP, se vier, com 8 dígitos. `expira_em = criado + 30 dias`. Na mesma transação gera os avisos (ver abaixo).
+- **Criar:** categoria ativa, `endereco.cidadeIbge` válido, `endereco.bairro` e (descrição, foto ou áudio —
+  vídeo sozinho não basta) obrigatórios; `titulo` opcional (padrão: nome da categoria); CEP, se vier, com 8 dígitos. `expira_em = criado + 30 dias`. Na mesma transação gera os avisos (ver abaixo).
 - **Contratar:** só `aberto` e só prestador **com conversa** no pedido. Transação com `SELECT ... FOR UPDATE`
   no pedido: demais conversas viram `somente_leitura` com mensagem de sistema ("O cliente fechou com outro
   prestador") e avisos pendentes deixam de sair.
@@ -183,7 +194,10 @@ com `liberar_em = pedido.created_at + plano.atraso_aviso_minutos`. **`liberar_em
 pedido **não existe** para o prestador (lista, detalhe, mídia e início de conversa respondem 404). Prestador
 aprovado depois do pedido criado não entra. `ServicosCron` (a cada minuto, `FOR UPDATE SKIP LOCKED`) envia os
 avisos vencidos de pedidos ainda abertos: e-mail pelo SMTP da empresa e SMS curto (`"<nome do app>: <texto>"`),
-registrando `enviado_em`, `canal` e `erro`.
+registrando `enviado_em`, `canal` e `erro`. O instante de referência é o `now()` do banco. Todo aviso reivindicado
+de pedido aberto emite `pedido:liberado` para a pessoa, qualquer que seja o canal (ou a falha). Com
+`SERVICOS_AVISO_SMS=false` o aviso sai só por e-mail. A expiração diária segue nos outros pedidos se um falhar
+(o erro é logado).
 
 **Privacidade.** Antes da contratação o prestador vê só **bairro e cidade**. Depois, cliente e prestador
 contratado veem o telefone um do outro (`GET /servicos/app/pedidos/:uuid/contato`) e o prestador vê o endereço
@@ -192,7 +206,10 @@ completo. Quem não foi contratado nunca recebe telefone nem endereço.
 **Prestador.** `pendente` ao salvar o perfil pela primeira vez; a equipe aprova (escolhendo o plano), recusa
 (motivo), suspende (motivo) e reativa; o prestador recebe e-mail em cada mudança. Suspenso/recusado não recebe
 avisos nem vê pedidos novos; conversas em andamento continuam. Editar categorias/cidades não exige nova
-aprovação; documento e nome voltam o status para `pendente`.
+aprovação; documento e nome voltam o status de `aprovado` para `pendente`, e o prestador `recusado` volta a
+`pendente` ao salvar o perfil (reenvio). Categorias e cidades: no máximo 50 de cada ("Escolha no máximo 50").
+A foto de perfil confirmada não substitui a anterior sozinha: a troca (ou remoção) acontece ao salvar o perfil
+(`PUT /prestador`) com o novo `fotoArquivoUuid`; aí as outras fotos da pessoa saem do banco e do S3.
 
 **Chat.** A conversa nasce quando o **prestador** (com aviso liberado) envia a primeira mensagem
 ("Tenho interesse"); o cliente não inicia. Mensagem = texto e/ou um anexo (foto ou áudio). `somente_leitura`
@@ -201,7 +218,8 @@ não aceita mensagem. Quem recebe sem estar com socket conectado recebe **e-mail
 
 **Mídia.** Limites pelas variáveis `SERVICOS_*`. Formatos: foto jpeg/png/webp/heic; vídeo mp4/webm/mov; áudio
 webm/ogg/m4a/mp3. Fluxo: `solicitar` (valida tipo, formato, tamanho, duração e dono; devolve `uuid` e
-`uploadUrl` pré-assinada de PUT, 15 min) → o app envia direto ao S3 → `confirmar`. Leitura sempre por URL
+`uploadUrl` pré-assinada de PUT, 15 min) → o app envia direto ao S3 → `confirmar`. Na cota do pedido, arquivo
+ainda sem pedido conta por 24 h se confirmado e só nos primeiros 15 min se nunca foi confirmado. Leitura sempre por URL
 assinada de 10 min, só para quem pode ver o dono (cliente do pedido, prestador com aviso liberado,
 participantes da conversa, equipe; portfólio de prestador aprovado: qualquer logado da empresa). O ícone do app
 (`icone_app`) é só PNG e só a equipe envia, pela rota do painel.
@@ -218,8 +236,8 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /cidades?busca=&uf=` | lista de municípios IBGE (estática) |
 | `GET /categorias` | categorias ativas da empresa |
 | `GET /layout` | `nomeApp`, `corPrimaria`, `iconeUrl`, `limites` de mídia |
-| `GET /manifest.webmanifest` | manifest PWA da empresa (`application/manifest+json`) |
-| `POST /cadastro` | `{ nome, telefone, email?, tipo? }` → 201; cria usuário externo e pessoa |
+| `GET /manifest.webmanifest` | manifest PWA da empresa (`application/manifest+json`); com `Origin` (sem header `platform`) os ícones padrão, `start_url` e `scope` saem absolutos nessa origem (`https://app.exemplo/icons/icon-192x192.png`), senão relativos |
+| `POST /cadastro` | `{ nome, telefone, tipo? }` → 201; cria usuário externo e pessoa (e-mail não é aceito; 409/429, ver acima) |
 
 ### App (`/servicos/app`, JWT)
 
@@ -231,7 +249,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
 | `POST /pedidos` | cliente cria: `{ categoriaUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge, bairro, cep?, ... }, arquivosUuids? }` → 201 `{ uuid }` |
 | `GET /pedidos/meus` | pedidos do cliente |
-| `GET /pedidos/:uuid` | detalhe do cliente: pedido, `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoPath`, `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
+| `GET /pedidos/:uuid` | detalhe do cliente: pedido, `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoUrl` (URL assinada ou `null`), `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
 | `POST /pedidos/:uuid/cancelar` | só `aberto` |
 | `POST /pedidos/:uuid/contratar` | `{ prestadorUuid }` |
 | `GET /pedidos/:uuid/contato` | telefone (e endereço, para o prestador) após a contratação |
@@ -240,7 +258,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `PUT /prestador` | perfil de prestador: `tipo`, `documento`, `nome`, `nomeFantasia`, `descricao`, `categoriasUuids`, `cidadesIbge`, `fotoArquivoUuid`, `portfolioUuids`; primeira vez → `pendente` |
 | `GET /prestador/pedidos` | pedidos liberados para o prestador (respeita `liberar_em`) |
 | `GET /prestador/pedidos/:uuid` | detalhe (404 antes da onda) |
-| `POST /prestador/pedidos/:uuid/interesse` | `{ texto?, arquivoUuid? }` → 201; cria a conversa |
+| `POST /prestador/pedidos/:uuid/interesse` | `{ texto }` (obrigatório; sem anexo) → 201; cria a conversa |
 | `GET /prestador/trabalhos` | pedidos contratados do prestador |
 | `POST /prestador/trabalhos/:uuid/finalizar` | só o contratado |
 | `GET /prestador/avaliacoes` | avaliações recebidas pelo prestador logado |
@@ -274,7 +292,9 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 token, o módulo precisa estar ligado e o usuário precisa ter cadastro de pessoa. Cada pessoa entra na sala
 `c:<companyUuid>:p:<pessoaUuid>`. Eventos (só ids e status; o app busca o resto pelo REST, que é a fonte da
 verdade): `mensagem:nova`, `conversa:atualizada`, `pedido:atualizado`, `pedido:liberado`. Sem socket, o app
-faz polling (~10 s na conversa aberta).
+faz polling (~10 s na conversa aberta). Recusa de autorização responde `connect_error` com "não autorizado" (o
+app para de tentar até o token mudar); falha de banco/Redis responde "erro temporário" (logada; o app segue
+reconectando).
 
 ## Concorrência
 
@@ -285,8 +305,8 @@ agrupado reivindica a vaga com um upsert atômico antes de enviar.
 ## Testes
 
 Integração no banco `kehila` (container `kehila-database`, porta 5437; nunca containers `flow-*`), com
-empresas de teste de uuid fixo apagadas por `company_uuid`. As suítes interferem entre si em paralelo no banco
-compartilhado, então rode com `-i`; `--forceExit` por causa de handles Redis de auth que já existiam.
+empresas de teste de uuid fixo (únicos por suíte) apagadas por `company_uuid`; as suítes de Serviços rodam também
+em paralelo (sem `-i`). `--forceExit` por causa de handles Redis de auth que já existiam.
 
 ```bash
 cd backend
@@ -305,10 +325,10 @@ concorrente, transições de status e permissões, limites de SMS, privacidade d
 - **Cada aviso tem uma única tentativa de envio.** Falha grava `erro` e o aviso não é reenviado.
 - **O e-mail agrupado consome a janela de 15 min mesmo quando falha**: a vaga é reivindicada antes do envio,
   então uma falha silencia novos e-mails da conversa até a janela passar.
-- **SMS dos avisos sem chave liga/desliga** (o spec previa uma variável; não existe).
 - **Etapa 2 não feita:** mensalidade pelo Financeiro/Asaas (Pix/cartão), tolerância de atraso, bloqueio e
   liberação automáticos (`valor_mensal` e `dias_gratis` já existem no plano, sem uso).
 - **Etapa 3 não feita:** push notification (web push, FCM/APNs) e apps de loja (Capacitor).
-- Lista de cidades IBGE é estática (`cidades/municipios.json`); não há raio em km nem WhatsApp.
+- Lista de cidades IBGE é estática (`cidades/municipios.json`); não há raio em km nem integração com WhatsApp
+  (o app só abre o link `wa.me` com o telefone liberado).
 
 Ver também a seção "Serviços (etapa 1)" em [pendências](../../pendencias.md).

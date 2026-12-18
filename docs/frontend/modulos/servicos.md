@@ -26,7 +26,7 @@ Backend: [serviços](../../backend/modulos/servicos.md).
 | `servicos.prestadores` | `prestadorListar.vue` | lista com filtros de status, categoria, cidade e busca |
 | `servicos.prestadores.detalhe` | `prestadorDetalhe.vue` | perfil, portfólio, avaliações; **aprovar** (escolhe o plano), **recusar** e **suspender** (motivo), **reativar**, trocar plano |
 | `servicos.pedidos` / `.detalhe` | `pedidoListar.vue` / `pedidoDetalhe.vue` | consulta por status, categoria, cidade e período; detalhe sem conversas (chat é privado) |
-| `servicos.ocorrencias` / `.detalhe` | `ocorrenciaListar.vue` / `ocorrenciaDetalhe.vue` | "serviço não realizado"; resolver com observação |
+| `servicos.ocorrencias` / `.detalhe` | `ocorrenciaListar.vue` / `ocorrenciaDetalhe.vue` | "serviço não realizado"; conversa do pedido com os anexos visíveis (foto ampliável, vídeo, player de áudio); resolver com observação |
 | `servicos.avaliacoes` | `avaliacaoListar.vue` | lista; ocultar/reexibir comentário (a nota continua contando) |
 | `servicos.categorias` | `categoriaListar.vue` | CRUD com ícone material e ordem; excluir só admin |
 | `servicos.planos` | `planoListar.vue` | CRUD (nome, prioridade, atraso do aviso em minutos; valor e dias grátis para a etapa 2); excluir só admin |
@@ -49,8 +49,9 @@ envia `Tenant`.
 
 | Rota | Arquivo | Conteúdo |
 |---|---|---|
-| `entrar` / `cadastro` | `pages/entrar.vue`, `pages/cadastro.vue` | login por código SMS (celular) com "confiar neste aparelho"; cadastro rápido |
-| `inicio` | `pages/inicio.vue` | "Preciso de um serviço" / "Quero trabalhar", pedidos ativos, conversas |
+| `entrar` / `cadastro` | `pages/entrar.vue`, `pages/cadastro.vue` | login por código SMS (celular); o aparelho fica sempre como dispositivo confiável (`trustDevice: true`, sem opção na tela); cadastro rápido só com nome, celular e tipo (o e-mail é informado depois, no Perfil) |
+| `inicio` | `pages/inicio.vue` | modo cliente: botão "Pedir um serviço" e os pedidos abertos; modo prestador: mostra `pages/prestador/pedidosParaMim.vue` |
+| (dentro de `inicio`) | `pages/prestador/pedidosParaMim.vue` | pedidos liberados para o prestador (sem rota própria; é o início no modo prestador) |
 | `pedidos`, `pedidos/novo` | `pages/cliente/meusPedidos.vue`, `novoPedido.vue` | meus pedidos; novo pedido em 3 passos (categoria, descrição com áudio/foto/vídeo, onde e quando) |
 | `pedidos/:uuid` | `pages/cliente/pedido.vue` | interessados com cartão do prestador (foto, nota, descrição, portfólio, comentários), conversar, contratar, cancelar, contato após contratar |
 | `pedidos/:uuid/avaliar`, `.../nao-realizado` | `pages/cliente/avaliar.vue`, `naoRealizado.vue` | nota 1..5 e comentário; "não foi realizado" (a partir de 7 dias da contratação) |
@@ -64,7 +65,14 @@ envia `Tenant`.
 Componentes: `CapturaMidia` (câmera, reduz foto para ~1600 px), `GravadorAudio` (`MediaRecorder`),
 `PlayerAudio`, `MidiaArquivo`, `CartaoPrestador`, `CodigoSms`, `SeletorCidade`, `StatusPrestador`.
 
-Tempo real: `boot/socket.ts` conecta em `<URL_API>/servicos` com o JWT no handshake e reconecta sozinho;
+Sessão: `boot/axios.ts` trata o 401. Com `deviceToken` guardado, troca-o por um token novo **uma vez** (promessa
+única para as requisições simultâneas) e repete a requisição; só se falhar limpa a sessão e vai para `/entrar`.
+O token novo reconecta o socket. Se o `entrar` falhar depois de validar o código, o `deviceToken` emitido é
+revogado. A marca (`stores/marca.ts`) espera o layout por no máximo 5 s no boot; depois segue com o padrão.
+
+Tempo real: `boot/socket.ts` conecta em `<URL_API>/servicos` com o JWT no handshake e reconecta sozinho, exceto
+quando o servidor responde "não autorizado" (aí espera o token mudar); em "erro temporário" religa com espera
+crescente (até 30 s);
 `@modules/servicos/aoVivo.ts` assina eventos e refaz a consulta ao reconectar. Enquanto o socket está caído,
 as telas fazem polling.
 
@@ -75,13 +83,16 @@ Node 22.
 ```bash
 cd app-servicos
 npm ci
-URL_API=http://localhost:3007 npm run dev   # porta 9100 (PORT para mudar)
+URL_API=http://localhost:3007 npm run dev   # porta 9100 (PORT para mudar); 3007 = CONTAINER_BACKEND_PORT local
 ```
 
 Abra **`http://untrampo.localhost:9100`** (e não `localhost:9100`): a empresa é resolvida pela `Origin`, então
 esse domínio precisa estar em `auth_company_domains` da empresa de teste. `*.localhost` conta como contexto
-seguro, então câmera, microfone e service worker funcionam sem HTTPS. A `URL_API` do backend local é a porta
-do `CONTAINER_BACKEND_PORT` do `.env` (ex.: 3007).
+seguro, então câmera, microfone e service worker funcionam sem HTTPS. A `URL_API` aponta para a porta em que o
+backend está publicado: dentro do container ele escuta na 3000 (`PORT`) e o `docker-compose-dev.yml` publica
+`${CONTAINER_BACKEND_PORT:-3000}:3000`. O `backend/.env.example` traz `CONTAINER_BACKEND_PORT=3000`; o `.env`
+local deste projeto usa 3007, por isso o exemplo acima. Rodando o backend fora do Docker, use a porta do `PORT`
+(padrão 3000).
 
 Checagem: `npm run lint` e `npx quasar build -m pwa` (o `Dockerfile` usa `SKIP_TYPE_CHECK=true`).
 
