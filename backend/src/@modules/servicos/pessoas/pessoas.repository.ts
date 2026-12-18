@@ -122,6 +122,11 @@ export class PessoasRepository {
     return linhas.map((l: any) => ({ uuid: l.uuid, temCredencial: l.tem_credencial, vinculadoNaEmpresa: l.vinculado }));
   }
 
+  async temGoogle(userUuid: string): Promise<boolean> {
+    const [linha] = await this.hub.database!.query(`SELECT 1 FROM auth_user_identidades WHERE user_uuid = $1 AND provedor = 'google' AND deleted_at IS NULL`, [userUuid]);
+    return !!linha;
+  }
+
   async usuario(userUuid: string): Promise<{ nome: string; email: string | null; phone: string | null } | null> {
     const [linha] = await this.hub.database!.query(`SELECT name, email, phone FROM auth_users WHERE uuid = $1 AND deleted_at IS NULL`, [userUuid]);
     return linha ? { nome: linha.name, email: linha.email, phone: linha.phone } : null;

@@ -11,6 +11,7 @@ import { GlobalErrorFilter } from "../../shared/globalErrorFilter";
 import { ServicosModule } from "../servicos.module";
 import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
 import { CadastrarClienteUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
+import { VERIFICADOR_GOOGLE } from "src/@modules/servicos/google/verificadorGoogle";
 
 const EMPRESA = "b0d70000-0000-4000-8000-0000000007c1";
 const SEM_MODULO = "b0d70000-0000-4000-8000-0000000007d1";
@@ -19,6 +20,14 @@ const TELEFONE = "99988001001";
 const DOMINIO = "test-serv-apphttp.example.test";
 const TEL_CADASTRO = "99988001002";
 const sms = { execute: jest.fn(async () => ({})) };
+const CLIENT_ID = "123-apphttp.apps.googleusercontent.com";
+const SUB_GOOGLE = "teste-apphttp-google-sub";
+const verificadorGoogle = {
+  verificar: jest.fn(async (idToken: string, clientId: string) => {
+    if (idToken !== "cred-boa" || clientId !== CLIENT_ID) throw new Error("token inválido");
+    return { sub: SUB_GOOGLE, email: "teste-apphttp-google@teste.invalid", emailVerificado: true, nome: "Teste AppHttp Google" };
+  }),
+};
 
 @Global()
 @Module({ providers: [{ provide: ConnectionHub, useFactory: () => new ConnectionHub({ database: dataSource }) }], exports: [ConnectionHub] })
@@ -29,6 +38,7 @@ const token = (company: string, user: object) => ApiJwt.tokenSigning({ user, com
 let app: any;
 
 async function limpar() {
+  await dataSource.query(`DELETE FROM auth_user_identidades WHERE sub = $1 OR user_uuid = $2`, [SUB_GOOGLE, USER]);
   await dataSource.query(`DELETE FROM servico_pessoas WHERE company_uuid IN ($1, $2)`, [EMPRESA, SEM_MODULO]);
   const ids = (await dataSource.query(`SELECT uuid FROM auth_users WHERE uuid = $1 OR phone = $2`, [USER, TEL_CADASTRO])).map((l: any) => l.uuid);
   await dataSource.query(`DELETE FROM servico_pessoas WHERE user_uuid = ANY($1)`, [ids]);
@@ -55,6 +65,8 @@ describe("/servicos/app: fiação dos middlewares", () => {
     await limpar();
     await dataSource.query(`INSERT INTO auth_users (uuid, name, phone) VALUES ($1, 'Teste Servicos AppHttp', $2)`, [USER, TELEFONE]);
     const modulo = await Test.createTestingModule({ imports: [HubTesteModule, ServicosModule] })
+      .overrideProvider(VERIFICADOR_GOOGLE)
+      .useValue(verificadorGoogle)
       .overrideProvider(CadastrarClienteUsecase)
       .useFactory({ factory: (hub: ConnectionHub) => new CadastrarClienteUsecase(new PessoasRepository(hub), sms), inject: [ConnectionHub] })
       .compile();
@@ -68,6 +80,7 @@ describe("/servicos/app: fiação dos middlewares", () => {
     await limpar();
     await dataSource.query(`DELETE FROM auth_company_domains WHERE domain = $1`, [DOMINIO]);
     await dataSource.query(`DELETE FROM auth_company_modulos WHERE company_uuid = $1`, [EMPRESA]);
+    await dataSource.query(`DELETE FROM servico_config WHERE company_uuid = $1`, [EMPRESA]);
     await dataSource.query(`DELETE FROM auth_companies WHERE uuid IN ($1, $2)`, [EMPRESA, SEM_MODULO]);
     await dataSource.destroy();
   });
@@ -81,6 +94,23 @@ describe("/servicos/app: fiação dos middlewares", () => {
     const res = await request(app.getHttpServer()).get("/servicos/app/eu").set("Authorization", `Bearer ${jwt}`).expect(200);
     expect(res.body.pessoa).toMatchObject({ telefone: TELEFONE, ehCliente: true });
     expect(res.body.prestador).toBeNull();
+    expect(res.body.temGoogle).toBe(false);
+  });
+
+  test("POST /eu/google conecta a conta Google e GET /eu passa a dizer temGoogle", async () => {
+    await dataSource.query(`DELETE FROM servico_config WHERE company_uuid = $1`, [EMPRESA]);
+    await dataSource.query(`INSERT INTO servico_config (uuid, company_uuid, nome_app, google_client_id) VALUES ($1, $2, 'App', $3)`, [randomUUID(), EMPRESA, CLIENT_ID]);
+    const jwt = token(EMPRESA, { uuid: USER, roles: ["usuario-externo"] });
+    const invalido = await request(app.getHttpServer()).post("/servicos/app/eu/google").set("Authorization", `Bearer ${jwt}`).send({ credential: "ruim" }).expect(401);
+    expect(invalido.body.message).toBe("Não foi possível validar sua conta Google");
+    await request(app.getHttpServer()).post("/servicos/app/eu/google").set("Authorization", `Bearer ${jwt}`).send({ credential: "cred-boa" }).expect(204);
+    expect(await dataSource.query(`SELECT user_uuid FROM auth_user_identidades WHERE sub = $1`, [SUB_GOOGLE])).toEqual([{ user_uuid: USER }]);
+    const eu = await request(app.getHttpServer()).get("/servicos/app/eu").set("Authorization", `Bearer ${jwt}`).expect(200);
+    expect(eu.body.temGoogle).toBe(true);
+  });
+
+  test("POST /eu/google sem token → 401", async () => {
+    await request(app.getHttpServer()).post("/servicos/app/eu/google").send({ credential: "cred-boa" }).expect(401);
   });
 
   test("empresa sem o módulo servicos → 403", async () => {

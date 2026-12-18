@@ -99,7 +99,8 @@ export class MeuPerfilUsecase {
   async obter(companyUuid: string, userUuid: string) {
     const pessoa = await this.pessoa(companyUuid, userUuid);
     const prestador = pessoa.ehPrestador ? await this.repository.prestadorDaPessoa(companyUuid, pessoa.uuid) : null;
-    return { pessoa, prestador };
+    const temGoogle = await this.repository.temGoogle(userUuid);
+    return { pessoa, prestador, temGoogle };
   }
 
   async alterar(companyUuid: string, userUuid: string, body: any) {

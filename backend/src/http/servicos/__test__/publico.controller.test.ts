@@ -1,3 +1,6 @@
+process.env.AUTH_JWT_SECRET = "segredo-de-teste";
+jest.mock("src/@modules/notificacao/sms/enviarSmsRepository", () => ({ EnviarSmsRepository: class {} }));
+import { randomUUID } from "crypto";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 import dataSource from "src/@infra/database/datasource";
@@ -8,6 +11,13 @@ import { LIMITES_MIDIA } from "src/@modules/servicos/shared/servicos.tipos";
 import { GlobalErrorFilter } from "../../shared/globalErrorFilter";
 import { PublicoController } from "../publico.controller";
 import { CadastrarClienteUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
+import { ApiJwt } from "src/@modules/shared/apiJwt";
+import { GoogleRepository } from "src/@modules/servicos/google/google.repository";
+import { EntrarComGoogleUsecase } from "src/@modules/servicos/google/google.usecases";
+import { ContaGoogle } from "src/@modules/servicos/google/verificadorGoogle";
+import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
+import { TrustedDeviceUsecase } from "src/@modules/auth/trustedDevice/trustedDevice.usecase";
+import { TrustedDeviceRepositoryPg } from "src/@modules/auth/trustedDevice/trustedDevice.repository";
 
 const EMPRESA = "b0d70000-0000-4000-8000-0000000004a1";
 const OUTRA = "b0d70000-0000-4000-8000-0000000004b1";
@@ -23,17 +33,47 @@ const storage = {
   remover: jest.fn(),
 };
 
+const CLIENT_ID = "123-teste.apps.googleusercontent.com";
+const SUB_GOOGLE = "teste-publico-google-sub";
+const EMAIL_GOOGLE = "teste-publico-google@teste.invalid";
+const contasGoogle = new Map<string, ContaGoogle>();
+const verificadorGoogle = {
+  verificar: async (idToken: string, clientId: string) => {
+    const conta = clientId === CLIENT_ID ? contasGoogle.get(idToken) : undefined;
+    if (!conta) throw new Error("token inválido");
+    return conta;
+  },
+};
+
 let app: any;
+
+async function limparGoogle() {
+  const ids = (
+    await dataSource.query(`SELECT uuid FROM auth_users WHERE email = $1 OR uuid IN (SELECT user_uuid FROM auth_user_identidades WHERE sub = $2)`, [
+      EMAIL_GOOGLE,
+      SUB_GOOGLE,
+    ])
+  ).map((l: any) => l.uuid);
+  await dataSource.query(`DELETE FROM auth_user_identidades WHERE sub = $1`, [SUB_GOOGLE]);
+  if (!ids.length) return;
+  await dataSource.query(`DELETE FROM auth_trusted_devices WHERE user_uuid = ANY($1)`, [ids]);
+  await dataSource.query(`DELETE FROM servico_pessoas WHERE user_uuid = ANY($1)`, [ids]);
+  await dataSource.query(`DELETE FROM auth_users_companies WHERE user_uuid = ANY($1)`, [ids]);
+  await dataSource.query(`DELETE FROM auth_users WHERE uuid = ANY($1)`, [ids]);
+}
 
 async function limpar() {
   for (const t of ["servico_config", "servico_categorias", "servico_arquivos"]) {
     await dataSource.query(`DELETE FROM ${t} WHERE company_uuid IN ($1, $2)`, [EMPRESA, OUTRA]);
   }
+  await limparGoogle();
 }
 
 function http(companyUuid = EMPRESA) {
   return {
     get: (url: string, headers: Record<string, string> = {}) => request(app.getHttpServer()).get(url).set("x-teste-empresa", companyUuid).set(headers),
+    post: (url: string, body: object, headers: Record<string, string> = {}) =>
+      request(app.getHttpServer()).post(url).set("x-teste-empresa", companyUuid).set(headers).send(body),
   };
 }
 
@@ -49,13 +89,18 @@ describe("PublicoController /servicos/publico", () => {
         [id, tenant, NOME],
       );
     }
-    const repository = new ConfigServicosRepository(new ConnectionHub({ database: dataSource }));
+    const hub = new ConnectionHub({ database: dataSource });
+    const repository = new ConfigServicosRepository(hub);
+    const configServicos = new ConfigServicos(repository, storage);
     const modulo = await Test.createTestingModule({
       controllers: [PublicoController],
       providers: [
         { provide: ConfigServicosRepository, useValue: repository },
         { provide: CadastrarClienteUsecase, useValue: {} },
-        { provide: ConfigServicos, useValue: new ConfigServicos(repository, storage) },
+        { provide: ConfigServicos, useValue: configServicos },
+        { provide: EntrarComGoogleUsecase, useValue: new EntrarComGoogleUsecase(new GoogleRepository(hub), verificadorGoogle, configServicos) },
+        { provide: GenerateTokenAuthenticationRandomCodeRepository, useValue: new GenerateTokenAuthenticationRandomCodeRepository(hub) },
+        { provide: TrustedDeviceUsecase, useValue: new TrustedDeviceUsecase(new TrustedDeviceRepositoryPg(hub)) },
       ],
     }).compile();
     app = modulo.createNestApplication();
@@ -152,5 +197,61 @@ describe("PublicoController /servicos/publico", () => {
     await repository.salvar(EMPRESA, { nomeApp: "B", corPrimaria: null, iconeArquivoUuid: null, googleClientId: null });
     expect(await repository.buscar(EMPRESA)).toEqual({ nomeApp: "B", corPrimaria: null, iconeArquivoUuid: null, googleClientId: null });
     expect(await repository.buscar(OUTRA)).toBeNull();
+  });
+
+  describe("POST /servicos/publico/google", () => {
+    const comClientId = () =>
+      dataSource.query(`INSERT INTO servico_config (uuid, company_uuid, nome_app, google_client_id) VALUES ($1, $2, 'App', $3)`, [randomUUID(), EMPRESA, CLIENT_ID]);
+    const credencial = () => {
+      const credential = `cred-${randomUUID()}`;
+      contasGoogle.set(credential, { sub: SUB_GOOGLE, email: EMAIL_GOOGLE, emailVerificado: true, nome: "Teste Publico Google" });
+      return credential;
+    };
+    let envAntes: string | undefined;
+    beforeEach(() => {
+      envAntes = process.env.SERVICOS_GOOGLE_CLIENT_ID;
+      delete process.env.SERVICOS_GOOGLE_CLIENT_ID;
+    });
+    afterEach(() => {
+      if (envAntes === undefined) delete process.env.SERVICOS_GOOGLE_CLIENT_ID;
+      else process.env.SERVICOS_GOOGLE_CLIENT_ID = envAntes;
+      contasGoogle.clear();
+    });
+
+    test("sem Client ID (nem config nem .env) → 404", async () => {
+      const res = await http().post("/servicos/publico/google", { credential: credencial() }).expect(404);
+      expect(res.body.message).toBe("Login com Google não está disponível");
+    });
+
+    test("Client ID do .env vale quando a empresa não configurou", async () => {
+      process.env.SERVICOS_GOOGLE_CLIENT_ID = CLIENT_ID;
+      await http().post("/servicos/publico/google", { credential: credencial() }).expect(200);
+    });
+
+    test("token inválido → 401", async () => {
+      await comClientId();
+      const res = await http().post("/servicos/publico/google", { credential: "invalida" }).expect(401);
+      expect(res.body.message).toBe("Não foi possível validar sua conta Google");
+    });
+
+    test("sem trustDevice devolve só o token do usuário na empresa", async () => {
+      await comClientId();
+      const res = await http().post("/servicos/publico/google", { credential: credencial() }).expect(200);
+      expect(Object.keys(res.body)).toEqual(["token"]);
+      const payload = ApiJwt.tokenDecoding(res.body.token);
+      const [identidade] = await dataSource.query(`SELECT user_uuid FROM auth_user_identidades WHERE sub = $1`, [SUB_GOOGLE]);
+      expect(payload.user.uuid).toBe(identidade.user_uuid);
+      expect(payload.company.uuid).toBe(EMPRESA);
+    });
+
+    test("trustDevice: true devolve deviceToken (aparelho confiável gravado para o usuário)", async () => {
+      await comClientId();
+      const res = await http().post("/servicos/publico/google", { credential: credencial(), trustDevice: true }, { "user-agent": "teste-google" }).expect(200);
+      expect(typeof res.body.token).toBe("string");
+      expect(typeof res.body.deviceToken).toBe("string");
+      const userUuid = ApiJwt.tokenDecoding(res.body.token).user.uuid;
+      const aparelhos = await dataSource.query(`SELECT company_uuid, device_name FROM auth_trusted_devices WHERE user_uuid = $1`, [userUuid]);
+      expect(aparelhos).toEqual([{ company_uuid: EMPRESA, device_name: "teste-google" }]);
+    });
   });
 });

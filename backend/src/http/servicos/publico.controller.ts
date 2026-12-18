@@ -4,6 +4,9 @@ import { buscarCidades } from "src/@modules/servicos/cidades/cidades";
 import { ConfigServicos } from "src/@modules/servicos/config/configServicos";
 import { ConfigServicosRepository } from "src/@modules/servicos/config/config.repository";
 import { CadastrarClienteUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
+import { EntrarComGoogleUsecase } from "src/@modules/servicos/google/google.usecases";
+import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
+import { TrustedDeviceUsecase } from "src/@modules/auth/trustedDevice/trustedDevice.usecase";
 
 const texto = (valor: unknown) => (typeof valor === "string" ? valor : "");
 
@@ -13,6 +16,9 @@ export class PublicoController {
     readonly config: ConfigServicos,
     readonly configRepository: ConfigServicosRepository,
     readonly cadastrarCliente: CadastrarClienteUsecase,
+    readonly entrarComGoogle: EntrarComGoogleUsecase,
+    readonly tokens: GenerateTokenAuthenticationRandomCodeRepository,
+    readonly aparelhos: TrustedDeviceUsecase,
   ) {}
 
   @Get("cidades")
@@ -42,5 +48,16 @@ export class PublicoController {
   async cadastro(@Req() req: any, @Body() body: any, @Res() res: Response) {
     const data = await this.cadastrarCliente.execute({ companyUuid: req.companyUuid, nome: body?.nome, telefone: body?.telefone, tipo: body?.tipo, ip: req.ip });
     return res.status(201).json(data);
+  }
+
+  /** Entrar com Google: responde como o login por código (`token` e, com `trustDevice: true`, `deviceToken`). */
+  @Post("google")
+  async google(@Req() req: any, @Body() body: any, @Res() res: Response) {
+    const { userUuid } = await this.entrarComGoogle.execute({ companyUuid: req.companyUuid, credential: body?.credential, ip: req.ip });
+    const result: { token: string; deviceToken?: string } = await this.tokens.gerarTokenAuthentication(req.companyUuid, userUuid);
+    if (body?.trustDevice === true) {
+      result.deviceToken = await this.aparelhos.emitir({ companyUuid: req.companyUuid, userUuid, deviceName: req.headers["user-agent"] ?? null });
+    }
+    return res.status(200).json(result);
   }
 }

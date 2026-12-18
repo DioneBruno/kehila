@@ -15,6 +15,11 @@ import { LimiteCadastroServicos } from "src/@modules/servicos/pessoas/limiteCada
 import { EnviarCodigoValidadorUsecase } from "src/@modules/auth/generateTokenAuthenticationRandomCode/enviarCodigoValidador.usecase";
 import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
 import { AppArquivosController } from "./appArquivos.controller";
+import { TrustedDeviceUsecase } from "src/@modules/auth/trustedDevice/trustedDevice.usecase";
+import { TrustedDeviceRepositoryPg } from "src/@modules/auth/trustedDevice/trustedDevice.repository";
+import { GoogleRepository } from "src/@modules/servicos/google/google.repository";
+import { ConectarGoogleUsecase, EntrarComGoogleUsecase } from "src/@modules/servicos/google/google.usecases";
+import { VERIFICADOR_GOOGLE, VerificadorGoogle, VerificadorGoogleOAuth } from "src/@modules/servicos/google/verificadorGoogle";
 import { ArquivosRepository } from "src/@modules/servicos/arquivos/arquivos.repository";
 import { ArquivosService } from "src/@modules/servicos/arquivos/arquivos.service";
 import { PainelCadastrosController } from "./painelCadastros.controller";
@@ -172,6 +177,20 @@ import {
           new LimiteCadastroServicos(hub.cache),
         ),
       inject: [PessoasRepository, ConnectionHub],
+    },
+    { provide: GenerateTokenAuthenticationRandomCodeRepository, useFactory: (hub: ConnectionHub) => new GenerateTokenAuthenticationRandomCodeRepository(hub), inject: [ConnectionHub] },
+    { provide: TrustedDeviceUsecase, useFactory: (hub: ConnectionHub) => new TrustedDeviceUsecase(new TrustedDeviceRepositoryPg(hub)), inject: [ConnectionHub] },
+    { provide: VERIFICADOR_GOOGLE, useFactory: () => new VerificadorGoogleOAuth() },
+    { provide: GoogleRepository, useFactory: (hub: ConnectionHub) => new GoogleRepository(hub), inject: [ConnectionHub] },
+    {
+      provide: EntrarComGoogleUsecase,
+      useFactory: (r: GoogleRepository, v: VerificadorGoogle, c: ConfigServicos, hub: ConnectionHub) => new EntrarComGoogleUsecase(r, v, c, new LimiteCadastroServicos(hub.cache)),
+      inject: [GoogleRepository, VERIFICADOR_GOOGLE, ConfigServicos, ConnectionHub],
+    },
+    {
+      provide: ConectarGoogleUsecase,
+      useFactory: (r: GoogleRepository, v: VerificadorGoogle, c: ConfigServicos) => new ConectarGoogleUsecase(r, v, c),
+      inject: [GoogleRepository, VERIFICADOR_GOOGLE, ConfigServicos],
     },
     { provide: MeuPerfilUsecase, useFactory: (repository: PessoasRepository) => new MeuPerfilUsecase(repository), inject: [PessoasRepository] },
     { provide: ArquivosRepository, useFactory: (hub: ConnectionHub) => new ArquivosRepository(hub), inject: [ConnectionHub] },

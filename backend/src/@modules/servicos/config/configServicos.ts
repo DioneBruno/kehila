@@ -13,6 +13,9 @@ export type LayoutServicos = {
   limites: typeof LIMITES_MIDIA;
 };
 
+/** Client ID salvo pela empresa ou, sem ele, o padrão do ambiente. */
+const clientIdGoogle = (config: { googleClientId: string | null } | null) => config?.googleClientId || process.env.SERVICOS_GOOGLE_CLIENT_ID || null;
+
 export class ConfigServicos {
   constructor(
     private readonly repository: ConfigServicosRepository,
@@ -27,13 +30,13 @@ export class ConfigServicos {
       const caminho = await this.repository.caminhoIcone(companyUuid, config.iconeArquivoUuid);
       if (caminho) iconeUrl = await this.storage.generatePresignerUrl(caminho, URL_EXPIRA_EM_SEGUNDOS);
     }
-    const googleClientId = config?.googleClientId || process.env.SERVICOS_GOOGLE_CLIENT_ID || null;
+    const googleClientId = clientIdGoogle(config);
     return { nomeApp, corPrimaria: config?.corPrimaria || COR_PRIMARIA_PADRAO, iconeUrl, googleClientId, limites: LIMITES_MIDIA };
   }
 
   /** Client ID do Google da empresa (ou o padrão do ambiente); `null` desliga o login com Google. */
   async googleClientId(companyUuid: string): Promise<string | null> {
-    return (await this.layout(companyUuid)).googleClientId;
+    return clientIdGoogle(await this.repository.buscar(companyUuid));
   }
 
   /**
