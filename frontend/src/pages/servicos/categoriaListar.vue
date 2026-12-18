@@ -158,6 +158,14 @@ export default defineComponent({
     const $q = useQuasar();
     // Imagem escolhida e ainda não enviada: só sobe ao salvar.
     const arquivo = ref<File | null>(null);
+    // Prévia local (blob:) da imagem escolhida; liberada ao trocar, limpar ou reabrir o diálogo.
+    let previaLocal: string | null = null;
+    // Imagem já enviada para o arquivo escolhido: se o salvar falhar, o próximo clique reaproveita em vez de subir de novo.
+    let enviada: { arquivo: File; uuid: string } | null = null;
+    function liberarPreviaLocal() {
+      if (previaLocal) URL.revokeObjectURL(previaLocal);
+      previaLocal = null;
+    }
     // O DELETE do backend é só para admin.
     const ehAdmin = TokenDecode.execute()?.user?.position === "admin";
 
@@ -186,6 +194,8 @@ export default defineComponent({
         ordem: categoria?.ordem ?? data.itens.length,
         ativa: categoria?.ativa ?? true,
       };
+      liberarPreviaLocal();
+      enviada = null;
       arquivo.value = null;
       data.imagemArquivoUuid = categoria?.imagemArquivoUuid ?? null;
       data.previa = categoria?.imagemUrl ?? null;
@@ -193,13 +203,26 @@ export default defineComponent({
       data.dialogo = true;
     }
 
+    /** Prévia da imagem salva na categoria (a que está no servidor), ou nenhuma se foi removida. */
+    function previaSalva() {
+      const atual = data.itens.find((c) => c.uuid === data.editando);
+      return data.imagemRemovida ? null : (atual?.imagemUrl ?? null);
+    }
+
     function escolherImagem(f: File | null) {
-      if (!f) return;
-      data.previa = URL.createObjectURL(f);
+      liberarPreviaLocal();
+      if (!f) {
+        // Limpou a escolha: volta a mostrar a imagem salva.
+        data.previa = previaSalva();
+        return;
+      }
+      previaLocal = URL.createObjectURL(f);
+      data.previa = previaLocal;
       data.imagemRemovida = false;
     }
 
     function removerImagem() {
+      liberarPreviaLocal();
       arquivo.value = null;
       data.previa = null;
       data.imagemRemovida = true;
@@ -213,8 +236,10 @@ export default defineComponent({
       // Ausente mantém a imagem atual; null remove; uuid novo troca.
       let imagem: { imagemArquivoUuid?: string | null } = {};
       if (arquivo.value) {
-        const novo = await $service.enviarImagemCategoria(arquivo.value);
+        const escolhido = arquivo.value;
+        const novo = enviada?.arquivo === escolhido ? enviada.uuid : await $service.enviarImagemCategoria(escolhido);
         if (!novo) return;
+        enviada = { arquivo: escolhido, uuid: novo };
         imagem = { imagemArquivoUuid: novo };
       } else if (data.imagemRemovida && data.imagemArquivoUuid) {
         imagem = { imagemArquivoUuid: null };
@@ -227,6 +252,8 @@ export default defineComponent({
         ...imagem,
       });
       if (ok) {
+        enviada = null;
+        liberarPreviaLocal();
         data.dialogo = false;
         await carregar();
       }
