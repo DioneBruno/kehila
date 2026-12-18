@@ -20,7 +20,8 @@
               class="full-width categoria"
               @click="escolherCategoria(c.uuid)"
             >
-              <q-icon :name="c.icone || 'build'" size="32px" class="q-mb-xs" />
+              <q-img v-if="c.imagemUrl" :src="c.imagemUrl" :alt="c.nome" fit="cover" class="imagem-categoria q-mb-xs" />
+              <q-icon v-else :name="c.icone || 'build'" size="32px" class="q-mb-xs" />
               <span class="text-body2">{{ c.nome }}</span>
             </q-btn>
           </div>
@@ -287,5 +288,10 @@ async function enviar() {
 <style scoped>
 .categoria {
   min-height: 92px;
+}
+.imagem-categoria {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
 }
 </style>

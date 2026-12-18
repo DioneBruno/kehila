@@ -36,9 +36,11 @@
           color="primary"
           :text-color="form.categoriasUuids.includes(c.uuid) ? 'white' : 'primary'"
           :icon="form.categoriasUuids.includes(c.uuid) ? 'check' : undefined"
-          :label="c.nome"
           @click="alternarCategoria(c.uuid)"
-        />
+        >
+          <q-avatar v-if="c.imagemUrl && !form.categoriasUuids.includes(c.uuid)"><img :src="c.imagemUrl" alt="" /></q-avatar>
+          {{ c.nome }}
+        </q-chip>
       </div>
       <div v-if="tentou && !form.categoriasUuids.length" class="text-negative text-caption">Escolha ao menos uma categoria</div>
 

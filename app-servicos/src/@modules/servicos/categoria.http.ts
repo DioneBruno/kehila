@@ -6,6 +6,8 @@ export interface Categoria {
   uuid: string;
   nome: string;
   icone: string | null;
+  /** URL temporária da imagem cadastrada no painel; sem imagem, o app usa o ícone. */
+  imagemUrl: string | null;
 }
 
 export const categoriaHttp = {
