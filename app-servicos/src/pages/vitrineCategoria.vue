@@ -29,7 +29,7 @@
 
       <section v-for="g in categoria.grupos" :key="g.uuid" class="grupo q-mb-lg">
         <div class="text-subtitle1 text-weight-bold q-mb-sm">{{ g.nome }}</div>
-        <div class="row q-gutter-sm">
+        <div class="chips">
           <q-chip
             v-for="s in g.servicos"
             :key="s.uuid"
@@ -37,7 +37,7 @@
             outline
             color="primary"
             size="md"
-            class="servico q-ma-none"
+            class="servico"
             :aria-label="`Pedir ${s.nome}`"
             @click="pedirServico(router, s.uuid)"
           >
@@ -103,7 +103,13 @@ onMounted(() => {
 .sem-imagem {
   background: color-mix(in srgb, var(--q-primary) 10%, white);
 }
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .servico {
+  margin: 0;
   font-size: 15px;
   padding: 18px 14px;
   border-radius: 20px;
