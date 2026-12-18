@@ -1,8 +1,10 @@
+jest.mock("src/@modules/notificacao/sms/enviarSmsRepository", () => ({ EnviarSmsRepository: class {} }));
 import { randomUUID } from "crypto";
 import dataSource from "src/@infra/database/datasource";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { PessoasRepository } from "../pessoas.repository";
 import { CadastrarClienteUsecase, MeuPerfilUsecase } from "../pessoas.usecases";
+import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
 
 const A = "b0d70000-0000-4000-8000-0000000007a1";
 const B = "b0d70000-0000-4000-8000-0000000007b1";
@@ -10,6 +12,9 @@ const CPF_VALIDO = "12345678909";
 // Telefones e e-mails exclusivos deste teste (DDD 99 fictício).
 const TEL = (n: number) => `9998800${String(n).padStart(4, "0")}`;
 const MAIL = (n: number) => `teste-cadastro-app-${n}@teste.invalid`;
+
+// O app antigo ainda pode mandar `email` no corpo; o cadastro deve ignorá-lo.
+const emailNoCorpo = (email: string): object => ({ email });
 
 const emailsTeste = `teste-cadastro-app-%@teste.invalid`;
 
@@ -69,19 +74,27 @@ describe("cadastro do cliente no app e perfil", () => {
   });
 
   test("cadastro novo cria auth_users, vínculo usuario-externo e servico_pessoas, e dispara o SMS", async () => {
-    const saida = await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Um", telefone: TEL(1), email: MAIL(1) });
+    const saida = await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Um", telefone: TEL(1), ...emailNoCorpo(MAIL(1)) });
     expect(saida.telefone).toBe("(99) 9****-0001");
     expect(saida.telefone).not.toContain(TEL(1));
     expect(enviar.execute).toHaveBeenCalledWith({ companyUuid: A, username: TEL(1) });
 
     const [user] = await dataSource.query(`SELECT uuid, phone, cpf, email FROM auth_users WHERE phone = $1`, [TEL(1)]);
     expect(user.cpf).toBeNull();
-    expect(user.email).toBe(MAIL(1));
+    expect(user.email).toBeNull();
     const [vinculo] = await dataSource.query(`SELECT roles, is_accepted FROM auth_users_companies WHERE user_uuid = $1 AND company_uuid = $2`, [user.uuid, A]);
     expect(vinculo.is_accepted).toBe(true);
     expect(typeof vinculo.roles === "string" ? JSON.parse(vinculo.roles) : vinculo.roles).toEqual(["usuario-externo"]);
-    const [pessoa] = await dataSource.query(`SELECT tipo, eh_cliente, eh_prestador, telefone FROM servico_pessoas WHERE user_uuid = $1 AND company_uuid = $2`, [user.uuid, A]);
-    expect(pessoa).toMatchObject({ tipo: "PF", eh_cliente: true, eh_prestador: false, telefone: TEL(1) });
+    const [pessoa] = await dataSource.query(`SELECT tipo, eh_cliente, eh_prestador, telefone, email FROM servico_pessoas WHERE user_uuid = $1 AND company_uuid = $2`, [user.uuid, A]);
+    expect(pessoa).toMatchObject({ tipo: "PF", eh_cliente: true, eh_prestador: false, telefone: TEL(1), email: null });
+  });
+
+  test("cadastro público ignora o e-mail: não grava em lugar nenhum e o login por e-mail não acha o usuário", async () => {
+    await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Email", telefone: TEL(15), ...emailNoCorpo(MAIL(15)) });
+    expect(await dataSource.query(`SELECT 1 FROM auth_users WHERE lower(email) = lower($1)`, [MAIL(15)])).toHaveLength(0);
+    expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE email = $1`, [MAIL(15)])).toHaveLength(0);
+    const codigo = new GenerateTokenAuthenticationRandomCodeRepository(new ConnectionHub({ database: dataSource }));
+    expect(await codigo.buscarUsuarioPorUsername(A, MAIL(15))).toBeNull();
   });
 
   test("telefone com máscara e 55 é salvo normalizado", async () => {
@@ -118,32 +131,35 @@ describe("cadastro do cliente no app e perfil", () => {
     expect(await dataSource.query(`SELECT 1 FROM auth_users WHERE phone = $1`, [TEL(6)])).toHaveLength(1);
   });
 
-  test("e-mail que já pertence a outro auth_users → 409 e esse usuário não é reaproveitado nem alterado", async () => {
-    for (const phone of [null, TEL(70), "(99) 98800-0071"]) {
-      const dono = randomUUID();
-      await dataSource.query(`INSERT INTO auth_users (uuid, name, email, phone) VALUES ($1, 'Teste Cadastro App Dono', $2, $3)`, [dono, MAIL(7), phone]);
-      const e = await erro(() => cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Sete", telefone: TEL(5), email: MAIL(7) }));
-      expect(e).toEqual({ status: 409, message: "Este e-mail já está em uso. Cadastre sem e-mail ou entre com o código." });
-      const [u] = await dataSource.query(`SELECT phone FROM auth_users WHERE uuid = $1`, [dono]);
-      expect(u.phone).toBe(phone);
-      expect(await dataSource.query(`SELECT 1 FROM auth_users_companies WHERE user_uuid = $1`, [dono])).toHaveLength(0);
-      await dataSource.query(`DELETE FROM auth_users WHERE uuid = $1`, [dono]);
-    }
+  test("celular de usuário já vinculado à empresa (veio de outro módulo) → 409 sem alterar nada", async () => {
+    const dono = randomUUID();
+    await dataSource.query(`INSERT INTO auth_users (uuid, name, email, phone) VALUES ($1, 'Teste Cadastro App Dono', $2, '(99) 98800-0007')`, [dono, MAIL(7)]);
+    await dataSource.query(`INSERT INTO auth_users_companies (uuid, user_uuid, company_uuid, is_accepted, roles) VALUES ($1, $2, $3, true, '["usuario-externo"]')`, [
+      randomUUID(),
+      dono,
+      A,
+    ]);
+    const e = await erro(() => cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Atacante", telefone: TEL(7), ...emailNoCorpo(MAIL(16)) }));
+    expect(e).toEqual({ status: 409, message: "Este celular já tem cadastro. Entre com o código." });
+    const [u] = await dataSource.query(`SELECT name, email, phone FROM auth_users WHERE uuid = $1`, [dono]);
+    expect(u).toEqual({ name: "Teste Cadastro App Dono", email: MAIL(7), phone: "(99) 98800-0007" });
     expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE company_uuid = $1`, [A])).toHaveLength(0);
+    expect(await dataSource.query(`SELECT 1 FROM auth_users WHERE email = $1`, [MAIL(16)])).toHaveLength(0);
     expect(enviar.execute).not.toHaveBeenCalled();
   });
 
-  test("usuário achado pelo celular que já tem aquele e-mail é aceito", async () => {
+  test("usuário achado pelo celular sem vínculo com a empresa é reaproveitado e o e-mail dele não muda", async () => {
     const dono = randomUUID();
     await dataSource.query(`INSERT INTO auth_users (uuid, name, email, phone) VALUES ($1, 'Teste Cadastro App Mesmo', $2, $3)`, [dono, MAIL(8), TEL(8)]);
-    await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Mesmo", telefone: TEL(8), email: MAIL(8) });
-    expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE user_uuid = $1`, [dono])).toHaveLength(1);
+    await cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App Mesmo", telefone: TEL(8), ...emailNoCorpo(MAIL(17)) });
+    expect(await dataSource.query(`SELECT 1 FROM servico_pessoas WHERE user_uuid = $1 AND email IS NULL`, [dono])).toHaveLength(1);
+    const [u] = await dataSource.query(`SELECT email FROM auth_users WHERE uuid = $1`, [dono]);
+    expect(u.email).toBe(MAIL(8));
   });
 
-  test("valida nome, celular, e-mail e tipo", async () => {
+  test("valida nome, celular e tipo", async () => {
     expect((await erro(() => cadastrar.execute({ companyUuid: A, nome: "", telefone: TEL(8) })))?.status).toBe(400);
     expect(await erro(() => cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App", telefone: "123" }))).toEqual({ status: 400, message: "Celular inválido" });
-    expect((await erro(() => cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App", telefone: TEL(8), email: "xx" })))?.status).toBe(400);
     expect((await erro(() => cadastrar.execute({ companyUuid: A, nome: "Teste Cadastro App", telefone: TEL(8), tipo: "XX" })))?.status).toBe(400);
   });
 

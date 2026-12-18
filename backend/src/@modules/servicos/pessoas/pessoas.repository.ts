@@ -5,7 +5,6 @@ import { PessoaTipo } from "../shared/servicos.tipos";
 import { statusAposSalvar } from "../prestadores/prestadores.repository";
 
 export const MSG_CELULAR_JA_CADASTRADO = "Este celular já tem cadastro. Entre com o código.";
-export const MSG_EMAIL_EM_USO = "Este e-mail já está em uso. Cadastre sem e-mail ou entre com o código.";
 export const MSG_DOCUMENTO_DUPLICADO = "Este documento já está cadastrado";
 
 export type PessoaServico = {
@@ -108,12 +107,12 @@ export class PessoasRepository {
     return linha ?? null;
   }
 
-  async usuarioPorEmail(email: string): Promise<{ uuid: string; email: string | null; phone: string | null } | null> {
-    const [linha] = await this.hub.database!.query(
-      `SELECT uuid, email, phone FROM auth_users WHERE deleted_at IS NULL AND lower(email) = lower($1) ORDER BY created_at LIMIT 1`,
-      [email],
+  async usuarioTemVinculo(companyUuid: string, userUuid: string): Promise<boolean> {
+    const linhas = await this.hub.database!.query(
+      `SELECT 1 FROM auth_users_companies WHERE user_uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL LIMIT 1`,
+      [userUuid, companyUuid],
     );
-    return linha ?? null;
+    return linhas.length > 0;
   }
 
   async usuario(userUuid: string): Promise<{ nome: string; email: string | null; phone: string | null } | null> {
@@ -123,7 +122,8 @@ export class PessoasRepository {
 
   /**
    * Cria (ou reaproveita) o auth_users, o vínculo com a empresa e a pessoa, numa transação.
-   * `usuarioExistente` já vem decidido pelo usecase; o phone gravado é sempre o normalizado.
+   * `usuarioExistente` já vem decidido pelo usecase (sem vínculo com a empresa); o phone gravado é sempre o normalizado.
+   * Do usuário reaproveitado só o phone é tocado (normalização); o e-mail nunca vem do cadastro público.
    */
   async cadastrarCliente(nova: Omit<PessoaNova, "userUuid">, usuarioExistenteUuid: string | null): Promise<PessoaServico> {
     const pessoaUuid = randomUUID();

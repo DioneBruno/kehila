@@ -38,7 +38,7 @@ export class PublicoController {
 
   @Post("cadastro")
   async cadastro(@Req() req: any, @Body() body: any, @Res() res: Response) {
-    const data = await this.cadastrarCliente.execute({ companyUuid: req.companyUuid, nome: body?.nome, telefone: body?.telefone, email: body?.email, tipo: body?.tipo });
+    const data = await this.cadastrarCliente.execute({ companyUuid: req.companyUuid, nome: body?.nome, telefone: body?.telefone, tipo: body?.tipo, ip: req.ip });
     return res.status(201).json(data);
   }
 }

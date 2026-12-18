@@ -11,6 +11,7 @@ import { PublicoController } from "./publico.controller";
 import { AppPessoasController } from "./appPessoas.controller";
 import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
 import { CadastrarClienteUsecase, MeuPerfilUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
+import { LimiteCadastroServicos } from "src/@modules/servicos/pessoas/limiteCadastro";
 import { EnviarCodigoValidadorUsecase } from "src/@modules/auth/generateTokenAuthenticationRandomCode/enviarCodigoValidador.usecase";
 import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
 import { AppArquivosController } from "./appArquivos.controller";
@@ -165,7 +166,11 @@ import {
     {
       provide: CadastrarClienteUsecase,
       useFactory: (repository: PessoasRepository, hub: ConnectionHub) =>
-        new CadastrarClienteUsecase(repository, new EnviarCodigoValidadorUsecase(new GenerateTokenAuthenticationRandomCodeRepository(hub))),
+        new CadastrarClienteUsecase(
+          repository,
+          new EnviarCodigoValidadorUsecase(new GenerateTokenAuthenticationRandomCodeRepository(hub)),
+          new LimiteCadastroServicos(hub.cache),
+        ),
       inject: [PessoasRepository, ConnectionHub],
     },
     { provide: MeuPerfilUsecase, useFactory: (repository: PessoasRepository) => new MeuPerfilUsecase(repository), inject: [PessoasRepository] },

@@ -3,11 +3,12 @@ import { ApiValidate } from "src/@modules/shared/apiValidate";
 import { cidadePorIbge } from "../cidades/cidades";
 import { normalizarTelefone } from "../shared/telefone";
 import { PessoaTipo } from "../shared/servicos.tipos";
-import { MSG_CELULAR_JA_CADASTRADO, MSG_EMAIL_EM_USO, PessoaAlteracao, PessoaServico, PessoasRepository } from "./pessoas.repository";
+import { LimiteCadastroServicos } from "./limiteCadastro";
+import { MSG_CELULAR_JA_CADASTRADO, PessoaAlteracao, PessoaServico, PessoasRepository } from "./pessoas.repository";
 
 export type EnviadorDeCodigo = { execute(input: { companyUuid: string; username: string }): Promise<unknown> };
 
-export type CadastroClienteInput = { companyUuid: string; nome?: unknown; telefone?: unknown; email?: unknown; tipo?: unknown };
+export type CadastroClienteInput = { companyUuid: string; nome?: unknown; telefone?: unknown; tipo?: unknown; ip?: string };
 
 const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const soDigitos = (v: string) => v.replace(/\D/g, "");
@@ -46,26 +47,25 @@ export class CadastrarClienteUsecase {
   constructor(
     private readonly repository: PessoasRepository,
     private readonly enviarCodigo: EnviadorDeCodigo,
+    private readonly limite?: LimiteCadastroServicos,
   ) {}
 
+  /**
+   * Rota pública: não prova posse de nada. Por isso não aceita e-mail (o campo é ignorado; ele só entra depois,
+   * autenticado por SMS, pelo PATCH /eu) e não toca em usuário que já tenha vínculo com a empresa.
+   */
   async execute(input: CadastroClienteInput): Promise<{ telefone: string }> {
+    await this.limite?.consumir(input.companyUuid, input.ip);
     const nome = nomeValido(input.nome);
     const telefone = normalizarTelefone(typeof input.telefone === "string" ? input.telefone : "");
     if (!telefone) throw new ApiError("Celular inválido", 400);
-    const email = emailValido(input.email);
     const tipo = tipoValido(input.tipo);
 
     if (await this.repository.porTelefone(input.companyUuid, telefone)) throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
-
     const usuario = await this.repository.usuarioPorTelefone(telefone);
-    // A rota é pública e não prova posse do e-mail: nunca reaproveita nem altera um usuário achado só por ele.
-    if (email) {
-      const doEmail = await this.repository.usuarioPorEmail(email);
-      if (doEmail && doEmail.uuid !== usuario?.uuid) throw new ApiError(MSG_EMAIL_EM_USO, 409);
-    }
-    if (usuario && (await this.repository.porUsuario(input.companyUuid, usuario.uuid))) throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
+    if (usuario && (await this.repository.usuarioTemVinculo(input.companyUuid, usuario.uuid))) throw new ApiError(MSG_CELULAR_JA_CADASTRADO, 409);
 
-    await this.repository.cadastrarCliente({ companyUuid: input.companyUuid, nome, telefone, email, tipo }, usuario?.uuid ?? null);
+    await this.repository.cadastrarCliente({ companyUuid: input.companyUuid, nome, telefone, email: null, tipo }, usuario?.uuid ?? null);
     await this.enviarCodigo.execute({ companyUuid: input.companyUuid, username: telefone });
     return { telefone: mascararTelefone(telefone) };
   }
