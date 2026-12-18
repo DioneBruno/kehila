@@ -126,6 +126,15 @@ describe("planos (painel)", () => {
     expect(await listar.execute(B)).toHaveLength(1);
   });
 
+  test("repositório: alterar plano que sumiu entre a leitura e o UPDATE (outra empresa ou excluído) → 404", async () => {
+    const doB = await incluir.execute({ companyUuid: B, ...valido });
+    const dados = { ...valido, ativo: true };
+    expect(await erro(() => repo.alterar(A, doB.uuid, dados))).toEqual({ status: 404, message: "Plano não encontrado" });
+    await repo.deletar(B, doB.uuid);
+    expect(await erro(() => repo.alterar(B, doB.uuid, dados))).toEqual({ status: 404, message: "Plano não encontrado" });
+    expect(await erro(() => repo.alterar(B, randomUUID(), dados))).toEqual({ status: 404, message: "Plano não encontrado" });
+  });
+
   test("exclui plano sem uso (soft delete) e libera a prioridade; com prestador é 409", async () => {
     const livre = await incluir.execute({ companyUuid: A, ...valido });
     await deletar.execute({ companyUuid: A, uuid: livre.uuid });

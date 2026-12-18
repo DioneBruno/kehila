@@ -70,9 +70,10 @@ export class PlanosRepository {
   }
 
   async alterar(companyUuid: string, uuid: string, dados: PlanoDados): Promise<void> {
-    let linhas: any;
+    let linhas: any[] | undefined;
     try {
-      linhas = await this.hub.database!.query(
+      // UPDATE ... RETURNING no driver do TypeORM devolve [linhas, quantidade].
+      [linhas] = await this.hub.database!.query(
         `UPDATE servico_planos
          SET nome = $3, prioridade = $4, atraso_aviso_minutos = $5, valor_mensal = $6, dias_gratis = $7, ativo = $8, updated_at = now()
          WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL RETURNING uuid`,
@@ -81,7 +82,7 @@ export class PlanosRepository {
     } catch (e) {
       traduzirErro(e);
     }
-    if (!linhas?.[0]) throw new ApiError(MSG_PLANO_NAO_ENCONTRADO, 404);
+    if (!linhas?.length) throw new ApiError(MSG_PLANO_NAO_ENCONTRADO, 404);
   }
 
   /** Numa transação: trava o plano, recusa se há prestador nele e faz o soft delete. */

@@ -173,7 +173,8 @@ export class PrestadoresRepository {
     extra: { motivo?: string | null; planoUuid?: string; aprovadoPorUuid?: string },
   ): Promise<boolean> {
     const aprovando = para === "aprovado";
-    const linhas = await this.hub.database!.query(
+    // UPDATE ... RETURNING no driver do TypeORM devolve [linhas, quantidade].
+    const [linhas] = await this.hub.database!.query(
       `UPDATE servico_prestadores
           SET status = $4, motivo_status = $5,
               plano_uuid = COALESCE($6::uuid, plano_uuid),

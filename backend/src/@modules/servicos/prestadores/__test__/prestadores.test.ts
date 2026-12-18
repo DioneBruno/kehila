@@ -133,6 +133,12 @@ describe("prestadores", () => {
       expect(await erro(() => salvar.execute(A, p, corpo(cat, { cidadesIbge: [1] })))).toMatchObject({ status: 400, message: "Cidade inválida" });
       expect(await erro(() => salvar.execute(A, p, corpo(cat, { categoriasUuids: [randomUUID()] })))).toMatchObject({ status: 400, message: "Categoria inválida" });
       expect(await erro(() => salvar.execute(A, p, corpo(cat, { categoriasUuids: ["x"] })))).toMatchObject({ status: 400, message: "Categoria inválida" });
+      const muitas = Array.from({ length: 51 }, () => cat);
+      expect(await erro(() => salvar.execute(A, p, corpo(cat, { categoriasUuids: muitas })))).toEqual({ status: 400, message: "Escolha no máximo 50" });
+      expect(await erro(() => salvar.execute(A, p, corpo(cat, { cidadesIbge: Array.from({ length: 51 }, () => IBGE) })))).toEqual({
+        status: 400,
+        message: "Escolha no máximo 50",
+      });
     });
 
     test("categoria inativa ou de outra empresa → 400", async () => {
@@ -292,6 +298,23 @@ describe("prestadores", () => {
       expect(avisar).toHaveBeenLastCalledWith(A, p.uuid, expect.objectContaining({ texto: "seu cadastro de prestador foi aprovado!" }));
       expect((await status(uuid)).status).toBe("aprovado");
       expect((await status(uuid)).motivo_status).toBeNull();
+    });
+
+    test("transição obsoleta (status mudou depois da leitura) → false no repositório, 409 e sem aviso", async () => {
+      const { p, uuid } = await prestadorPendente();
+      const pl = await plano();
+      expect(await repo.mudarStatus(A, uuid, "pendente", "aprovado", { planoUuid: pl, aprovadoPorUuid: p.userUuid })).toBe(true);
+      expect(await repo.mudarStatus(A, uuid, "pendente", "recusado", { motivo: "x" })).toBe(false);
+      expect((await status(uuid)).status).toBe("aprovado");
+
+      // Duas ações simultâneas sobre o mesmo prestador: só uma passa e só ela avisa.
+      await painel.suspender(A, uuid, "Primeiro");
+      avisar.mockClear();
+      const r = await Promise.allSettled([painel.reativar(A, uuid, p.userUuid), painel.reativar(A, uuid, p.userUuid)]);
+      expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+      const falha = r.find((x) => x.status === "rejected") as PromiseRejectedResult;
+      expect(falha.reason.statusCode).toBe(409);
+      expect(avisar).toHaveBeenCalledTimes(1);
     });
 
     test("recusar exige motivo, grava e avisa; recusado não muda sem reenvio", async () => {

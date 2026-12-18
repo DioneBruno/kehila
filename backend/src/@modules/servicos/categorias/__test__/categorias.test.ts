@@ -118,6 +118,14 @@ describe("categorias (painel)", () => {
     expect((await listar.execute(B))[0].nome).toBe("Só da B");
   });
 
+  test("repositório: alterar categoria que sumiu entre a leitura e o UPDATE (outra empresa ou excluída) → 404", async () => {
+    const doB = await incluir.execute({ companyUuid: B, nome: "Some" });
+    const dados = { nome: "Outro", icone: null, ordem: 0, ativa: true };
+    expect(await erro(() => repo.alterar(A, doB.uuid, dados))).toEqual({ status: 404, message: "Categoria não encontrada" });
+    await repo.deletar(B, doB.uuid);
+    expect(await erro(() => repo.alterar(B, doB.uuid, dados))).toEqual({ status: 404, message: "Categoria não encontrada" });
+  });
+
   test("exclui categoria sem uso (soft delete) e libera o nome", async () => {
     const c = await incluir.execute({ companyUuid: A, nome: "Chaveiro" });
     await deletar.execute({ companyUuid: A, uuid: c.uuid });

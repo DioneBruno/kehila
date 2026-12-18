@@ -53,9 +53,10 @@ export class CategoriasRepository {
   }
 
   async alterar(companyUuid: string, uuid: string, dados: CategoriaDados): Promise<void> {
-    let linhas: any;
+    let linhas: any[] | undefined;
     try {
-      linhas = await this.hub.database!.query(
+      // UPDATE ... RETURNING no driver do TypeORM devolve [linhas, quantidade].
+      [linhas] = await this.hub.database!.query(
         `UPDATE servico_categorias SET nome = $3, icone = $4, ordem = $5, ativa = $6, updated_at = now()
          WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL RETURNING uuid`,
         [companyUuid, uuid, dados.nome, dados.icone, dados.ordem, dados.ativa],
@@ -63,7 +64,7 @@ export class CategoriasRepository {
     } catch (e) {
       traduzirErro(e);
     }
-    if (!linhas?.[0]) throw new ApiError(MSG_CATEGORIA_NAO_ENCONTRADA, 404);
+    if (!linhas?.length) throw new ApiError(MSG_CATEGORIA_NAO_ENCONTRADA, 404);
   }
 
   /** Numa transação: trava a categoria, recusa se há pedido ou prestador ligado e faz o soft delete. */

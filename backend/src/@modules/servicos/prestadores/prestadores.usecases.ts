@@ -20,6 +20,9 @@ function uuidOpcional(v: unknown, mensagem: string): string | null {
   return v.toLowerCase();
 }
 
+const MAX_ITENS_PERFIL = 50;
+const MSG_MAX_ITENS_PERFIL = "Escolha no máximo 50";
+
 export class SalvarPerfilPrestadorUsecase {
   constructor(
     private readonly repository: PrestadoresRepository,
@@ -44,10 +47,12 @@ export class SalvarPerfilPrestadorUsecase {
     if (descricao && descricao.length > 2000) throw new ApiError("Descrição muito longa", 400);
 
     if (!Array.isArray(body.categoriasUuids) || body.categoriasUuids.length === 0) throw new ApiError("Escolha ao menos uma categoria", 400);
+    if (body.categoriasUuids.length > MAX_ITENS_PERFIL) throw new ApiError(MSG_MAX_ITENS_PERFIL, 400);
     const categoriasUuids = listaUuids(body.categoriasUuids, "Categoria inválida");
     if ((await this.repository.categoriasAtivas(companyUuid, categoriasUuids)) !== categoriasUuids.length) throw new ApiError("Categoria inválida", 400);
 
     if (!Array.isArray(body.cidadesIbge) || body.cidadesIbge.length === 0) throw new ApiError("Escolha ao menos uma cidade", 400);
+    if (body.cidadesIbge.length > MAX_ITENS_PERFIL) throw new ApiError(MSG_MAX_ITENS_PERFIL, 400);
     const cidades = [...new Set(body.cidadesIbge.map(Number))].map((ibge) => {
       const cidade = cidadePorIbge(ibge as number);
       if (!cidade) throw new ApiError("Cidade inválida", 400);
