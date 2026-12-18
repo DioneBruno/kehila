@@ -9,7 +9,7 @@ import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/au
 const A = "b0d70000-0000-4000-8000-0000000007a1";
 const B = "b0d70000-0000-4000-8000-0000000007b1";
 const CPF_VALIDO = "12345678909";
-// Telefones e e-mails exclusivos deste teste (DDD 99 fictício).
+// Telefones e e-mails exclusivos deste teste (DDD 99 fictício; faixa 99988000xxx, outras suítes usam 99988001+).
 const TEL = (n: number) => `9998800${String(n).padStart(4, "0")}`;
 const MAIL = (n: number) => `teste-cadastro-app-${n}@teste.invalid`;
 
@@ -19,7 +19,7 @@ const emailNoCorpo = (email: string): object => ({ email });
 const emailsTeste = `teste-cadastro-app-%@teste.invalid`;
 
 async function limparUsuarios() {
-  const ids = (await dataSource.query(`SELECT uuid FROM auth_users WHERE phone LIKE '999880%' OR email LIKE $1 OR name LIKE 'Teste Cadastro App%'`, [emailsTeste])).map(
+  const ids = (await dataSource.query(`SELECT uuid FROM auth_users WHERE phone LIKE '99988000%' OR email LIKE $1 OR name LIKE 'Teste Cadastro App%'`, [emailsTeste])).map(
     (l: any) => l.uuid,
   );
   if (!ids.length) return;

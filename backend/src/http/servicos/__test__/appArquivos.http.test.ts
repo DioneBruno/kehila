@@ -12,7 +12,7 @@ import { ServicosModule } from "../servicos.module";
 import { ArquivosRepository } from "src/@modules/servicos/arquivos/arquivos.repository";
 import { ArquivosService } from "src/@modules/servicos/arquivos/arquivos.service";
 
-const EMPRESA = "b0d70000-0000-4000-8000-000000000a01";
+const EMPRESA = "b0e80000-0000-4000-8000-000000000a01";
 const U_CLIENTE = "b0d70000-0000-4000-8000-000000000aa1";
 const U_PREST = "b0d70000-0000-4000-8000-000000000aa2";
 const P_CLIENTE = "b0d70000-0000-4000-8000-000000000ab1";

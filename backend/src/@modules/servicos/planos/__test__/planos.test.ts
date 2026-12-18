@@ -4,9 +4,9 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { PlanosRepository } from "../planos.repository";
 import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "../planos.usecases";
 
-const A = "b0d70000-0000-4000-8000-0000000007a1";
-const B = "b0d70000-0000-4000-8000-0000000007b1";
-const USER = "b0d70000-0000-4000-8000-0000000007c1";
+const A = "b0e70000-0000-4000-8000-0000000000a1";
+const B = "b0e70000-0000-4000-8000-0000000000b1";
+const USER = "b0e70000-0000-4000-8000-0000000000c1";
 
 const TABELAS = [
   "servico_pedidos",

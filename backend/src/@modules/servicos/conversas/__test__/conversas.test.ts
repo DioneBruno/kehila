@@ -371,12 +371,12 @@ describe("conversas e mensagens", () => {
       });
       expect(email.execute.mock.calls[0][0].mensagem).toContain("Pia &lt;entupida&gt;");
 
-      await dataSource.query(`UPDATE servico_email_envios SET enviado_em = now() - interval '10 minutes'`);
+      await dataSource.query(`UPDATE servico_email_envios SET enviado_em = now() - interval '10 minutes' WHERE company_uuid = $1`, [A]);
       await enviar.execute(A, P.ouro, conversaUuid, { texto: "segunda" });
       await enviar.execute(A, P.ouro, conversaUuid, { texto: "terceira" });
       expect(email.execute).toHaveBeenCalledTimes(1);
 
-      await dataSource.query(`UPDATE servico_email_envios SET enviado_em = now() - interval '16 minutes'`);
+      await dataSource.query(`UPDATE servico_email_envios SET enviado_em = now() - interval '16 minutes' WHERE company_uuid = $1`, [A]);
       await enviar.execute(A, P.ouro, conversaUuid, { texto: "quarta" });
       expect(email.execute).toHaveBeenCalledTimes(2);
       expect(await envios(conversaUuid)).toHaveLength(1);
@@ -390,7 +390,7 @@ describe("conversas e mensagens", () => {
 
     test("mensagens simultâneas: um e-mail só", async () => {
       const { conversaUuid } = await conversaAberta();
-      await dataSource.query(`DELETE FROM servico_email_envios`);
+      await dataSource.query(`DELETE FROM servico_email_envios WHERE company_uuid = ANY($1)`, [[A, B]]);
       email.execute.mockClear();
       await Promise.all([1, 2, 3, 4, 5].map((i) => enviar.execute(A, P.ouro, conversaUuid, { texto: `m${i}` })));
       expect(email.execute).toHaveBeenCalledTimes(1);
@@ -398,7 +398,7 @@ describe("conversas e mensagens", () => {
 
     test("destinatário online, sem e-mail ou com falha no envio: sem e-mail / não derruba a mensagem", async () => {
       const { conversaUuid } = await conversaAberta();
-      await dataSource.query(`DELETE FROM servico_email_envios`);
+      await dataSource.query(`DELETE FROM servico_email_envios WHERE company_uuid = ANY($1)`, [[A, B]]);
       email.execute.mockClear();
 
       notificador.estaOnline.mockReturnValue(true);
