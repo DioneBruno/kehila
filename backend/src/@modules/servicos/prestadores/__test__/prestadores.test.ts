@@ -6,6 +6,7 @@ import { ServicosAvisosPessoa } from "../../avisos/avisarPessoa";
 import { PrestadoresRepository } from "../prestadores.repository";
 import { PainelPrestadoresUsecase, SalvarPerfilPrestadorUsecase } from "../prestadores.usecases";
 import { MSG_CELULAR_NECESSARIO } from "../../pessoas/confirmarCelular";
+import { criarArvore } from "../../__test__/arvore.fixture";
 
 const A = "b0d70000-0000-4000-8000-000000000881";
 const B = "b0d70000-0000-4000-8000-000000000882";
@@ -28,7 +29,8 @@ const TABELAS = [
 
 async function limpar() {
   for (const t of TABELAS) {
-    if (t === "servico_arquivos") await dataSource.query(`UPDATE servico_pessoas SET foto_arquivo_uuid = NULL WHERE company_uuid IN ($1, $2)`, [A, B]);
+    if (t === "servico_arquivos")
+      await dataSource.query(`UPDATE servico_pessoas SET foto_arquivo_uuid = NULL WHERE company_uuid IN ($1, $2)`, [A, B]);
     await dataSource.query(`DELETE FROM ${t} WHERE company_uuid IN ($1, $2)`, [A, B]);
   }
 }
@@ -62,14 +64,17 @@ describe("prestadores", () => {
     );
     return (await pessoas.porUsuario(company, user))!;
   }
-  async function categoria(company = A, ativa = true) {
-    const id = randomUUID();
-    await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome, ativa) VALUES ($1, $2, $3, $4)`, [id, company, `Cat ${id}`, ativa]);
-    return id;
+  async function servico(company = A) {
+    return (await criarArvore(company)).servicosUuids[0];
   }
   async function plano(company = A, ativo = true) {
     const id = randomUUID();
-    await dataSource.query(`INSERT INTO servico_planos (uuid, company_uuid, nome, prioridade, ativo) VALUES ($1, $2, 'P', $3, $4)`, [id, company, ++n, ativo]);
+    await dataSource.query(`INSERT INTO servico_planos (uuid, company_uuid, nome, prioridade, ativo) VALUES ($1, $2, 'P', $3, $4)`, [
+      id,
+      company,
+      ++n,
+      ativo,
+    ]);
     return id;
   }
   async function arquivo(pessoaUuid: string, donoTipo: string, confirmado = true, company = A) {
@@ -80,11 +85,11 @@ describe("prestadores", () => {
     );
     return id;
   }
-  const corpo = (cat: string, extra: any = {}) => ({
+  const corpo = (servicoUuid: string, extra: any = {}) => ({
     tipo: "PF",
     documento: CPF1,
     nome: "João Eletricista",
-    categoriasUuids: [cat],
+    servicosUuids: [servicoUuid],
     cidadesIbge: [IBGE],
     ...extra,
   });
@@ -115,12 +120,12 @@ describe("prestadores", () => {
   });
 
   describe("perfil", () => {
-    test("primeira vez cria pendente, liga eh_prestador e grava documento, categorias e cidades", async () => {
+    test("primeira vez cria pendente, liga eh_prestador e grava documento, serviços e cidades", async () => {
       const p = await novaPessoa();
-      const cat = await categoria();
-      const { prestador } = await salvar.execute(A, p, corpo(cat, { nomeFantasia: "João Luz", descricao: "Faço instalações" }));
+      const servicoUuid = await servico();
+      const { prestador } = await salvar.execute(A, p, corpo(servicoUuid, { nomeFantasia: "João Luz", descricao: "Faço instalações" }));
       expect(prestador).toMatchObject({ status: "pendente", descricao: "Faço instalações", nomeFantasia: "João Luz", plano: null });
-      expect(prestador!.categorias.map((c: any) => c.uuid)).toEqual([cat]);
+      expect(prestador!.servicos.map((s: any) => s.uuid)).toEqual([servicoUuid]);
       expect(prestador!.cidades).toEqual([{ ibge: IBGE, nome: "São Paulo", uf: "SP" }]);
       const depois = await pessoas.porUsuario(A, p.userUuid);
       expect(depois).toMatchObject({ ehPrestador: true, documento: CPF1, nome: "João Eletricista" });
@@ -133,7 +138,7 @@ describe("prestadores", () => {
       expect(semTelefone.telefone).toBeNull();
       let capturado: any = null;
       try {
-        await salvar.execute(A, semTelefone, corpo(await categoria()));
+        await salvar.execute(A, semTelefone, corpo(await servico()));
       } catch (e) {
         capturado = e;
       }
@@ -143,75 +148,152 @@ describe("prestadores", () => {
       expect(pe).toEqual({ eh_prestador: false, documento: null });
     });
 
-    test("valida tipo, documento, categorias, cidades", async () => {
+    test("valida tipo, documento, serviços, cidades", async () => {
       const p = await novaPessoa();
-      const cat = await categoria();
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { tipo: "X" })))).toMatchObject({ status: 400, message: "Tipo inválido" });
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { documento: "" })))).toMatchObject({ status: 400 });
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { documento: "12345678900" })))).toMatchObject({ status: 400, message: "CPF inválido" });
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { tipo: "PJ" })))).toMatchObject({ status: 400, message: "CNPJ inválido" });
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { categoriasUuids: [] })))).toMatchObject({ status: 400 });
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { cidadesIbge: [] })))).toMatchObject({ status: 400 });
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { cidadesIbge: [1] })))).toMatchObject({ status: 400, message: "Cidade inválida" });
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { categoriasUuids: [randomUUID()] })))).toMatchObject({ status: 400, message: "Categoria inválida" });
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { categoriasUuids: ["x"] })))).toMatchObject({ status: 400, message: "Categoria inválida" });
-      const muitas = Array.from({ length: 51 }, () => cat);
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { categoriasUuids: muitas })))).toEqual({ status: 400, message: "Escolha no máximo 50" });
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { cidadesIbge: Array.from({ length: 51 }, () => IBGE) })))).toEqual({
+      const servicoUuid = await servico();
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { tipo: "X" })))).toMatchObject({ status: 400, message: "Tipo inválido" });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { documento: "" })))).toMatchObject({ status: 400 });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { documento: "12345678900" })))).toMatchObject({
+        status: 400,
+        message: "CPF inválido",
+      });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { tipo: "PJ" })))).toMatchObject({ status: 400, message: "CNPJ inválido" });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { servicosUuids: [] })))).toEqual({
+        status: 400,
+        message: "Escolha ao menos um serviço",
+      });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { servicosUuids: undefined })))).toEqual({
+        status: 400,
+        message: "Escolha ao menos um serviço",
+      });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { cidadesIbge: [] })))).toMatchObject({ status: 400 });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { cidadesIbge: [1] })))).toMatchObject({
+        status: 400,
+        message: "Cidade inválida",
+      });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { servicosUuids: [randomUUID()] })))).toEqual({
+        status: 400,
+        message: "Serviço inválido",
+      });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { servicosUuids: ["x"] })))).toEqual({
+        status: 400,
+        message: "Serviço inválido",
+      });
+      const muitos = Array.from({ length: 301 }, () => randomUUID());
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { servicosUuids: muitos })))).toEqual({
+        status: 400,
+        message: "Escolha no máximo 300 serviços",
+      });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { cidadesIbge: Array.from({ length: 51 }, () => IBGE) })))).toEqual({
         status: 400,
         message: "Escolha no máximo 50",
       });
+      expect(await pessoas.prestadorDaPessoa(A, p.uuid)).toBeNull();
     });
 
-    test("categoria inativa ou de outra empresa → 400", async () => {
+    test("aceita até 300 serviços visíveis", async () => {
       const p = await novaPessoa();
-      const inativa = await categoria(A, false);
-      const outra = await categoria(B);
-      expect(await erro(() => salvar.execute(A, p, corpo(inativa)))).toMatchObject({ status: 400, message: "Categoria inválida" });
-      expect(await erro(() => salvar.execute(A, p, corpo(outra)))).toMatchObject({ status: 400, message: "Categoria inválida" });
+      const { servicosUuids } = await criarArvore(A, { servicos: 300 });
+      const { prestador } = await salvar.execute(A, p, { ...corpo(servicosUuids[0]), servicosUuids });
+      expect(prestador!.servicos).toHaveLength(300);
+    });
+
+    test("serviço oculto (serviço, grupo ou categoria inativos), excluído ou de outra empresa → 400 Serviço inválido", async () => {
+      const p = await novaPessoa();
+      const servicoInativo = await criarArvore(A);
+      await dataSource.query(`UPDATE servico_servicos SET ativo = false WHERE uuid = $1`, [servicoInativo.servicosUuids[0]]);
+      const grupoInativo = await criarArvore(A);
+      await dataSource.query(`UPDATE servico_grupos SET ativo = false WHERE uuid = $1`, [grupoInativo.grupoUuid]);
+      const categoriaInativa = await criarArvore(A);
+      await dataSource.query(`UPDATE servico_categorias SET ativa = false WHERE uuid = $1`, [categoriaInativa.categoriaUuid]);
+      const excluido = await criarArvore(A);
+      await dataSource.query(`UPDATE servico_servicos SET deleted_at = now() WHERE uuid = $1`, [excluido.servicosUuids[0]]);
+      const visivel = await servico();
+      const ocultos = [servicoInativo, grupoInativo, categoriaInativa, excluido].map((a) => a.servicosUuids[0]);
+      for (const oculto of [...ocultos, await servico(B)]) {
+        expect(await erro(() => salvar.execute(A, p, corpo(visivel, { servicosUuids: [visivel, oculto] })))).toEqual({
+          status: 400,
+          message: "Serviço inválido",
+        });
+      }
+      expect(await pessoas.prestadorDaPessoa(A, p.uuid)).toBeNull();
+    });
+
+    test("preserva marcação oculta: salvar troca só as visíveis e a oculta volta quando o grupo é reativado", async () => {
+      const p = await novaPessoa();
+      const [s1] = (await criarArvore(A)).servicosUuids;
+      const arvoreS2 = await criarArvore(A);
+      const [s2] = arvoreS2.servicosUuids;
+      const [s3] = (await criarArvore(A)).servicosUuids;
+      const { prestador } = await salvar.execute(A, p, corpo(s1, { servicosUuids: [s1, s2] }));
+      const marcados = async () =>
+        (
+          await dataSource.query(`SELECT servico_uuid FROM servico_prestador_servicos WHERE prestador_uuid = $1 AND deleted_at IS NULL`, [
+            prestador!.uuid,
+          ])
+        )
+          .map((l: any) => l.servico_uuid)
+          .sort();
+      const doPerfil = async () => ((await pessoas.prestadorDaPessoa(A, p.uuid))!.servicos.map((s: any) => s.uuid) as string[]).sort();
+      await dataSource.query(`UPDATE servico_grupos SET ativo = false WHERE uuid = $1`, [arvoreS2.grupoUuid]);
+      expect((await salvar.execute(A, p, corpo(s1))).prestador!.servicos.map((s: any) => s.uuid)).toEqual([s1]);
+      expect(await marcados()).toEqual([s1, s2].sort());
+      expect((await painel.obter(A, prestador!.uuid)).servicos.map((s) => s.uuid)).toEqual([s1]);
+      await dataSource.query(`UPDATE servico_grupos SET ativo = true WHERE uuid = $1`, [arvoreS2.grupoUuid]);
+      expect(await doPerfil()).toEqual([s1, s2].sort());
+      await dataSource.query(`UPDATE servico_grupos SET ativo = false WHERE uuid = $1`, [arvoreS2.grupoUuid]);
+      await salvar.execute(A, p, corpo(s3));
+      expect(await marcados()).toEqual([s2, s3].sort());
+      expect(await doPerfil()).toEqual([s3]);
     });
 
     test("documento duplicado na empresa → 409 e nada é gravado", async () => {
-      const cat = await categoria();
-      await salvar.execute(A, await novaPessoa(), corpo(cat));
+      const servicoUuid = await servico();
+      await salvar.execute(A, await novaPessoa(), corpo(servicoUuid));
       const p2 = await novaPessoa();
-      expect(await erro(() => salvar.execute(A, p2, corpo(cat)))).toMatchObject({ status: 409, message: "Já existe um cadastro com este documento" });
+      expect(await erro(() => salvar.execute(A, p2, corpo(servicoUuid)))).toMatchObject({
+        status: 409,
+        message: "Já existe um cadastro com este documento",
+      });
       expect(await pessoas.prestadorDaPessoa(A, p2.uuid)).toBeNull();
       expect((await pessoas.porUsuario(A, p2.userUuid))!.ehPrestador).toBe(false);
     });
 
     test("aprovado que muda documento ou nome volta a pendente com motivo limpo", async () => {
       const p = await novaPessoa();
-      const cat = await categoria();
+      const servicoUuid = await servico();
       const pl = await plano();
-      const { prestador } = await salvar.execute(A, p, corpo(cat));
+      const { prestador } = await salvar.execute(A, p, corpo(servicoUuid));
       await painel.aprovar(A, prestador!.uuid, p.userUuid, pl);
-      expect((await salvar.execute(A, p, corpo(cat, { nome: "Outro Nome" }))).prestador!.status).toBe("pendente");
+      expect((await salvar.execute(A, p, corpo(servicoUuid, { nome: "Outro Nome" }))).prestador!.status).toBe("pendente");
       await painel.aprovar(A, prestador!.uuid, p.userUuid, pl);
-      expect((await salvar.execute(A, p, corpo(cat, { nome: "Outro Nome", documento: CPF2 }))).prestador!.status).toBe("pendente");
+      expect((await salvar.execute(A, p, corpo(servicoUuid, { nome: "Outro Nome", documento: CPF2 }))).prestador!.status).toBe("pendente");
     });
 
-    test("aprovado que muda só categorias, cidades, descrição continua aprovado", async () => {
+    test("aprovado que muda só serviços, cidades, descrição continua aprovado", async () => {
       const p = await novaPessoa();
-      const cat = await categoria();
-      const cat2 = await categoria();
+      const servicoUuid = await servico();
+      const outroServico = await servico();
       const pl = await plano();
-      const { prestador } = await salvar.execute(A, p, corpo(cat));
+      const { prestador } = await salvar.execute(A, p, corpo(servicoUuid));
       await painel.aprovar(A, prestador!.uuid, p.userUuid, pl);
-      const r = await salvar.execute(A, p, corpo(cat2, { descricao: "nova", cidadesIbge: [3304557] }));
+      const r = await salvar.execute(A, p, corpo(outroServico, { descricao: "nova", cidadesIbge: [3304557] }));
       expect(r.prestador).toMatchObject({ status: "aprovado", descricao: "nova", plano: { uuid: pl } });
-      expect(r.prestador!.categorias.map((c: any) => c.uuid)).toEqual([cat2]);
+      expect(r.prestador!.servicos.map((s: any) => s.uuid)).toEqual([outroServico]);
       expect(r.prestador!.cidades.map((c: any) => c.ibge)).toEqual([3304557]);
     });
 
     test("PATCH /eu (pessoas.atualizar): aprovado que muda nome/documento/tipo volta a pendente; e-mail/endereço não; cliente não é afetado", async () => {
       const p = await novaPessoa();
       const cliente = await novaPessoa();
-      const cat = await categoria();
+      const servicoUuid = await servico();
       const pl = await plano();
-      const { prestador } = await salvar.execute(A, p, corpo(cat));
+      const { prestador } = await salvar.execute(A, p, corpo(servicoUuid));
       const reaprovar = async () => {
-        await dataSource.query(`UPDATE servico_prestadores SET status = 'aprovado', motivo_status = 'm', plano_uuid = $2 WHERE uuid = $1`, [prestador!.uuid, pl]);
+        await dataSource.query(`UPDATE servico_prestadores SET status = 'aprovado', motivo_status = 'm', plano_uuid = $2 WHERE uuid = $1`, [
+          prestador!.uuid,
+          pl,
+        ]);
       };
       await reaprovar();
       await pessoas.atualizar(A, p.uuid, { email: "novo@teste.com", cep: "01001000" });
@@ -231,77 +313,89 @@ describe("prestadores", () => {
 
     test("recusado que reenvia vira pendente sem motivo; suspenso continua suspenso", async () => {
       const p = await novaPessoa();
-      const cat = await categoria();
+      const servicoUuid = await servico();
       const pl = await plano();
-      const { prestador } = await salvar.execute(A, p, corpo(cat));
+      const { prestador } = await salvar.execute(A, p, corpo(servicoUuid));
       await painel.recusar(A, prestador!.uuid, "Documento ilegível");
       expect(await status(prestador!.uuid)).toEqual({ status: "recusado", motivo_status: "Documento ilegível" });
-      expect((await salvar.execute(A, p, corpo(cat))).prestador).toMatchObject({ status: "pendente", motivoStatus: null });
+      expect((await salvar.execute(A, p, corpo(servicoUuid))).prestador).toMatchObject({ status: "pendente", motivoStatus: null });
       await painel.aprovar(A, prestador!.uuid, p.userUuid, pl);
       await painel.suspender(A, prestador!.uuid, "Reclamações");
-      expect((await salvar.execute(A, p, corpo(cat, { nome: "Novo" }))).prestador!.status).toBe("suspenso");
+      expect((await salvar.execute(A, p, corpo(servicoUuid, { nome: "Novo" }))).prestador!.status).toBe("suspenso");
     });
 
     test("foto e portfólio: só arquivos confirmados da própria pessoa com o tipo certo; portfólio substitui", async () => {
       const p = await novaPessoa();
       const outra = await novaPessoa();
-      const cat = await categoria();
+      const servicoUuid = await servico();
       const foto = await arquivo(p.uuid, "foto_pessoa");
       const fotoPendente = await arquivo(p.uuid, "foto_pessoa", false);
       const fotoDeOutra = await arquivo(outra.uuid, "foto_pessoa");
       const port1 = await arquivo(p.uuid, "portfolio");
       const port2 = await arquivo(p.uuid, "portfolio");
       for (const f of [fotoPendente, fotoDeOutra, port1, randomUUID()]) {
-        expect(await erro(() => salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: f })))).toMatchObject({ status: 400, message: "Arquivo inválido" });
+        expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { fotoArquivoUuid: f })))).toMatchObject({
+          status: 400,
+          message: "Arquivo inválido",
+        });
       }
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { portfolioUuids: [foto] })))).toMatchObject({ status: 400, message: "Arquivo inválido" });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { portfolioUuids: [foto] })))).toMatchObject({
+        status: 400,
+        message: "Arquivo inválido",
+      });
       const portDeOutra = await arquivo(outra.uuid, "portfolio");
-      expect(await erro(() => salvar.execute(A, p, corpo(cat, { portfolioUuids: [portDeOutra] })))).toMatchObject({ status: 400 });
+      expect(await erro(() => salvar.execute(A, p, corpo(servicoUuid, { portfolioUuids: [portDeOutra] })))).toMatchObject({ status: 400 });
 
-      const r = await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: foto, portfolioUuids: [port1, port2] }));
+      const r = await salvar.execute(A, p, corpo(servicoUuid, { fotoArquivoUuid: foto, portfolioUuids: [port1, port2] }));
       expect(r.prestador!.fotoArquivoUuid).toBe(foto);
       expect([...r.prestador!.portfolioUuids].sort()).toEqual([port1, port2].sort());
       const [dono] = await dataSource.query(`SELECT dono_uuid FROM servico_arquivos WHERE uuid = $1`, [port1]);
       expect(dono.dono_uuid).toBe(r.prestador!.uuid);
 
-      const r2 = await salvar.execute(A, p, corpo(cat, { portfolioUuids: [port2] }));
+      const r2 = await salvar.execute(A, p, corpo(servicoUuid, { portfolioUuids: [port2] }));
       expect(r2.prestador!.portfolioUuids).toEqual([port2]);
       const [apagado] = await dataSource.query(`SELECT deleted_at FROM servico_arquivos WHERE uuid = $1`, [port1]);
       expect(apagado.deleted_at).not.toBeNull();
       // sem a chave, não mexe
-      expect((await salvar.execute(A, p, corpo(cat))).prestador!.portfolioUuids).toEqual([port2]);
-      expect((await salvar.execute(A, p, corpo(cat, { portfolioUuids: [] }))).prestador!.portfolioUuids).toEqual([]);
-      expect((await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: null }))).prestador!.fotoArquivoUuid).toBeNull();
+      expect((await salvar.execute(A, p, corpo(servicoUuid))).prestador!.portfolioUuids).toEqual([port2]);
+      expect((await salvar.execute(A, p, corpo(servicoUuid, { portfolioUuids: [] }))).prestador!.portfolioUuids).toEqual([]);
+      expect((await salvar.execute(A, p, corpo(servicoUuid, { fotoArquivoUuid: null }))).prestador!.fotoArquivoUuid).toBeNull();
     });
 
     test("foto de perfil: a anterior só sai quando o perfil é salvo com a nova; salvar com a antiga continua valendo", async () => {
       const p = await novaPessoa();
-      const cat = await categoria();
+      const servicoUuid = await servico();
       const antiga = await arquivo(p.uuid, "foto_pessoa");
-      await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: antiga }));
+      await salvar.execute(A, p, corpo(servicoUuid, { fotoArquivoUuid: antiga }));
       const nova = await arquivo(p.uuid, "foto_pessoa"); // confirmada, mas o perfil ainda não foi salvo
       const ativas = async () =>
-        (await dataSource.query(`SELECT uuid FROM servico_arquivos WHERE dono_tipo = 'foto_pessoa' AND dono_uuid = $1 AND deleted_at IS NULL`, [p.uuid])).map((l: any) => l.uuid).sort();
+        (
+          await dataSource.query(`SELECT uuid FROM servico_arquivos WHERE dono_tipo = 'foto_pessoa' AND dono_uuid = $1 AND deleted_at IS NULL`, [
+            p.uuid,
+          ])
+        )
+          .map((l: any) => l.uuid)
+          .sort();
       expect(await ativas()).toEqual([antiga, nova].sort());
 
       // Desistiu da nova: o PUT com a antiga passa e a nova (não escolhida) sai.
-      expect((await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: antiga }))).prestador!.fotoArquivoUuid).toBe(antiga);
+      expect((await salvar.execute(A, p, corpo(servicoUuid, { fotoArquivoUuid: antiga }))).prestador!.fotoArquivoUuid).toBe(antiga);
       expect(await ativas()).toEqual([antiga]);
       expect(storage.remover).toHaveBeenCalledWith(`servicos/${nova}.jpg`);
 
       // Troca de verdade: a anterior sai do banco e do storage.
       const outra = await arquivo(p.uuid, "foto_pessoa");
       storage.remover.mockClear();
-      expect((await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: outra }))).prestador!.fotoArquivoUuid).toBe(outra);
+      expect((await salvar.execute(A, p, corpo(servicoUuid, { fotoArquivoUuid: outra }))).prestador!.fotoArquivoUuid).toBe(outra);
       expect(await ativas()).toEqual([outra]);
       expect(storage.remover).toHaveBeenCalledWith(`servicos/${antiga}.jpg`);
 
       // Sem a chave não mexe; null remove.
       storage.remover.mockClear();
-      await salvar.execute(A, p, corpo(cat));
+      await salvar.execute(A, p, corpo(servicoUuid));
       expect(await ativas()).toEqual([outra]);
       expect(storage.remover).not.toHaveBeenCalled();
-      await salvar.execute(A, p, corpo(cat, { fotoArquivoUuid: null }));
+      await salvar.execute(A, p, corpo(servicoUuid, { fotoArquivoUuid: null }));
       expect(await ativas()).toEqual([]);
     });
   });
@@ -309,14 +403,17 @@ describe("prestadores", () => {
   describe("painel", () => {
     async function prestadorPendente(documento = CPF1) {
       const p = await novaPessoa();
-      const cat = await categoria();
-      const { prestador } = await salvar.execute(A, p, corpo(cat, { documento }));
-      return { p, uuid: prestador!.uuid, cat };
+      const servicoUuid = await servico();
+      const { prestador } = await salvar.execute(A, p, corpo(servicoUuid, { documento }));
+      return { p, uuid: prestador!.uuid, servicoUuid };
     }
 
     test("aprovar exige plano ativo da empresa e avisa com o texto de aprovado", async () => {
       const { p, uuid } = await prestadorPendente();
-      expect(await erro(() => painel.aprovar(A, uuid, p.userUuid, undefined))).toMatchObject({ status: 400, message: "Escolha o plano do prestador" });
+      expect(await erro(() => painel.aprovar(A, uuid, p.userUuid, undefined))).toMatchObject({
+        status: 400,
+        message: "Escolha o plano do prestador",
+      });
       const inativo = await plano(A, false);
       const deOutra = await plano(B);
       expect(await erro(() => painel.aprovar(A, uuid, p.userUuid, inativo))).toMatchObject({ status: 400, message: "Plano inválido" });
@@ -326,7 +423,9 @@ describe("prestadores", () => {
       const pl = await plano();
       await painel.aprovar(A, uuid, p.userUuid, pl);
       expect(avisar).toHaveBeenCalledWith(A, p.uuid, expect.objectContaining({ texto: "seu cadastro de prestador foi aprovado!" }));
-      const [l] = await dataSource.query(`SELECT status, plano_uuid, aprovado_em, aprovado_por_uuid FROM servico_prestadores WHERE uuid = $1`, [uuid]);
+      const [l] = await dataSource.query(`SELECT status, plano_uuid, aprovado_em, aprovado_por_uuid FROM servico_prestadores WHERE uuid = $1`, [
+        uuid,
+      ]);
       expect(l).toMatchObject({ status: "aprovado", plano_uuid: pl, aprovado_por_uuid: p.userUuid });
       expect(l.aprovado_em).not.toBeNull();
     });
@@ -345,7 +444,11 @@ describe("prestadores", () => {
 
       expect(await erro(() => painel.suspender(A, uuid, " "))).toMatchObject({ status: 400, message: "Informe o motivo" });
       await painel.suspender(A, uuid, "Reclamações");
-      expect(avisar).toHaveBeenLastCalledWith(A, p.uuid, expect.objectContaining({ texto: "seu cadastro de prestador foi suspenso. Motivo: Reclamações" }));
+      expect(avisar).toHaveBeenLastCalledWith(
+        A,
+        p.uuid,
+        expect.objectContaining({ texto: "seu cadastro de prestador foi suspenso. Motivo: Reclamações" }),
+      );
       expect(await erro(() => painel.recusar(A, uuid, "x"))).toMatchObject(nao("suspenso"));
       await painel.reativar(A, uuid, p.userUuid);
       expect(avisar).toHaveBeenLastCalledWith(A, p.uuid, expect.objectContaining({ texto: "seu cadastro de prestador foi aprovado!" }));
@@ -374,7 +477,11 @@ describe("prestadores", () => {
       const { uuid } = await prestadorPendente();
       expect(await erro(() => painel.recusar(A, uuid, undefined))).toMatchObject({ status: 400, message: "Informe o motivo" });
       await painel.recusar(A, uuid, "Foto inadequada");
-      expect(avisar).toHaveBeenCalledWith(A, expect.any(String), expect.objectContaining({ texto: "seu cadastro de prestador foi recusado. Motivo: Foto inadequada" }));
+      expect(avisar).toHaveBeenCalledWith(
+        A,
+        expect.any(String),
+        expect.objectContaining({ texto: "seu cadastro de prestador foi recusado. Motivo: Foto inadequada" }),
+      );
       expect(await erro(() => painel.recusar(A, uuid, "x"))).toMatchObject({ status: 409, message: "Ação não permitida para prestador recusado" });
     });
 
@@ -400,13 +507,22 @@ describe("prestadores", () => {
       const y = await prestadorPendente(CPF2);
       await painel.recusar(A, y.uuid, "m");
       const z = await novaPessoa(B);
-      await salvar.execute(B, z, corpo(await categoria(B), { documento: CPF1 }));
+      await salvar.execute(B, z, corpo(await servico(B), { documento: CPF1 }));
 
       const todos = await painel.listar(A, {});
       expect(todos.meta.total).toBe(2);
       expect(todos.data[0]).toMatchObject({ status: "pendente", nome: "João Eletricista" });
       expect((await painel.listar(A, { status: "recusado" })).data.map((d) => d.uuid)).toEqual([y.uuid]);
-      expect((await painel.listar(A, { categoria: x.cat })).data.map((d) => d.uuid)).toEqual([x.uuid]);
+      expect((await painel.listar(A, { servico: x.servicoUuid })).data.map((d) => d.uuid)).toEqual([x.uuid]);
+      expect((await painel.listar(A, { servico: y.servicoUuid })).data.map((d) => d.uuid)).toEqual([y.uuid]);
+      expect((await painel.listar(A, { servico: randomUUID() })).meta.total).toBe(0);
+      expect(await erro(() => painel.listar(A, { servico: "x" }))).toEqual({ status: 400, message: "Serviço inválido" });
+      const [categoriaDeX] = await dataSource.query(
+        `SELECT g.categoria_uuid FROM servico_servicos s JOIN servico_grupos g ON g.uuid = s.grupo_uuid WHERE s.uuid = $1`,
+        [x.servicoUuid],
+      );
+      expect((await painel.listar(A, { categoria: categoriaDeX.categoria_uuid })).data.map((d) => d.uuid)).toEqual([x.uuid]);
+      expect(await erro(() => painel.listar(A, { categoria: "x" }))).toEqual({ status: 400, message: "Categoria inválida" });
       expect((await painel.listar(A, { cidadeIbge: String(IBGE) })).meta.total).toBe(2);
       expect((await painel.listar(A, { cidadeIbge: "3304557" })).meta.total).toBe(0);
       expect((await painel.listar(A, { busca: "eletric" })).meta.total).toBe(2);
@@ -420,7 +536,7 @@ describe("prestadores", () => {
 
       const det = await painel.obter(A, x.uuid);
       expect(det).toMatchObject({ uuid: x.uuid, status: "pendente", avaliacoes: [], pessoa: { documento: CPF1, nome: "João Eletricista" } });
-      expect(det.categorias).toHaveLength(1);
+      expect(det.servicos).toEqual([{ uuid: x.servicoUuid, nome: `Servico ${x.servicoUuid}` }]);
     });
 
     test("prestador com telefone null (cadastro antigo) aparece na lista e no detalhe com telefone null", async () => {
@@ -445,7 +561,11 @@ describe("prestadores", () => {
       const email = { execute: jest.fn(async () => undefined) };
       const p = await comPessoa("a@teste.com");
       await new ServicosAvisosPessoa(hub, sms, email, config).avisar(A, p.uuid, { titulo: "T", texto: "seu cadastro de prestador foi aprovado!" });
-      expect(sms.execute).toHaveBeenCalledWith({ companyUuid: A, destinatario: p.telefone, mensagem: "UnTrampo: seu cadastro de prestador foi aprovado!" });
+      expect(sms.execute).toHaveBeenCalledWith({
+        companyUuid: A,
+        destinatario: p.telefone,
+        mensagem: "UnTrampo: seu cadastro de prestador foi aprovado!",
+      });
       expect(email.execute).toHaveBeenCalledWith(expect.objectContaining({ destinatario: "a@teste.com", titulo: "T" }));
     });
 

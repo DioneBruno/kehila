@@ -39,7 +39,7 @@ type LinhaCategoria = {
 type LinhaItem = { uuid: string; pai_uuid: string; nome: string; ordem: number; ativo: boolean };
 
 /** Serviço visível: ele, o grupo e a categoria ativos e não excluídos (alias s, g, c). */
-const JOIN_VISIVEL = `JOIN servico_grupos g ON g.uuid = s.grupo_uuid AND g.company_uuid = s.company_uuid AND g.ativo AND g.deleted_at IS NULL
+export const JOIN_VISIVEL = `JOIN servico_grupos g ON g.uuid = s.grupo_uuid AND g.company_uuid = s.company_uuid AND g.ativo AND g.deleted_at IS NULL
   JOIN servico_categorias c ON c.uuid = g.categoria_uuid AND c.company_uuid = s.company_uuid AND c.ativa AND c.deleted_at IS NULL`;
 
 function lancarDuplicado(e: unknown, mensagem: string): never {
@@ -283,6 +283,7 @@ export class ArvoreRepository {
   }
 
   private async ligarAQuemTemOGrupo(manager: EntityManager, ids: { companyUuid: string; grupoUuid: string; servicoUuid: string }): Promise<number> {
+    await this.travarPrestadoresDoGrupo(manager, ids.companyUuid, ids.grupoUuid);
     const ligados: { prestador_uuid: string }[] = await manager.query(
       `WITH visiveis_do_grupo AS (
          SELECT s.uuid FROM servico_servicos s ${JOIN_VISIVEL}
@@ -309,5 +310,20 @@ export class ArvoreRepository {
       [ids.companyUuid, ids.grupoUuid, ids.servicoUuid, LIMITE_SERVICOS_PRESTADOR],
     );
     return ligados.length;
+  }
+
+  /**
+   * Trava (na ordem do uuid) os prestadores com marcação no grupo, a mesma trava do salvar perfil:
+   * a contagem do limite que vem depois não corre junto com um perfil sendo salvo.
+   */
+  private async travarPrestadoresDoGrupo(manager: EntityManager, companyUuid: string, grupoUuid: string): Promise<void> {
+    await manager.query(
+      `SELECT p.uuid FROM servico_prestadores p
+       WHERE p.company_uuid = $1 AND p.deleted_at IS NULL
+         AND EXISTS (SELECT 1 FROM servico_prestador_servicos ps JOIN servico_servicos s ON s.uuid = ps.servico_uuid
+                     WHERE ps.prestador_uuid = p.uuid AND ps.deleted_at IS NULL AND s.grupo_uuid = $2)
+       ORDER BY p.uuid FOR UPDATE OF p`,
+      [companyUuid, grupoUuid],
+    );
   }
 }

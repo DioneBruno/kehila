@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { PessoaTipo } from "../shared/servicos.tipos";
-import { statusAposSalvar } from "../prestadores/prestadores.repository";
+import { buscarServicosVisiveis, statusAposSalvar } from "../prestadores/prestadores.repository";
 
 export const MSG_CELULAR_JA_CADASTRADO = "Este celular já tem cadastro. Entre com o código.";
 export const MSG_CELULAR_NAO_CADASTRAVEL = "Não foi possível cadastrar este celular. Fale com o suporte.";
@@ -242,12 +242,7 @@ export class PessoasRepository {
       [companyUuid, pessoaUuid],
     );
     if (!prestador) return null;
-    const categorias = await db.query(
-      `SELECT c.uuid, c.nome FROM servico_prestador_categorias pc
-         INNER JOIN servico_categorias c ON c.uuid = pc.categoria_uuid
-        WHERE pc.prestador_uuid = $1 AND pc.company_uuid = $2 AND pc.deleted_at IS NULL ORDER BY c.nome`,
-      [prestador.uuid, companyUuid],
-    );
+    const servicos = await buscarServicosVisiveis(db, companyUuid, prestador.uuid);
     const cidades = await db.query(
       `SELECT cidade_ibge, cidade, uf FROM servico_prestador_cidades
         WHERE prestador_uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL ORDER BY cidade`,
@@ -266,7 +261,7 @@ export class PessoasRepository {
       descricao: prestador.descricao,
       motivoStatus: prestador.motivo_status,
       plano: prestador.plano_uuid ? { uuid: prestador.plano_uuid, nome: prestador.plano_nome } : null,
-      categorias: categorias.map((c: any) => ({ uuid: c.uuid, nome: c.nome })),
+      servicos,
       cidades: cidades.map((c: any) => ({ ibge: Number(c.cidade_ibge), nome: c.cidade, uf: c.uf })),
     };
   }

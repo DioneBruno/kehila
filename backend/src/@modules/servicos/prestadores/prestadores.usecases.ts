@@ -4,8 +4,8 @@ import { AvisaPessoa } from "../avisos/avisarPessoa";
 import { cidadePorIbge } from "../cidades/cidades";
 import { PessoaServico, PessoasRepository } from "../pessoas/pessoas.repository";
 import { exigirCelular } from "../pessoas/confirmarCelular";
-import { LIMITES_MIDIA, PrestadorStatus } from "../shared/servicos.tipos";
-import { PrestadoresRepository } from "./prestadores.repository";
+import { LIMITE_SERVICOS_PRESTADOR, LIMITES_MIDIA, PrestadorStatus } from "../shared/servicos.tipos";
+import { MSG_SERVICO_INVALIDO, PrestadoresRepository } from "./prestadores.repository";
 import { StorageInterface } from "src/@modules/shared/connections/connectionStorage.interface";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,6 +24,9 @@ function uuidOpcional(v: unknown, mensagem: string): string | null {
 
 const MAX_ITENS_PERFIL = 50;
 const MSG_MAX_ITENS_PERFIL = "Escolha no máximo 50";
+const MAX_SERVICOS_PERFIL = LIMITE_SERVICOS_PRESTADOR;
+const MSG_SEM_SERVICO = "Escolha ao menos um serviço";
+const MSG_MAX_SERVICOS_PERFIL = `Escolha no máximo ${MAX_SERVICOS_PERFIL} serviços`;
 
 export class SalvarPerfilPrestadorUsecase {
   constructor(
@@ -51,10 +54,10 @@ export class SalvarPerfilPrestadorUsecase {
     const descricao = texto(body.descricao) || null;
     if (descricao && descricao.length > 2000) throw new ApiError("Descrição muito longa", 400);
 
-    if (!Array.isArray(body.categoriasUuids) || body.categoriasUuids.length === 0) throw new ApiError("Escolha ao menos uma categoria", 400);
-    if (body.categoriasUuids.length > MAX_ITENS_PERFIL) throw new ApiError(MSG_MAX_ITENS_PERFIL, 400);
-    const categoriasUuids = listaUuids(body.categoriasUuids, "Categoria inválida");
-    if ((await this.repository.categoriasAtivas(companyUuid, categoriasUuids)) !== categoriasUuids.length) throw new ApiError("Categoria inválida", 400);
+    if (!Array.isArray(body.servicosUuids) || body.servicosUuids.length === 0) throw new ApiError(MSG_SEM_SERVICO, 400);
+    if (body.servicosUuids.length > MAX_SERVICOS_PERFIL) throw new ApiError(MSG_MAX_SERVICOS_PERFIL, 400);
+    // A visibilidade dos serviços é conferida dentro da transação do salvarPerfil, com os serviços travados.
+    const servicosUuids = listaUuids(body.servicosUuids, MSG_SERVICO_INVALIDO);
 
     if (!Array.isArray(body.cidadesIbge) || body.cidadesIbge.length === 0) throw new ApiError("Escolha ao menos uma cidade", 400);
     if (body.cidadesIbge.length > MAX_ITENS_PERFIL) throw new ApiError(MSG_MAX_ITENS_PERFIL, 400);
@@ -88,7 +91,7 @@ export class SalvarPerfilPrestadorUsecase {
       nome,
       nomeFantasia,
       descricao,
-      categoriasUuids,
+      servicosUuids,
       cidades: cidades.map((c) => ({ ibge: c.ibge, nome: c.nome, uf: c.uf })),
       fotoArquivoUuid,
       portfolioUuids,
@@ -106,14 +109,19 @@ export class PainelPrestadoresUsecase {
     private readonly avisos: AvisaPessoa,
   ) {}
 
-  async listar(companyUuid: string, q: { status?: string; categoria?: string; cidadeIbge?: string; busca?: string; pagina?: string; porPagina?: string }) {
+  async listar(
+    companyUuid: string,
+    q: { status?: string; categoria?: string; servico?: string; cidadeIbge?: string; busca?: string; pagina?: string; porPagina?: string },
+  ) {
     if (q.status && !STATUS.includes(q.status as PrestadorStatus)) throw new ApiError("Status inválido", 400);
     if (q.categoria && !UUID.test(q.categoria)) throw new ApiError("Categoria inválida", 400);
+    if (q.servico && !UUID.test(q.servico)) throw new ApiError(MSG_SERVICO_INVALIDO, 400);
     const cidadeIbge = q.cidadeIbge ? Number(q.cidadeIbge) : undefined;
     if (q.cidadeIbge && !Number.isInteger(cidadeIbge)) throw new ApiError("Cidade inválida", 400);
     const { data, total } = await this.repository.listar(companyUuid, {
       status: (q.status || undefined) as PrestadorStatus | undefined,
       categoriaUuid: q.categoria || undefined,
+      servicoUuid: q.servico || undefined,
       cidadeIbge,
       busca: q.busca,
       pagina: Number(q.pagina) > 0 ? Math.floor(Number(q.pagina)) : 1,

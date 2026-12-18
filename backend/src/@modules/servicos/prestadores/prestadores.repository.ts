@@ -1,9 +1,28 @@
 import { randomUUID } from "crypto";
+import { EntityManager } from "typeorm";
 import { ApiError } from "src/@modules/shared/apiError";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
+import { JOIN_VISIVEL } from "../arvore/arvore.repository";
 import { PessoaTipo, PrestadorStatus } from "../shared/servicos.tipos";
 
 export const MSG_DOCUMENTO_JA_CADASTRADO = "Já existe um cadastro com este documento";
+export const MSG_SERVICO_INVALIDO = "Serviço inválido";
+
+export type ServicoDoPrestador = { uuid: string; nome: string };
+
+type ConsultaSql = Pick<EntityManager, "query">;
+
+/** Serviços visíveis marcados pelo prestador (as marcações em serviços ocultos ficam guardadas, mas não aparecem). */
+export async function buscarServicosVisiveis(db: ConsultaSql, companyUuid: string, prestadorUuid: string): Promise<ServicoDoPrestador[]> {
+  const linhas: ServicoDoPrestador[] = await db.query(
+    `SELECT s.uuid, s.nome FROM servico_prestador_servicos ps
+       JOIN servico_servicos s ON s.uuid = ps.servico_uuid AND s.ativo AND s.deleted_at IS NULL
+       ${JOIN_VISIVEL}
+      WHERE ps.prestador_uuid = $1 AND ps.company_uuid = $2 AND ps.deleted_at IS NULL ORDER BY s.nome, s.uuid`,
+    [prestadorUuid, companyUuid],
+  );
+  return linhas.map((linha) => ({ uuid: linha.uuid, nome: linha.nome }));
+}
 
 export type PerfilPrestadorDados = {
   tipo: PessoaTipo;
@@ -11,7 +30,8 @@ export type PerfilPrestadorDados = {
   nome: string;
   nomeFantasia: string | null;
   descricao: string | null;
-  categoriasUuids: string[];
+  /** Só serviços visíveis; as marcações em serviços ocultos são preservadas. */
+  servicosUuids: string[];
   cidades: { ibge: number; nome: string; uf: string }[];
   /** undefined = não mexe; null = remove a foto. */
   fotoArquivoUuid?: string | null;
@@ -23,7 +43,9 @@ export type PrestadorResumo = { uuid: string; pessoaUuid: string; status: Presta
 
 export type ListarPrestadoresFiltro = {
   status?: PrestadorStatus;
+  /** Prestador com algum serviço (não excluído) desta categoria. */
   categoriaUuid?: string;
+  servicoUuid?: string;
   cidadeIbge?: number;
   busca?: string;
   pagina: number;
@@ -39,14 +61,6 @@ export function statusAposSalvar(atual: PrestadorStatus, mudouDocumentoOuNome: b
 
 export class PrestadoresRepository {
   constructor(private readonly hub: ConnectionHub) {}
-
-  async categoriasAtivas(companyUuid: string, uuids: string[]): Promise<number> {
-    const [l] = await this.hub.database!.query(
-      `SELECT count(*)::int AS total FROM servico_categorias WHERE company_uuid = $1 AND uuid = ANY($2::uuid[]) AND ativa AND deleted_at IS NULL`,
-      [companyUuid, uuids],
-    );
-    return l.total;
-  }
 
   /** Quantos dos arquivos são confirmados, do tipo e enviados pela pessoa. */
   async arquivosDaPessoa(companyUuid: string, pessoaUuid: string, donoTipo: "foto_pessoa" | "portfolio", uuids: string[]): Promise<number> {
@@ -106,19 +120,8 @@ export class PrestadoresRepository {
           );
         }
 
-        // Categorias: remove o que saiu, insere o que entrou.
-        await m.query(
-          `UPDATE servico_prestador_categorias SET deleted_at = now(), updated_at = now()
-            WHERE company_uuid = $1 AND prestador_uuid = $2 AND deleted_at IS NULL AND categoria_uuid <> ALL($3::uuid[])`,
-          [companyUuid, prestadorUuid, dados.categoriasUuids],
-        );
-        await m.query(
-          `INSERT INTO servico_prestador_categorias (uuid, company_uuid, prestador_uuid, categoria_uuid)
-           SELECT gen_random_uuid(), $1, $2, c FROM unnest($3::uuid[]) AS c
-            WHERE NOT EXISTS (SELECT 1 FROM servico_prestador_categorias x
-                               WHERE x.prestador_uuid = $2 AND x.categoria_uuid = c AND x.deleted_at IS NULL)`,
-          [companyUuid, prestadorUuid, dados.categoriasUuids],
-        );
+        await this.travarServicosVisiveis(m, companyUuid, dados.servicosUuids);
+        await this.trocarServicosVisiveis(m, { companyUuid, prestadorUuid, servicosUuids: dados.servicosUuids });
 
         // Cidades.
         const ibges = dados.cidades.map((c) => String(c.ibge));
@@ -169,6 +172,41 @@ export class PrestadoresRepository {
     }
   }
 
+  /**
+   * Trava (FOR SHARE) os serviços enviados e exige que todos estejam visíveis: um serviço excluído
+   * ou desativado em paralelo espera este salvar terminar, ou faz o salvar falhar com 400.
+   */
+  private async travarServicosVisiveis(m: EntityManager, companyUuid: string, servicosUuids: string[]): Promise<void> {
+    const visiveis: { uuid: string }[] = await m.query(
+      `SELECT s.uuid FROM servico_servicos s ${JOIN_VISIVEL}
+        WHERE s.company_uuid = $1 AND s.uuid = ANY($2::uuid[]) AND s.ativo AND s.deleted_at IS NULL
+        ORDER BY s.uuid FOR SHARE OF s`,
+      [companyUuid, servicosUuids],
+    );
+    if (visiveis.length !== servicosUuids.length) throw new ApiError(MSG_SERVICO_INVALIDO, 400);
+  }
+
+  /** Remove só as marcações visíveis que saíram (as ocultas ficam guardadas) e insere as novas. */
+  private async trocarServicosVisiveis(
+    m: EntityManager,
+    ids: { companyUuid: string; prestadorUuid: string; servicosUuids: string[] },
+  ): Promise<void> {
+    await m.query(
+      `UPDATE servico_prestador_servicos ps SET deleted_at = now(), updated_at = now()
+         FROM servico_servicos s ${JOIN_VISIVEL}
+        WHERE ps.company_uuid = $1 AND ps.prestador_uuid = $2 AND ps.deleted_at IS NULL AND ps.servico_uuid <> ALL($3::uuid[])
+          AND s.uuid = ps.servico_uuid AND s.ativo AND s.deleted_at IS NULL`,
+      [ids.companyUuid, ids.prestadorUuid, ids.servicosUuids],
+    );
+    await m.query(
+      `INSERT INTO servico_prestador_servicos (uuid, company_uuid, prestador_uuid, servico_uuid)
+       SELECT gen_random_uuid(), $1, $2, novo FROM unnest($3::uuid[]) AS novo
+        WHERE NOT EXISTS (SELECT 1 FROM servico_prestador_servicos x
+                           WHERE x.prestador_uuid = $2 AND x.servico_uuid = novo AND x.deleted_at IS NULL)`,
+      [ids.companyUuid, ids.prestadorUuid, ids.servicosUuids],
+    );
+  }
+
   async resumo(companyUuid: string, uuid: string): Promise<PrestadorResumo | null> {
     const [l] = await this.hub.database!.query(
       `SELECT uuid, pessoa_uuid, status FROM servico_prestadores WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`,
@@ -217,7 +255,14 @@ export class PrestadoresRepository {
     }
     if (f.categoriaUuid) {
       valores.push(f.categoriaUuid);
-      where += ` AND EXISTS (SELECT 1 FROM servico_prestador_categorias pc WHERE pc.prestador_uuid = p.uuid AND pc.categoria_uuid = $${valores.length} AND pc.deleted_at IS NULL)`;
+      where += ` AND EXISTS (SELECT 1 FROM servico_prestador_servicos ps
+                              JOIN servico_servicos s ON s.uuid = ps.servico_uuid AND s.deleted_at IS NULL
+                              JOIN servico_grupos g ON g.uuid = s.grupo_uuid AND g.deleted_at IS NULL
+                             WHERE ps.prestador_uuid = p.uuid AND ps.deleted_at IS NULL AND g.categoria_uuid = $${valores.length})`;
+    }
+    if (f.servicoUuid) {
+      valores.push(f.servicoUuid);
+      where += ` AND EXISTS (SELECT 1 FROM servico_prestador_servicos ps WHERE ps.prestador_uuid = p.uuid AND ps.servico_uuid = $${valores.length} AND ps.deleted_at IS NULL)`;
     }
     if (f.cidadeIbge) {
       valores.push(String(f.cidadeIbge));
@@ -272,11 +317,7 @@ export class PrestadoresRepository {
       [companyUuid, uuid],
     );
     if (!l) return null;
-    const categorias = await db.query(
-      `SELECT c.uuid, c.nome FROM servico_prestador_categorias pc JOIN servico_categorias c ON c.uuid = pc.categoria_uuid
-        WHERE pc.prestador_uuid = $1 AND pc.company_uuid = $2 AND pc.deleted_at IS NULL ORDER BY c.nome`,
-      [uuid, companyUuid],
-    );
+    const servicos = await buscarServicosVisiveis(db, companyUuid, uuid);
     const cidades = await db.query(
       `SELECT cidade_ibge, cidade, uf FROM servico_prestador_cidades WHERE prestador_uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL ORDER BY cidade`,
       [uuid, companyUuid],
@@ -311,7 +352,7 @@ export class PrestadoresRepository {
         email: l.email,
         fotoArquivoUuid: l.foto_arquivo_uuid,
       },
-      categorias: categorias.map((c: any) => ({ uuid: c.uuid, nome: c.nome })),
+      servicos,
       cidades: cidades.map((c: any) => ({ ibge: Number(c.cidade_ibge), nome: c.cidade, uf: c.uf })),
       portfolioUuids: portfolio.map((p: any) => p.uuid),
       avaliacoes: avaliacoes.map((a: any) => ({

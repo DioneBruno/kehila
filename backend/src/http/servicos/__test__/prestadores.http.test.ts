@@ -10,6 +10,7 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { GlobalErrorFilter } from "../../shared/globalErrorFilter";
 import { ServicosModule } from "../servicos.module";
 import { ServicosAvisosPessoa } from "src/@modules/servicos/avisos/avisarPessoa";
+import { criarArvore } from "src/@modules/servicos/__test__/arvore.fixture";
 
 const EMPRESA = "b0d70000-0000-4000-8000-0000000008a1";
 const USER = "b0d70000-0000-4000-8000-0000000008a2";
@@ -25,7 +26,16 @@ const token = (user: object) => ApiJwt.tokenSigning({ user, company: { uuid: EMP
 let app: any;
 
 async function limpar() {
-  for (const t of ["servico_prestador_cidades", "servico_prestador_servicos", "servico_prestadores", "servico_pessoas", "servico_planos", "servico_servicos", "servico_grupos", "servico_categorias"]) {
+  for (const t of [
+    "servico_prestador_cidades",
+    "servico_prestador_servicos",
+    "servico_prestadores",
+    "servico_pessoas",
+    "servico_planos",
+    "servico_servicos",
+    "servico_grupos",
+    "servico_categorias",
+  ]) {
     await dataSource.query(`DELETE FROM ${t} WHERE company_uuid = $1`, [EMPRESA]);
   }
 }
@@ -63,9 +73,9 @@ describe("/servicos: prestador (app e painel)", () => {
   test("externo envia o perfil, a equipe aprova, /eu reflete e externo não acessa o painel", async () => {
     const externo = `Bearer ${token({ uuid: USER, roles: ["usuario-externo"] })}`;
     const equipe = `Bearer ${token({ uuid: ADMIN, position: "admin", roles: [] })}`;
-    const cat = randomUUID();
+    const { categoriaUuid, servicosUuids } = await criarArvore(EMPRESA);
+    const [servicoUuid] = servicosUuids;
     const plano = randomUUID();
-    await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome) VALUES ($1, $2, 'Eletricista Http')`, [cat, EMPRESA]);
     await dataSource.query(`INSERT INTO servico_planos (uuid, company_uuid, nome, prioridade) VALUES ($1, $2, 'Ouro', 1)`, [plano, EMPRESA]);
     const http = () => request(app.getHttpServer());
 
@@ -73,23 +83,38 @@ describe("/servicos: prestador (app e painel)", () => {
     const put = await http()
       .put("/servicos/app/prestador")
       .set("Authorization", externo)
-      .send({ tipo: "PF", documento: "52998224725", nome: "João", categoriasUuids: [cat], cidadesIbge: [3550308] })
+      .send({ tipo: "PF", documento: "52998224725", nome: "João", servicosUuids: [servicoUuid], cidadesIbge: [3550308] })
       .expect(200);
-    expect(put.body.prestador).toMatchObject({ status: "pendente" });
+    expect(put.body.prestador).toMatchObject({ status: "pendente", servicos: [{ uuid: servicoUuid, nome: `Servico ${servicoUuid}` }] });
+    const semServico = await http()
+      .put("/servicos/app/prestador")
+      .set("Authorization", externo)
+      .send({ tipo: "PF", documento: "52998224725", nome: "João", servicosUuids: [], cidadesIbge: [3550308] })
+      .expect(400);
+    expect(semServico.body.message).toBe("Escolha ao menos um serviço");
 
     await http().get("/servicos/painel/prestadores").set("Authorization", externo).expect(403);
     const lista = await http().get("/servicos/painel/prestadores?status=pendente&porPagina=1").set("Authorization", equipe).expect(200);
     expect(lista.body.meta.total).toBe(1);
     const uuid = lista.body.data[0].uuid;
+    const porServico = await http().get(`/servicos/painel/prestadores?servico=${servicoUuid}`).set("Authorization", equipe).expect(200);
+    expect(porServico.body.data.map((p: { uuid: string }) => p.uuid)).toEqual([uuid]);
+    const porCategoria = await http().get(`/servicos/painel/prestadores?categoria=${categoriaUuid}`).set("Authorization", equipe).expect(200);
+    expect(porCategoria.body.meta.total).toBe(1);
+    await http().get("/servicos/painel/prestadores?servico=x").set("Authorization", equipe).expect(400);
 
     await http().post(`/servicos/painel/prestadores/${uuid}/aprovar`).set("Authorization", equipe).send({}).expect(400);
     await http().post(`/servicos/painel/prestadores/${uuid}/aprovar`).set("Authorization", equipe).send({ planoUuid: plano }).expect(200);
-    expect(avisos.avisar).toHaveBeenCalledWith(EMPRESA, expect.any(String), expect.objectContaining({ texto: "seu cadastro de prestador foi aprovado!" }));
+    expect(avisos.avisar).toHaveBeenCalledWith(
+      EMPRESA,
+      expect.any(String),
+      expect.objectContaining({ texto: "seu cadastro de prestador foi aprovado!" }),
+    );
 
     const eu = await http().get("/servicos/app/eu").set("Authorization", externo).expect(200);
-    expect(eu.body.prestador).toMatchObject({ status: "aprovado", plano: { uuid: plano, nome: "Ouro" } });
+    expect(eu.body.prestador).toMatchObject({ status: "aprovado", plano: { uuid: plano, nome: "Ouro" }, servicos: [{ uuid: servicoUuid }] });
     const det = await http().get(`/servicos/painel/prestadores/${uuid}`).set("Authorization", equipe).expect(200);
-    expect(det.body.data).toMatchObject({ status: "aprovado", avaliacoes: [] });
+    expect(det.body.data).toMatchObject({ status: "aprovado", avaliacoes: [], servicos: [{ uuid: servicoUuid, nome: `Servico ${servicoUuid}` }] });
     await http().patch(`/servicos/painel/prestadores/${uuid}/plano`).set("Authorization", equipe).send({ planoUuid: plano }).expect(200);
     await http().post(`/servicos/painel/prestadores/${uuid}/recusar`).set("Authorization", equipe).send({ motivo: "x" }).expect(409);
   });
