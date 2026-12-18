@@ -2,21 +2,8 @@
   <q-page class="vitrine">
     <div class="text-h5 text-weight-bold q-mb-xs">Que serviço você precisa?</div>
     <div class="text-body1 text-grey-8 q-mb-md">
-      Veja o que dá para pedir. Escolha um serviço, conte o que precisa e receba o contato de profissionais da sua cidade.
+      Busque ou escolha uma categoria, conte o que precisa e receba o contato de profissionais da sua cidade.
     </div>
-
-    <q-input
-      v-if="categorias.length > 6"
-      v-model="busca"
-      outlined
-      dense
-      clearable
-      bg-color="white"
-      placeholder="Buscar serviço"
-      class="q-mb-md"
-    >
-      <template #prepend><q-icon name="search" /></template>
-    </q-input>
 
     <div v-if="carregando" class="text-center q-pa-lg"><q-spinner color="primary" size="32px" /></div>
     <div v-else-if="erro" class="text-center q-pa-lg">
@@ -24,21 +11,36 @@
       <q-btn flat no-caps color="primary" label="Tentar de novo" @click="carregar" />
     </div>
     <div v-else-if="!categorias.length" class="text-grey-7 q-pa-md">Nenhum serviço disponível no momento.</div>
-    <div v-else-if="!filtradas.length" class="text-grey-7 q-pa-md">Nenhum serviço encontrado para "{{ busca }}".</div>
-    <div v-else class="row q-col-gutter-sm">
-      <div v-for="c in filtradas" :key="c.uuid" class="col-6 col-sm-4">
-        <q-card flat bordered class="categoria cursor-pointer" v-ripple tabindex="0" role="button" @click="pedir(c)" @keyup.enter="pedir(c)">
-          <q-img v-if="c.imagemUrl" :src="c.imagemUrl" :alt="c.nome" :ratio="4 / 3" fit="cover" />
-          <div v-else class="sem-imagem flex flex-center bg-grey-2">
-            <q-icon :name="c.icone || 'build'" size="44px" color="primary" />
+    <template v-else>
+      <busca-servicos :arvore="categorias" class="q-mb-lg" @escolher="pedir" @buscando="buscando = $event" />
+
+      <template v-if="!buscando">
+        <div class="text-subtitle1 text-weight-bold q-mb-sm">Categorias</div>
+        <div class="row q-col-gutter-sm">
+          <div v-for="c in categorias" :key="c.uuid" class="col-6 col-sm-4">
+            <q-card
+              flat
+              bordered
+              class="categoria cursor-pointer"
+              v-ripple
+              tabindex="0"
+              role="link"
+              @click="abrir(c.uuid)"
+              @keyup.enter="abrir(c.uuid)"
+            >
+              <q-img v-if="c.imagemUrl" :src="c.imagemUrl" :alt="c.nome" :ratio="4 / 3" fit="cover" />
+              <div v-else class="sem-imagem flex flex-center">
+                <q-icon :name="c.icone || 'build'" size="44px" color="primary" />
+              </div>
+              <q-card-section class="q-py-sm">
+                <div class="text-body1 text-weight-medium ellipsis-2-lines">{{ c.nome }}</div>
+                <div class="text-caption text-grey-7">{{ resumo(c) }}</div>
+              </q-card-section>
+            </q-card>
           </div>
-          <q-card-section class="q-py-sm">
-            <div class="text-body1 text-weight-medium ellipsis-2-lines">{{ c.nome }}</div>
-            <div class="text-caption text-primary">Pedir este serviço</div>
-          </q-card-section>
-        </q-card>
-      </div>
-    </div>
+        </div>
+      </template>
+    </template>
 
     <q-card flat bordered class="q-mt-xl q-pa-md bg-white">
       <div class="row items-center no-wrap q-gutter-x-md">
@@ -58,26 +60,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
+import BuscaServicos from "components/BuscaServicos.vue";
 import { categoriaHttp } from "src/@modules/servicos/categoria.http";
-import type { Categoria } from "src/@modules/servicos/categoria.http";
+import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import { destino } from "src/@modules/sessao/destino";
+import { pedirServico } from "src/@modules/servicos/pedirServico";
 
 const router = useRouter();
-const categorias = ref<Categoria[]>([]);
+const categorias = ref<CategoriaPublica[]>([]);
 const carregando = ref(true);
 const erro = ref(false);
-const busca = ref("");
-
-function normalizar(texto: string) {
-  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
-
-const filtradas = computed(() => {
-  const termo = normalizar(busca.value?.trim() ?? "");
-  return termo ? categorias.value.filter((c) => normalizar(c.nome).includes(termo)) : categorias.value;
-});
+const buscando = ref(false);
 
 async function carregar() {
   carregando.value = true;
@@ -91,11 +86,17 @@ async function carregar() {
   }
 }
 
-/** Para pedir é preciso conta: guarda o pedido (com a categoria, se escolheu uma) e manda entrar. */
-function pedir(c?: Categoria) {
-  const caminho = router.resolve({ name: "pedido-novo", query: c ? { categoria: c.uuid } : {} }).fullPath;
-  destino.definir(caminho);
-  void router.push({ name: "entrar" });
+function resumo(c: CategoriaPublica) {
+  const total = c.grupos.reduce((soma, g) => soma + g.servicos.length, 0);
+  return total === 1 ? "1 serviço" : `${total} serviços`;
+}
+
+function pedir(servicoUuid?: string) {
+  pedirServico(router, servicoUuid);
+}
+
+function abrir(categoriaUuid: string) {
+  void router.push({ name: "vitrine-categoria", params: { categoriaUuid } });
 }
 
 function queroTrabalhar() {
@@ -119,14 +120,17 @@ onMounted(() => {
 .categoria {
   height: 100%;
   overflow: hidden;
-  transition: box-shadow 0.15s;
+  border-radius: 12px;
+  transition: box-shadow 0.15s, transform 0.15s;
 }
 .categoria:hover,
 .categoria:focus-visible {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  transform: translateY(-1px);
 }
 .sem-imagem {
   aspect-ratio: 4 / 3;
+  background: color-mix(in srgb, var(--q-primary) 10%, white);
 }
 .botao-pedir {
   width: 100%;

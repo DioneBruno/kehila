@@ -28,10 +28,19 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
-    // Vitrine: quem não está logado vê as categorias; para pedir, entra ou se cadastra.
+    // Vitrine: quem não está logado vê as categorias (e os serviços de cada uma); para pedir, entra ou se cadastra.
     path: "/servicos",
     component: () => import("layouts/VitrineLayout.vue"),
-    children: [{ path: "", name: "vitrine", meta: { publica: true }, component: () => import("pages/vitrine.vue") }],
+    children: [
+      { path: "", name: "vitrine", meta: { publica: true }, component: () => import("pages/vitrine.vue") },
+      {
+        path: ":categoriaUuid",
+        name: "vitrine-categoria",
+        meta: { publica: true },
+        component: () => import("pages/vitrineCategoria.vue"),
+        props: true,
+      },
+    ],
   },
   {
     path: "/",
