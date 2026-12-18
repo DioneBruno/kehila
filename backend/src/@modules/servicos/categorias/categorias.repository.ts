@@ -5,6 +5,7 @@ import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 export const MSG_CATEGORIA_NAO_ENCONTRADA = "Categoria não encontrada";
 export const MSG_CATEGORIA_DUPLICADA = "Já existe uma categoria com este nome";
 export const MSG_CATEGORIA_EM_USO = "Categoria em uso: desative em vez de excluir";
+export const MSG_CATEGORIA_COM_GRUPOS = "Categoria com grupos: exclua ou desative os grupos antes";
 
 export type CategoriaDados = { nome: string; icone: string | null; ordem: number; ativa: boolean; imagemArquivoUuid: string | null };
 export type Categoria = CategoriaDados & { uuid: string };
@@ -88,7 +89,7 @@ export class CategoriasRepository {
     if (!linhas?.length) throw new ApiError(MSG_CATEGORIA_NAO_ENCONTRADA, 404);
   }
 
-  /** Numa transação: trava a categoria, recusa se há pedido ou prestador ligado e faz o soft delete. */
+  /** Numa transação: trava a categoria, recusa se há grupo não excluído ou pedido e faz o soft delete. */
   async deletar(companyUuid: string, uuid: string): Promise<void> {
     await this.hub.database!.transaction(async (manager) => {
       const [categoria] = await manager.query(
@@ -96,14 +97,16 @@ export class CategoriasRepository {
         [companyUuid, uuid],
       );
       if (!categoria) throw new ApiError(MSG_CATEGORIA_NAO_ENCONTRADA, 404);
-      const [uso] = await manager.query(
-        `SELECT 1 FROM servico_pedidos WHERE company_uuid = $1 AND categoria_uuid = $2 AND deleted_at IS NULL
-         UNION ALL
-         SELECT 1 FROM servico_prestador_categorias WHERE company_uuid = $1 AND categoria_uuid = $2 AND deleted_at IS NULL
-         LIMIT 1`,
+      const [grupo] = await manager.query(
+        `SELECT 1 FROM servico_grupos WHERE company_uuid = $1 AND categoria_uuid = $2 AND deleted_at IS NULL LIMIT 1`,
         [companyUuid, uuid],
       );
-      if (uso) throw new ApiError(MSG_CATEGORIA_EM_USO, 409);
+      if (grupo) throw new ApiError(MSG_CATEGORIA_COM_GRUPOS, 409);
+      const [pedido] = await manager.query(
+        `SELECT 1 FROM servico_pedidos WHERE company_uuid = $1 AND categoria_uuid = $2 AND deleted_at IS NULL LIMIT 1`,
+        [companyUuid, uuid],
+      );
+      if (pedido) throw new ApiError(MSG_CATEGORIA_EM_USO, 409);
       await manager.query(
         `UPDATE servico_categorias SET deleted_at = now(), updated_at = now() WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL`,
         [companyUuid, uuid],

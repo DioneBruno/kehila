@@ -2,6 +2,8 @@ import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { ConnectionStorageAwsS3 } from "src/@infra/storage/connectionStorage.awsS3";
 import { ConfigServicos } from "src/@modules/servicos/config/configServicos";
+import { ArvoreRepository } from "src/@modules/servicos/arvore/arvore.repository";
+import { ArvorePublicaUsecase } from "src/@modules/servicos/arvore/arvore.usecases";
 import { ConfigServicosRepository } from "src/@modules/servicos/config/config.repository";
 import { DominioMiddleware } from "../middleware/dominio.middleware";
 import { ModuloServicosMiddleware } from "../middleware/modulo.middleware";
@@ -253,8 +255,11 @@ import {
     { provide: ConfigServicosRepository, useFactory: (hub: ConnectionHub) => new ConfigServicosRepository(hub), inject: [ConnectionHub] },
     {
       provide: ConfigServicos,
-      useFactory: (repository: ConfigServicosRepository) => new ConfigServicos(repository, new ConnectionStorageAwsS3()),
-      inject: [ConfigServicosRepository],
+      useFactory: (repository: ConfigServicosRepository, hub: ConnectionHub) => {
+        const storage = new ConnectionStorageAwsS3();
+        return new ConfigServicos(repository, storage, new ArvorePublicaUsecase(new ArvoreRepository(hub), storage));
+      },
+      inject: [ConfigServicosRepository, ConnectionHub],
     },
   ],
 })

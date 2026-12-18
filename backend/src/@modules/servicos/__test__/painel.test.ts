@@ -9,6 +9,8 @@ import { PainelAvaliacoesUsecase } from "../avaliacoes/avaliacoes.usecases";
 import { ConfigServicosRepository } from "../config/config.repository";
 import { AparenciaUsecase, IconeAppUsecase } from "../config/aparencia.usecases";
 import { ConfigServicos } from "../config/configServicos";
+import { ArvoreRepository } from "../arvore/arvore.repository";
+import { ArvorePublicaUsecase } from "../arvore/arvore.usecases";
 import { PainelOcorrenciasRepository } from "../ocorrencias/ocorrencias.repository";
 import { PainelOcorrenciasUsecase } from "../ocorrencias/ocorrencias.usecases";
 import { PainelPedidosRepository } from "../pedidos/painelPedidos.repository";
@@ -61,7 +63,7 @@ describe("painel da empresa: operação", () => {
     upload: jest.fn(async (p: string) => ({ path: p })),
   };
   const configRepo = new ConfigServicosRepository(hub);
-  const config = new ConfigServicos(configRepo, storage);
+  const config = new ConfigServicos(configRepo, storage, new ArvorePublicaUsecase(new ArvoreRepository(hub), storage));
   const aparencia = new AparenciaUsecase(configRepo, config);
   const icone = new IconeAppUsecase(new ArquivosService(new ArquivosRepository(hub), storage));
   const pedidos = new PainelPedidosUsecase(new PainelPedidosRepository(hub));

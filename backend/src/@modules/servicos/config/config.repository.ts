@@ -2,9 +2,6 @@ import { randomUUID } from "crypto";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 
 export type ConfigServicos = { nomeApp: string; corPrimaria: string | null; iconeArquivoUuid: string | null; googleClientId: string | null };
-export type CategoriaPublica = { uuid: string; nome: string; icone: string | null; imagemUrl: string | null };
-/** Como sai do banco: o caminho da imagem vira URL assinada em ConfigServicos.categoriasPublicas. */
-export type CategoriaAtiva = Omit<CategoriaPublica, "imagemUrl"> & { imagemPath: string | null };
 
 export class ConfigServicosRepository {
   constructor(private readonly hub: ConnectionHub) {}
@@ -53,18 +50,5 @@ export class ConfigServicosRepository {
       [arquivoUuid, companyUuid],
     );
     return linha?.path ?? null;
-  }
-
-  /** Categorias ativas para o app, com o caminho da imagem confirmada (se houver). */
-  async categoriasAtivas(companyUuid: string): Promise<CategoriaAtiva[]> {
-    const linhas = await this.hub.database!.query(
-      `SELECT c.uuid, c.nome, c.icone, a.path AS imagem_path
-       FROM servico_categorias c
-       LEFT JOIN servico_arquivos a ON a.uuid = c.imagem_arquivo_uuid AND a.company_uuid = c.company_uuid AND a.confirmado AND a.deleted_at IS NULL
-       WHERE c.company_uuid = $1 AND c.deleted_at IS NULL AND c.ativa = true
-       ORDER BY c.ordem, c.nome`,
-      [companyUuid],
-    );
-    return linhas.map((l: any) => ({ uuid: l.uuid, nome: l.nome, icone: l.icone, imagemPath: l.imagem_path ?? null }));
   }
 }

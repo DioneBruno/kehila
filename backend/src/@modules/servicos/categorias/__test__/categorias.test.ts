@@ -7,6 +7,8 @@ import { ArquivosRepository } from "../../arquivos/arquivos.repository";
 import { ArquivosService } from "../../arquivos/arquivos.service";
 import { ConfigServicos } from "../../config/configServicos";
 import { ConfigServicosRepository } from "../../config/config.repository";
+import { ArvoreRepository } from "../../arvore/arvore.repository";
+import { ArvorePublicaUsecase } from "../../arvore/arvore.usecases";
 import { CategoriaImagemUsecase } from "../categoriaImagem.usecase";
 import { AlterarCategoriaUsecase, DeletarCategoriaUsecase, IncluirCategoriaUsecase, ListarCategoriasUsecase } from "../categorias.usecases";
 
@@ -62,7 +64,7 @@ describe("categorias (painel)", () => {
   };
   const listar = new ListarCategoriasUsecase(repo, storage);
   const imagem = new CategoriaImagemUsecase(new ArquivosService(new ArquivosRepository(hub), storage));
-  const config = new ConfigServicos(new ConfigServicosRepository(hub), storage);
+  const config = new ConfigServicos(new ConfigServicosRepository(hub), storage, new ArvorePublicaUsecase(new ArvoreRepository(hub), storage));
 
   async function arquivo(company = A, confirmado = true, donoTipo = "categoria") {
     const uuid = randomUUID();
@@ -160,30 +162,23 @@ describe("categorias (painel)", () => {
     expect(await erro(() => incluir.execute({ companyUuid: A, nome: "Chaveiro" }))).toBeNull();
   });
 
-  test("não exclui categoria com pedido ou com prestador ligado (409)", async () => {
+  test("não exclui categoria com grupo (409) nem com pedido (409)", async () => {
+    const comGrupo = await incluir.execute({ companyUuid: A, nome: "Com grupo" });
     const comPedido = await incluir.execute({ companyUuid: A, nome: "Com pedido" });
-    const comPrestador = await incluir.execute({ companyUuid: A, nome: "Com prestador" });
-    const servicos = await criarServicosNasCategorias([comPedido.uuid, comPrestador.uuid]);
+    const servicos = await criarServicosNasCategorias([comGrupo.uuid]);
     const cliente = await pessoa(A, "65999990101");
     await dataSource.query(
       `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo) VALUES ($1, $2, $3, $4, $5, 'Faxina')`,
-      [randomUUID(), A, cliente, comPedido.uuid, servicos[comPedido.uuid]],
+      [randomUUID(), A, cliente, comPedido.uuid, servicos[comGrupo.uuid]],
     );
-    const prestador = randomUUID();
-    await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status) VALUES ($1, $2, $3, 'aprovado')`, [
-      prestador,
-      A,
-      await pessoa(A, "65999990102"),
-    ]);
-    await dataSource.query(`INSERT INTO servico_prestador_servicos (uuid, company_uuid, prestador_uuid, servico_uuid) VALUES ($1, $2, $3, $4)`, [
-      randomUUID(),
-      A,
-      prestador,
-      servicos[comPrestador.uuid],
-    ]);
-    const esperado = { status: 409, message: "Categoria em uso: desative em vez de excluir" };
-    expect(await erro(() => deletar.execute({ companyUuid: A, uuid: comPedido.uuid }))).toEqual(esperado);
-    expect(await erro(() => deletar.execute({ companyUuid: A, uuid: comPrestador.uuid }))).toEqual(esperado);
+    expect(await erro(() => deletar.execute({ companyUuid: A, uuid: comGrupo.uuid }))).toEqual({
+      status: 409,
+      message: "Categoria com grupos: exclua ou desative os grupos antes",
+    });
+    expect(await erro(() => deletar.execute({ companyUuid: A, uuid: comPedido.uuid }))).toEqual({
+      status: 409,
+      message: "Categoria em uso: desative em vez de excluir",
+    });
     expect(await listar.execute(A)).toHaveLength(2);
   });
   describe("imagem da categoria", () => {
@@ -261,14 +256,25 @@ describe("categorias (painel)", () => {
       expect((await listar.execute(A))[0].imagemArquivoUuid).toBeNull();
     });
 
-    test("lista pública (app): só ativas, com imagemUrl", async () => {
+    test("lista pública (app): árvore só com categorias ativas que têm serviço visível, com imagemUrl", async () => {
       const img = await arquivo();
-      await incluir.execute({ companyUuid: A, nome: "Pública", icone: "plumbing", imagemArquivoUuid: img });
-      await incluir.execute({ companyUuid: A, nome: "Oculta", ativa: false, imagemArquivoUuid: img });
-      await incluir.execute({ companyUuid: A, nome: "Só ícone", icone: "bolt", ordem: 1 });
+      const publica = await incluir.execute({ companyUuid: A, nome: "Pública", icone: "plumbing", imagemArquivoUuid: img });
+      const oculta = await incluir.execute({ companyUuid: A, nome: "Oculta", ativa: false, imagemArquivoUuid: img });
+      const soIcone = await incluir.execute({ companyUuid: A, nome: "Só ícone", icone: "bolt", ordem: 1 });
+      await incluir.execute({ companyUuid: A, nome: "Sem serviço" });
+      const servicos = await criarServicosNasCategorias([publica.uuid, oculta.uuid, soIcone.uuid]);
+      const ramo = (categoriaUuid: string) => [
+        { uuid: expect.any(String), nome: "Grupo", servicos: [{ uuid: servicos[categoriaUuid], nome: "Servico" }] },
+      ];
       expect(await config.categoriasPublicas(A)).toEqual([
-        { uuid: expect.any(String), nome: "Pública", icone: "plumbing", imagemUrl: `https://get/servicos/${A}/categoria/${img}.png` },
-        { uuid: expect.any(String), nome: "Só ícone", icone: "bolt", imagemUrl: null },
+        {
+          uuid: publica.uuid,
+          nome: "Pública",
+          icone: "plumbing",
+          imagemUrl: `https://get/servicos/${A}/categoria/${img}.png`,
+          grupos: ramo(publica.uuid),
+        },
+        { uuid: soIcone.uuid, nome: "Só ícone", icone: "bolt", imagemUrl: null, grupos: ramo(soIcone.uuid) },
       ]);
     });
   });

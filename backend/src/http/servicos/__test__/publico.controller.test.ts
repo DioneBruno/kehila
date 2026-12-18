@@ -7,6 +7,9 @@ import dataSource from "src/@infra/database/datasource";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { ConfigServicos } from "src/@modules/servicos/config/configServicos";
 import { ConfigServicosRepository } from "src/@modules/servicos/config/config.repository";
+import { ArvoreRepository } from "src/@modules/servicos/arvore/arvore.repository";
+import { ArvorePublicaUsecase } from "src/@modules/servicos/arvore/arvore.usecases";
+import { criarServicosNasCategorias } from "src/@modules/servicos/__test__/arvore.fixture";
 import { LIMITES_MIDIA } from "src/@modules/servicos/shared/servicos.tipos";
 import { GlobalErrorFilter } from "../../shared/globalErrorFilter";
 import { PublicoController } from "../publico.controller";
@@ -91,7 +94,7 @@ describe("PublicoController /servicos/publico", () => {
     }
     const hub = new ConnectionHub({ database: dataSource });
     const repository = new ConfigServicosRepository(hub);
-    const configServicos = new ConfigServicos(repository, storage);
+    const configServicos = new ConfigServicos(repository, storage, new ArvorePublicaUsecase(new ArvoreRepository(hub), storage));
     const modulo = await Test.createTestingModule({
       controllers: [PublicoController],
       providers: [
@@ -172,7 +175,7 @@ describe("PublicoController /servicos/publico", () => {
     expect(outra.body).toMatchObject({ nomeApp: NOME, corPrimaria: "#1976d2", iconeUrl: null });
   });
 
-  test("categorias: só ativas da empresa, por ordem e nome", async () => {
+  test("categorias: árvore só com as ativas da empresa, por ordem e nome", async () => {
     const linhas: [string, string, string, number, boolean, string][] = [
       ["b0d70000-0000-4000-8000-0000000004e1", EMPRESA, "Zeladoria", 1, true, "a"],
       ["b0d70000-0000-4000-8000-0000000004e2", EMPRESA, "Elétrica", 1, true, "b"],
@@ -182,8 +185,16 @@ describe("PublicoController /servicos/publico", () => {
     for (const [uuid, company, nome, ordem, ativa] of linhas) {
       await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome, ordem, ativa) VALUES ($1, $2, $3, $4, $5)`, [uuid, company, nome, ordem, ativa]);
     }
+    const servicos = await criarServicosNasCategorias(linhas.map(([uuid]) => uuid));
     const res = await http().get("/servicos/publico/categorias").expect(200);
     expect(res.body.map((c: any) => c.nome)).toEqual(["Elétrica", "Zeladoria"]);
+    expect(res.body[0]).toEqual({
+      uuid: "b0d70000-0000-4000-8000-0000000004e2",
+      nome: "Elétrica",
+      icone: null,
+      imagemUrl: null,
+      grupos: [{ uuid: expect.any(String), nome: "Grupo", servicos: [{ uuid: servicos["b0d70000-0000-4000-8000-0000000004e2"], nome: "Servico" }] }],
+    });
   });
 
   test("cidades: busca por texto e UF", async () => {
