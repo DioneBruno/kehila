@@ -53,7 +53,8 @@ export interface PrestadorEu {
   descricao: string | null;
   motivoStatus: string | null;
   plano: { uuid: string; nome: string } | null;
-  categorias: { uuid: string; nome: string }[];
+  /** Só os serviços visíveis. */
+  servicos: { uuid: string; nome: string }[];
   cidades: { ibge: number; nome: string; uf: string }[];
 }
 

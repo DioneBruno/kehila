@@ -11,7 +11,8 @@ export interface PerfilPrestadorInput {
   nome: string;
   nomeFantasia?: string;
   descricao: string;
-  categoriasUuids: string[];
+  /** Só os serviços visíveis da tela; os ocultos que o perfil já tinha o backend mantém. */
+  servicosUuids: string[];
   cidadesIbge: number[];
   /** `undefined` mantém a foto; `null` remove. */
   fotoArquivoUuid?: string | null;
@@ -23,6 +24,7 @@ export interface PedidoParaMim {
   uuid: string;
   titulo: string;
   categoria: string;
+  servico: string;
   bairro: string;
   cidade: string;
   quando: string | null;
@@ -36,6 +38,7 @@ export interface PedidoParaMimDetalhe {
   titulo: string;
   descricao: string | null;
   categoria: string;
+  servico: string;
   quando: string | null;
   bairro: string;
   cidade: string;
@@ -51,6 +54,7 @@ export interface Trabalho {
   descricao: string | null;
   status: PedidoStatus;
   categoria: string;
+  servico: string;
   quando: string | null;
   endereco: Omit<EnderecoPedido, "cidadeIbge">;
   cliente: { nome: string; telefone: string };

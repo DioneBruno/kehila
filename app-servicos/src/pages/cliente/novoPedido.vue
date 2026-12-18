@@ -6,26 +6,54 @@
     </div>
 
     <q-stepper v-model="passo" vertical flat animated color="primary" class="bg-transparent">
-      <q-step :name="1" title="Que serviço você precisa?" icon="category" :done="passo > 1">
+      <q-step :name="1" title="Que serviço você precisa?" :caption="servicoEscolhido?.caminho" icon="category" :done="passo > 1">
         <div v-if="carregandoCategorias" class="text-center q-pa-md"><q-spinner color="primary" size="28px" /></div>
-        <div v-else-if="!categorias.length" class="text-grey-7">Nenhuma categoria disponível no momento.</div>
-        <div v-else class="row q-col-gutter-sm">
-          <div v-for="c in categorias" :key="c.uuid" class="col-6">
-            <q-btn
-              :outline="categoriaUuid !== c.uuid"
-              :unelevated="categoriaUuid === c.uuid"
-              color="primary"
-              no-caps
-              stack
-              class="full-width categoria"
-              @click="escolherCategoria(c.uuid)"
-            >
-              <q-img v-if="c.imagemUrl" :src="c.imagemUrl" :alt="c.nome" fit="cover" class="imagem-categoria q-mb-xs" />
-              <q-icon v-else :name="c.icone || 'build'" size="32px" class="q-mb-xs" />
-              <span class="text-body2">{{ c.nome }}</span>
-            </q-btn>
-          </div>
-        </div>
+        <div v-else-if="!categorias.length" class="text-grey-7">Nenhum serviço disponível no momento.</div>
+        <template v-else>
+          <busca-servicos :arvore="categorias" class="q-mb-md" @escolher="escolherServico" @buscando="buscando = $event" />
+
+          <template v-if="!buscando">
+            <div v-if="categoriaAberta">
+              <q-btn flat dense no-caps color="primary" icon="arrow_back" label="Outras categorias" class="q-mb-sm" @click="categoriaAbertaUuid = ''" />
+              <div class="text-subtitle1 text-weight-bold q-mb-sm">{{ categoriaAberta.nome }}</div>
+              <section v-for="g in categoriaAberta.grupos" :key="g.uuid" class="q-mb-md">
+                <div class="text-subtitle2 text-grey-8 q-mb-xs">{{ g.nome }}</div>
+                <div class="chips">
+                  <q-chip
+                    v-for="sv in g.servicos"
+                    :key="sv.uuid"
+                    clickable
+                    :outline="servicoUuid !== sv.uuid"
+                    color="primary"
+                    :text-color="servicoUuid === sv.uuid ? 'white' : 'primary'"
+                    class="servico"
+                    @click="escolherServico(sv.uuid)"
+                  >
+                    {{ sv.nome }}
+                  </q-chip>
+                </div>
+              </section>
+            </div>
+
+            <div v-else class="row q-col-gutter-sm">
+              <div v-for="c in categorias" :key="c.uuid" class="col-6">
+                <q-btn
+                  :outline="servicoEscolhido?.categoriaUuid !== c.uuid"
+                  :unelevated="servicoEscolhido?.categoriaUuid === c.uuid"
+                  color="primary"
+                  no-caps
+                  stack
+                  class="full-width categoria"
+                  @click="categoriaAbertaUuid = c.uuid"
+                >
+                  <q-img v-if="c.imagemUrl" :src="c.imagemUrl" :alt="c.nome" fit="cover" class="imagem-categoria q-mb-xs" />
+                  <q-icon v-else :name="c.icone || 'build'" size="32px" class="q-mb-xs" />
+                  <span class="text-body2">{{ c.nome }}</span>
+                </q-btn>
+              </div>
+            </div>
+          </template>
+        </template>
       </q-step>
 
       <q-step :name="2" title="Conte o que você precisa" icon="mic" :done="passo > 2">
@@ -132,13 +160,14 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { Notify } from "quasar";
 import { useRoute, useRouter } from "vue-router";
+import BuscaServicos from "components/BuscaServicos.vue";
 import CapturaMidia from "components/CapturaMidia.vue";
 import GravadorAudio from "components/GravadorAudio.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
 import { enviarArquivo } from "src/@modules/servicos/arquivo.http";
 import type { MidiaPendente } from "src/@modules/servicos/arquivo.http";
 import { categoriaHttp } from "src/@modules/servicos/categoria.http";
-import type { Categoria } from "src/@modules/servicos/categoria.http";
+import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import type { Cidade } from "src/@modules/servicos/cidade.http";
 import { formatarSegundos, liberarMidia } from "src/@modules/servicos/midia";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
@@ -155,16 +184,32 @@ const marca = useMarcaStore();
 const sessao = useSessaoStore();
 
 const passo = ref(1);
-const categorias = ref<Categoria[]>([]);
+const categorias = ref<CategoriaPublica[]>([]);
 const carregandoCategorias = ref(true);
 const carregandoLimites = ref(false);
-const categoriaUuid = ref("");
+const servicoUuid = ref("");
+/** Categoria aberta no passo 1 (mostra os grupos e serviços dela sem sair da página). */
+const categoriaAbertaUuid = ref("");
+const buscando = ref(false);
 const descricao = ref("");
 const midias = ref<MidiaPendente[]>([]);
 const quando = ref("");
 const enviando = ref(false);
 
 const limites = computed(() => marca.limites);
+
+const categoriaAberta = computed(() => categorias.value.find((c) => c.uuid === categoriaAbertaUuid.value) ?? null);
+
+/** Serviço escolhido com a categoria de origem; `null` se não está (ou deixou de estar) na árvore visível. */
+const servicoEscolhido = computed(() => {
+  for (const c of categorias.value) {
+    for (const g of c.grupos) {
+      const sv = g.servicos.find((x) => x.uuid === servicoUuid.value);
+      if (sv) return { categoriaUuid: c.uuid, caminho: `${c.nome} › ${sv.nome}` };
+    }
+  }
+  return null;
+});
 
 // Endereço pré-preenchido com o do perfil.
 const p = sessao.pessoa;
@@ -187,9 +232,14 @@ onMounted(async () => {
   void carregarLimites();
   try {
     categorias.value = await categoriaHttp.listar();
-    // Vindo da vitrine com uma categoria escolhida: já começa no passo 2.
-    const escolhida = route.query.categoria;
-    if (typeof escolhida === "string" && categorias.value.some((c) => c.uuid === escolhida)) escolherCategoria(escolhida);
+    // Vindo da vitrine com um serviço escolhido: já começa no passo 2. Uuid oculto/inválido (ou o antigo
+    // `?categoria=`) fica no passo 1, sem erro.
+    const escolhido = route.query.servico;
+    if (typeof escolhido === "string") {
+      servicoUuid.value = escolhido;
+      if (servicoEscolhido.value) escolherServico(escolhido);
+      else servicoUuid.value = "";
+    }
   } catch {
     // o erro já foi mostrado
   } finally {
@@ -199,8 +249,9 @@ onMounted(async () => {
 
 onBeforeUnmount(() => midias.value.forEach(liberarMidia));
 
-function escolherCategoria(uuid: string) {
-  categoriaUuid.value = uuid;
+function escolherServico(uuid: string) {
+  servicoUuid.value = uuid;
+  categoriaAbertaUuid.value = servicoEscolhido.value?.categoriaUuid ?? "";
   passo.value = 2;
 }
 
@@ -242,7 +293,7 @@ function voltar() {
 }
 
 async function enviar() {
-  if (!cidade.value || !categoriaUuid.value) return;
+  if (!cidade.value || !servicoUuid.value) return;
   // Confere antes de subir qualquer mídia, para não enviar arquivos de um pedido que o backend vai recusar.
   if (!temConteudo()) {
     passo.value = 2;
@@ -265,7 +316,7 @@ async function enviar() {
       }
     }
     const { uuid } = await pedidoHttp.criar({
-      categoriaUuid: categoriaUuid.value,
+      servicoUuid: servicoUuid.value,
       ...(descricao.value.trim() ? { descricao: descricao.value.trim() } : {}),
       ...(quando.value.trim() ? { quando: quando.value.trim() } : {}),
       endereco: {
@@ -292,6 +343,17 @@ async function enviar() {
 <style scoped>
 .categoria {
   min-height: 92px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.servico {
+  margin: 0;
+  font-size: 15px;
+  padding: 16px 12px;
+  border-radius: 20px;
 }
 .imagem-categoria {
   width: 56px;

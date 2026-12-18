@@ -13,7 +13,7 @@
           <div class="row items-start no-wrap">
             <div class="col">
               <div class="text-subtitle1 text-weight-bold">{{ t.titulo }}</div>
-              <div class="text-caption text-grey-7">{{ t.categoria }} · contratado em {{ t.contratadoEm ? formatarData(t.contratadoEm) : "—" }}</div>
+              <div class="text-caption text-grey-7">{{ t.categoria }} › {{ t.servico }} · contratado em {{ t.contratadoEm ? formatarData(t.contratadoEm) : "—" }}</div>
             </div>
             <q-chip dense :color="statusPedido(t.status).cor" text-color="white" :label="rotuloStatus(t.status)" />
           </div>

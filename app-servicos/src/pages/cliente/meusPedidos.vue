@@ -16,7 +16,7 @@
       <q-item v-for="p in pedidos" :key="p.uuid" clickable :to="{ name: 'pedido', params: { uuid: p.uuid } }">
         <q-item-section>
           <q-item-label class="text-weight-medium">{{ p.titulo }}</q-item-label>
-          <q-item-label caption>{{ p.categoriaNome }} · {{ p.bairro }}, {{ p.cidade }}</q-item-label>
+          <q-item-label caption>{{ p.categoriaNome }} › {{ p.servicoNome }} · {{ p.bairro }}, {{ p.cidade }}</q-item-label>
           <q-item-label caption>
             {{ textoConversas(p) }}
           </q-item-label>

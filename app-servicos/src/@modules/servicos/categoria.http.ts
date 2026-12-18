@@ -23,9 +23,6 @@ export interface CategoriaPublica {
   grupos: GrupoPublico[];
 }
 
-/** Nome antigo, ainda usado pelo novo pedido e pelo perfil do prestador. */
-export type Categoria = CategoriaPublica;
-
 export const categoriaHttp = {
   listar: (): Promise<CategoriaPublica[]> => http.get("/servicos/publico/categorias"),
 };

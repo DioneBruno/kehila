@@ -27,22 +27,8 @@
       <q-input v-if="form.tipo === 'PJ'" v-model="form.nomeFantasia" outlined label="Nome fantasia (opcional)" maxlength="150" />
 
       <div class="text-subtitle2">O que você faz</div>
-      <div>
-        <q-chip
-          v-for="c in categorias"
-          :key="c.uuid"
-          clickable
-          :outline="!form.categoriasUuids.includes(c.uuid)"
-          color="primary"
-          :text-color="form.categoriasUuids.includes(c.uuid) ? 'white' : 'primary'"
-          :icon="form.categoriasUuids.includes(c.uuid) ? 'check' : undefined"
-          @click="alternarCategoria(c.uuid)"
-        >
-          <q-avatar v-if="c.imagemUrl && !form.categoriasUuids.includes(c.uuid)"><img :src="c.imagemUrl" alt="" /></q-avatar>
-          {{ c.nome }}
-        </q-chip>
-      </div>
-      <div v-if="tentou && !form.categoriasUuids.length" class="text-negative text-caption">Escolha ao menos uma categoria</div>
+      <seletor-servicos v-model="form.servicosUuids" :arvore="arvore" />
+      <div v-if="tentou && !form.servicosUuids.length" class="text-negative text-caption">Escolha ao menos um serviço</div>
 
       <div class="text-subtitle2">Onde você atende</div>
       <seletor-cidade v-model="cidadeNova" label="Adicionar cidade" @update:model-value="adicionarCidade" />
@@ -93,17 +79,19 @@ import { Notify } from "quasar";
 import CapturaMidia from "components/CapturaMidia.vue";
 import MidiaArquivo from "components/MidiaArquivo.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
+import SeletorServicos from "components/SeletorServicos.vue";
 import StatusPrestador from "components/StatusPrestador.vue";
 import { enviarArquivo, urlDoArquivo } from "src/@modules/servicos/arquivo.http";
 import type { MidiaPendente } from "src/@modules/servicos/arquivo.http";
 import ConfirmarCelular from "components/ConfirmarCelular.vue";
 import { celularNecessario } from "src/boot/axios";
 import { categoriaHttp } from "src/@modules/servicos/categoria.http";
-import type { Categoria } from "src/@modules/servicos/categoria.http";
+import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import type { Cidade } from "src/@modules/servicos/cidade.http";
 import { confirmar } from "src/@modules/servicos/confirmar";
 import { soDigitos } from "src/@modules/servicos/formatar";
 import { liberarMidia } from "src/@modules/servicos/midia";
+import { servicosDaArvore } from "src/@modules/servicos/selecaoServicos";
 import { mensagemDoErro, prestadorHttp } from "src/@modules/servicos/prestador.http";
 import { useMarcaStore } from "src/stores/marca";
 import { useSessaoStore } from "src/stores/sessao";
@@ -115,15 +103,15 @@ const celular = ref<InstanceType<typeof ConfirmarCelular> | null>(null);
 const carregando = ref(true);
 const salvando = ref(false);
 const tentou = ref(false);
-const categorias = ref<Categoria[]>([]);
+const arvore = ref<CategoriaPublica[]>([]);
 
-const form = reactive<{ tipo: "PF" | "PJ"; documento: string; nome: string; nomeFantasia: string; descricao: string; categoriasUuids: string[] }>({
+const form = reactive<{ tipo: "PF" | "PJ"; documento: string; nome: string; nomeFantasia: string; descricao: string; servicosUuids: string[] }>({
   tipo: "PF",
   documento: "",
   nome: "",
   nomeFantasia: "",
   descricao: "",
-  categoriasUuids: [],
+  servicosUuids: [],
 });
 const cidades = ref<Cidade[]>([]);
 const cidadeNova = ref<Cidade | null>(null);
@@ -143,7 +131,9 @@ function preencher() {
   form.nome = pessoa?.nome ?? "";
   form.nomeFantasia = prestador?.nomeFantasia ?? "";
   form.descricao = prestador?.descricao ?? "";
-  form.categoriasUuids = prestador?.categorias.map((c) => c.uuid) ?? [];
+  // O perfil traz só os visíveis; ainda assim, a tela mostra e envia só o que está na árvore (se ela carregou).
+  const daArvore = new Set(servicosDaArvore(arvore.value));
+  form.servicosUuids = (prestador?.servicos ?? []).map((s) => s.uuid).filter((u) => !arvore.value.length || daArvore.has(u));
   cidades.value = prestador?.cidades.map((c) => ({ ibge: c.ibge, nome: c.nome, uf: c.uf })) ?? [];
   fotoArquivoUuid.value = prestador?.fotoArquivoUuid ?? null;
   portfolio.value = [...(prestador?.portfolioUuids ?? [])];
@@ -158,12 +148,6 @@ async function atualizarFotoUrl() {
   } catch {
     // sem a miniatura; a foto continua salva
   }
-}
-
-function alternarCategoria(uuid: string) {
-  const i = form.categoriasUuids.indexOf(uuid);
-  if (i >= 0) form.categoriasUuids.splice(i, 1);
-  else form.categoriasUuids.push(uuid);
 }
 
 function adicionarCidade(cidade: Cidade | null) {
@@ -218,7 +202,7 @@ function mudouDadosSensiveis(): boolean {
 
 async function salvar() {
   tentou.value = true;
-  if (!form.categoriasUuids.length || !cidades.value.length) return;
+  if (!form.servicosUuids.length || !cidades.value.length) return;
   if (sessao.prestador?.status === "aprovado" && mudouDadosSensiveis()) {
     if (!(await confirmar("Alterar dados?", "Alterar esses dados envia seu perfil para nova análise", "Salvar mesmo assim", "Voltar"))) return;
   }
@@ -233,7 +217,7 @@ async function salvar() {
       nome: form.nome.trim(),
       ...(form.tipo === "PJ" ? { nomeFantasia: form.nomeFantasia.trim() } : {}),
       descricao: form.descricao.trim(),
-      categoriasUuids: form.categoriasUuids,
+      servicosUuids: form.servicosUuids,
       cidadesIbge: cidades.value.map((c) => c.ibge),
       fotoArquivoUuid: fotoArquivoUuid.value,
       ...(sessao.prestador ? { portfolioUuids: portfolio.value } : {}),
@@ -262,7 +246,7 @@ async function salvar() {
 onMounted(async () => {
   try {
     await sessao.carregarEu();
-    categorias.value = await categoriaHttp.listar();
+    arvore.value = await categoriaHttp.listar();
   } catch {
     // o erro já foi mostrado
   }

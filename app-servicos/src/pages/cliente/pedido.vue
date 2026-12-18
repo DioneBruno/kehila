@@ -14,7 +14,7 @@
           <div class="row items-start no-wrap">
             <div class="col">
               <div class="text-subtitle1 text-weight-bold">{{ detalhe.pedido.titulo }}</div>
-              <div class="text-caption text-grey-7">{{ detalhe.pedido.categoriaNome }} · pedido em {{ formatarData(detalhe.pedido.criadoEm) }}</div>
+              <div class="text-caption text-grey-7">{{ detalhe.pedido.categoriaNome }} › {{ detalhe.pedido.servicoNome }} · pedido em {{ formatarData(detalhe.pedido.criadoEm) }}</div>
             </div>
             <q-chip dense :color="situacao.cor" text-color="white" :label="situacao.texto" />
           </div>

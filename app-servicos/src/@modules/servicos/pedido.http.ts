@@ -22,6 +22,8 @@ export interface PedidoResumo {
   status: PedidoStatus;
   quando: string | null;
   categoriaNome: string;
+  servicoUuid: string;
+  servicoNome: string;
   bairro: string;
   cidade: string;
   uf: string;
@@ -52,6 +54,8 @@ export interface PedidoDetalhe {
     status: PedidoStatus;
     categoriaUuid: string;
     categoriaNome: string;
+    servicoUuid: string;
+    servicoNome: string;
     endereco: EnderecoPedido;
     prestadorContratadoUuid: string | null;
     criadoEm: string;
@@ -71,7 +75,7 @@ export interface Contato {
 }
 
 export interface NovoPedidoInput {
-  categoriaUuid: string;
+  servicoUuid: string;
   descricao?: string;
   quando?: string;
   endereco: {
