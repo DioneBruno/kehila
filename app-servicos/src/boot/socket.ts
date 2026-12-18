@@ -8,28 +8,33 @@ import { useSessaoStore } from "src/stores/sessao";
 type Ouvinte = (...args: any[]) => void;
 
 let socket: Socket | null = null;
+let religar: ReturnType<typeof setTimeout> | null = null;
 const ouvintes = new Map<string, Set<Ouvinte>>();
 
 /** Verdadeiro enquanto o socket está conectado; as telas usam para decidir se precisam de polling. */
 export const socketConectado = ref(false);
 
 function desconectar() {
+  if (religar) clearTimeout(religar);
+  religar = null;
   socket?.removeAllListeners();
   socket?.disconnect();
   socket = null;
   socketConectado.value = false;
 }
 
-function erroDeAutenticacao(erro: Error & { data?: any }): boolean {
-  return /autoriz/i.test(erro?.message ?? "") || erro?.data?.status === 401;
-}
+/** Mensagens do middleware do gateway: só "não autorizado" é definitivo; "erro temporário" é falha do servidor. */
+const NAO_AUTORIZADO = "não autorizado";
+const ESPERA_MAXIMA_MS = 30_000;
 
 function conectar(token: string) {
   desconectar();
   // A empresa é resolvida pela Origin do handshake; a pessoa, pelo token.
   socket = io(`${urlApi()}/servicos`, { auth: { token }, reconnection: true });
   const atual = socket;
+  let tentativas = 0;
   atual.on("connect", () => {
+    tentativas = 0;
     socketConectado.value = true;
   });
   atual.on("disconnect", () => {
@@ -38,8 +43,20 @@ function conectar(token: string) {
   atual.on("connect_error", (erro) => {
     socketConectado.value = false;
     // Token recusado não melhora tentando de novo: para aqui (reconecta só quando o token mudar).
-    // Qualquer outro erro (rede, servidor fora) segue com a reconexão automática do socket.io.
-    if (erroDeAutenticacao(erro)) atual.disconnect();
+    if (erro?.message === NAO_AUTORIZADO) {
+      atual.disconnect();
+      return;
+    }
+    // Erro de rede: o socket.io segue reconectando sozinho (socket.active). Erro vindo do middleware do servidor
+    // ("erro temporário") desliga a reconexão automática: religa aqui, com espera crescente.
+    if (!atual.active && socket === atual) {
+      const espera = Math.min(ESPERA_MAXIMA_MS, 1000 * 2 ** tentativas++);
+      if (religar) clearTimeout(religar);
+      religar = setTimeout(() => {
+        religar = null;
+        if (socket === atual) atual.connect();
+      }, espera);
+    }
   });
   socket.onAny((nome: string, ...args: any[]) => {
     ouvintes.get(nome)?.forEach((ouvinte) => ouvinte(...args));

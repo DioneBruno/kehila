@@ -77,11 +77,14 @@ export const useSessaoStore = defineStore("sessao", {
     },
 
     async entrar(username: string, code: string) {
-      this.receberTokens(await servicosHttp.validarCodigo(username, code));
+      const tokens = await servicosHttp.validarCodigo(username, code);
+      this.receberTokens(tokens);
       try {
         this.aplicarEu(await servicosHttp.eu(true));
       } catch (error: any) {
-        // Código certo, mas a conta não abriu: não deixa token nem dispositivo confiável pela metade.
+        // Código certo, mas a conta não abriu: não deixa token nem dispositivo confiável pela metade,
+        // nem no aparelho nem no servidor (revoga o deviceToken recém-emitido, sem travar se falhar).
+        if (tokens.deviceToken) await servicosHttp.revogarDispositivo(tokens.deviceToken).catch(() => undefined);
         this.limpar(true);
         const mensagem = error?.response?.data?.message;
         throw new Error(typeof mensagem === "string" && mensagem ? mensagem : "Não foi possível abrir sua conta. Tente de novo.");

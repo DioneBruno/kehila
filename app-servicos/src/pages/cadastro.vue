@@ -36,15 +36,7 @@
         :rules="[(v: string) => [10, 11].includes(v?.length) || 'Informe o DDD e o número']"
         lazy-rules
       />
-      <q-input
-        v-model="form.email"
-        outlined
-        label="E-mail (opcional)"
-        type="email"
-        autocomplete="email"
-        :rules="[(v: string) => !v || /^\S+@\S+\.\S+$/.test(v) || 'E-mail inválido']"
-        lazy-rules
-      />
+      <div class="text-caption text-grey-7">Depois de entrar, você pode informar seu e-mail no Perfil.</div>
 
       <q-btn type="submit" color="primary" label="Cadastrar e receber código" class="botao-grande" no-caps unelevated :loading="enviando" />
       <q-btn flat no-caps color="primary" label="Já tenho cadastro" :to="{ name: 'entrar' }" />
@@ -59,7 +51,7 @@ import { reactive, ref } from "vue";
 import CodigoSms from "components/CodigoSms.vue";
 import { servicosHttp } from "src/@modules/http/servicos.http";
 
-const form = reactive<{ tipo: "PF" | "PJ"; nome: string; telefone: string; email: string }>({ tipo: "PF", nome: "", telefone: "", email: "" });
+const form = reactive<{ tipo: "PF" | "PJ"; nome: string; telefone: string }>({ tipo: "PF", nome: "", telefone: "" });
 const telefoneEnviado = ref("");
 const enviando = ref(false);
 
@@ -71,11 +63,10 @@ async function cadastrar() {
       tipo: form.tipo,
       nome: form.nome.trim(),
       telefone: form.telefone,
-      email: form.email.trim() || undefined,
     });
     telefoneEnviado.value = form.telefone;
   } catch {
-    // o 409 (celular ou e-mail já cadastrado) aparece com a mensagem do backend
+    // o 409 (celular já cadastrado) e o 429 aparecem com a mensagem do backend
   } finally {
     enviando.value = false;
   }

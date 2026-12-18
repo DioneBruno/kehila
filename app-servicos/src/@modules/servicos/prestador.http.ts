@@ -1,7 +1,7 @@
 import AxiosAdapter from "../http/axiosAdapter";
 import type { PrestadorEu } from "../http/servicos.http";
 import type { Midia } from "./arquivo.http";
-import type { Contato, EnderecoPedido, PedidoStatus } from "./pedido.http";
+import type { EnderecoPedido, PedidoStatus } from "./pedido.http";
 
 const http = new AxiosAdapter();
 
@@ -79,11 +79,12 @@ const base = "/servicos/app/prestador";
 export const prestadorHttp = {
   salvar: (input: PerfilPrestadorInput): Promise<{ prestador: PrestadorEu }> => http.put(base, input),
   pedidos: (silencioso = false): Promise<PedidoParaMim[]> => http.get(`${base}/pedidos`, { silencioso }),
-  pedido: (uuid: string): Promise<PedidoParaMimDetalhe> => http.get(`${base}/pedidos/${uuid}`, { silencioso: true }),
-  interesse: (uuid: string, texto: string): Promise<{ conversaUuid: string }> => http.post(`${base}/pedidos/${uuid}/interesse`, { texto }, { silencioso: true }),
+  // A tela mostra os próprios erros (404/409 = indisponível), mas o 401 fica com o interceptor.
+  pedido: (uuid: string): Promise<PedidoParaMimDetalhe> => http.get(`${base}/pedidos/${uuid}`, { semNotificacao: true }),
+  interesse: (uuid: string, texto: string): Promise<{ conversaUuid: string }> =>
+    http.post(`${base}/pedidos/${uuid}/interesse`, { texto }, { semNotificacao: true }),
   trabalhos: (silencioso = false): Promise<Trabalho[]> => http.get(`${base}/trabalhos`, { silencioso }),
   finalizar: (uuid: string) => http.post(`${base}/trabalhos/${uuid}/finalizar`, {}),
-  contato: (uuid: string): Promise<Contato> => http.get(`/servicos/app/pedidos/${uuid}/contato`, { silencioso: true }),
   avaliacoes: (pagina: number): Promise<PaginaAvaliacoes> => http.get(`${base}/avaliacoes`, { params: { pagina, porPagina: 20 } }),
 };
 

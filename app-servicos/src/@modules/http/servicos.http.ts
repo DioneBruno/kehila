@@ -84,12 +84,11 @@ export interface TokenResposta {
 export interface CadastroInput {
   nome: string;
   telefone: string;
-  email?: string | undefined;
   tipo: "PF" | "PJ";
 }
 
 export const servicosHttp = {
-  layout: (): Promise<Layout> => http.get("/servicos/publico/layout", { silencioso: true }),
+  layout: (timeoutMs?: number): Promise<Layout> => http.get("/servicos/publico/layout", { silencioso: true, ...(timeoutMs ? { timeout: timeoutMs } : {}) }),
   cadastrar: (input: CadastroInput): Promise<{ telefone: string }> => http.post("/servicos/publico/cadastro", input),
   eu: (silencioso = false): Promise<Eu> => http.get("/servicos/app/eu", { silencioso }),
   alterarEu: (input: PerfilInput): Promise<{ pessoa: Pessoa }> => http.patch("/servicos/app/eu", input),

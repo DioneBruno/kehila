@@ -33,7 +33,7 @@
               icon="chat"
               label="WhatsApp"
               class="col botao-grande"
-              :href="linkWhatsapp({ telefone: t.cliente.telefone, ...(whatsapps[t.uuid] ? { whatsappUrl: whatsapps[t.uuid] } : {}) })"
+              :href="linkWhatsapp({ telefone: t.cliente.telefone })"
               target="_blank"
               rel="noopener"
             />
@@ -53,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { Notify } from "quasar";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { confirmar } from "src/@modules/servicos/confirmar";
@@ -63,7 +63,6 @@ import type { Trabalho } from "src/@modules/servicos/prestador.http";
 import { statusPedido } from "src/@modules/servicos/status";
 
 const trabalhos = ref<Trabalho[]>([]);
-const whatsapps = reactive<Record<string, string>>({});
 const carregando = ref(true);
 const finalizando = ref("");
 
@@ -75,20 +74,8 @@ function rotuloStatus(status: string): string {
 
 async function carregar() {
   try {
+    // O telefone do cliente já vem na lista; o link do WhatsApp é montado a partir dele.
     trabalhos.value = await prestadorHttp.trabalhos(!carregando.value);
-    // Usa o link do WhatsApp que o backend entrega; se a chamada falhar, vale o montado a partir do telefone.
-    await Promise.all(
-      trabalhos.value
-        .filter((t) => t.status === "contratado" && !whatsapps[t.uuid])
-        .map(async (t) => {
-          try {
-            const { whatsappUrl } = await prestadorHttp.contato(t.uuid);
-            if (whatsappUrl) whatsapps[t.uuid] = whatsappUrl;
-          } catch {
-            // fica com o link montado
-          }
-        }),
-    );
   } catch {
     // o erro já foi mostrado
   } finally {

@@ -145,6 +145,8 @@ import { useMarcaStore } from "src/stores/marca";
 import { useSessaoStore } from "src/stores/sessao";
 
 const OPCOES_QUANDO = ["Hoje", "Esta semana", "Sem pressa"];
+// Mesma regra e mensagem do backend: vídeo sozinho não explica o pedido.
+const MSG_SEM_CONTEUDO = "Conte o que precisa por texto, áudio ou foto";
 
 const router = useRouter();
 const marca = useMarcaStore();
@@ -216,11 +218,16 @@ function rotuloMidia(m: MidiaPendente) {
   return `${m.midia === "video" ? "Vídeo" : "Áudio"}${duracao}`;
 }
 
+function temConteudo() {
+  return !!descricao.value.trim() || midias.value.some((m) => m.midia === "foto" || m.midia === "audio");
+}
+
+function avisarSemConteudo() {
+  Notify.create({ type: "warning", message: MSG_SEM_CONTEUDO, position: "bottom" });
+}
+
 function irParaPasso3() {
-  if (!descricao.value.trim() && !midias.value.length) {
-    Notify.create({ type: "warning", message: "Conte o que precisa por texto, áudio ou foto", position: "bottom" });
-    return;
-  }
+  if (!temConteudo()) return avisarSemConteudo();
   passo.value = 3;
 }
 
@@ -231,6 +238,11 @@ function voltar() {
 
 async function enviar() {
   if (!cidade.value || !categoriaUuid.value) return;
+  // Confere antes de subir qualquer mídia, para não enviar arquivos de um pedido que o backend vai recusar.
+  if (!temConteudo()) {
+    passo.value = 2;
+    return avisarSemConteudo();
+  }
   enviando.value = true;
   try {
     // Os arquivos vão antes: o pedido leva só os uuids já confirmados. Quem já foi enviado não é reenviado numa nova tentativa.

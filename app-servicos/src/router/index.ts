@@ -2,7 +2,8 @@ import { defineRouter } from "#q-app/wrappers";
 import { createMemoryHistory, createRouter, createWebHashHistory, createWebHistory } from "vue-router";
 import routes from "./routes";
 import { useSessaoStore } from "src/stores/sessao";
-import { registrarAoExpirarSessao } from "src/boot/axios";
+import { registrarAoExpirarSessao, registrarRenovacaoSessao } from "src/boot/axios";
+import { armazenamento } from "src/@modules/sessao/armazenamento";
 
 export default defineRouter(({ store }) => {
   const createHistory = process.env.SERVER
@@ -25,7 +26,13 @@ export default defineRouter(({ store }) => {
     return sessao.logado ? true : { name: "entrar" };
   });
 
-  // 401 em qualquer chamada: limpa a sessão e volta para o login.
+  // 401 com dispositivo confiável: troca o deviceToken por um token novo (o socket reconecta ao mudar o token).
+  registrarRenovacaoSessao(async () => {
+    const deviceToken = armazenamento.deviceToken();
+    return !!deviceToken && (await sessao.entrarComDispositivo(deviceToken));
+  });
+
+  // 401 que a renovação não resolveu: limpa a sessão e volta para o login.
   registrarAoExpirarSessao(() => {
     sessao.limpar();
     void router.replace({ name: "entrar" });

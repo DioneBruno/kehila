@@ -5,6 +5,8 @@ import type { Limites } from "src/@modules/http/servicos.http";
 import { urlApi } from "src/@modules/http/urlApi";
 
 const NOME_PADRAO = "Serviços";
+/** O boot espera a marca para montar o app: sem resposta em 5 s segue com o padrão. */
+const ESPERA_LAYOUT_MS = 5000;
 
 function definirMeta(nome: string, conteudo: string) {
   let meta = document.querySelector<HTMLMetaElement>(`meta[name="${nome}"]`);
@@ -38,7 +40,7 @@ export const useMarcaStore = defineStore("marca", {
     /** Busca a marca da empresa (pelo domínio) e aplica no documento; falhando, mantém o padrão. */
     async carregar() {
       try {
-        const layout = await servicosHttp.layout();
+        const layout = await servicosHttp.layout(ESPERA_LAYOUT_MS);
         this.nomeApp = layout.nomeApp || NOME_PADRAO;
         this.corPrimaria = layout.corPrimaria || null;
         this.iconeUrl = layout.iconeUrl ?? null;

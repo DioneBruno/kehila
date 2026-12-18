@@ -80,6 +80,11 @@ async function indisponivel() {
   await router.replace({ name: "inicio" });
 }
 
+/** 401 já foi tratado pelo interceptor (renovou a sessão ou levou ao login). */
+function ehSessao(e: any): boolean {
+  return e?.response?.status === 401;
+}
+
 function ehIndisponivel(e: any): boolean {
   const status = e?.response?.status;
   return status === 404 || status === 409;
@@ -90,7 +95,7 @@ async function carregar() {
     pedido.value = await prestadorHttp.pedido(props.uuid);
   } catch (e: any) {
     if (ehIndisponivel(e)) await indisponivel();
-    else if (carregando.value) Notify.create({ type: "negative", message: mensagemDoErro(e), position: "bottom" });
+    else if (carregando.value && !ehSessao(e)) Notify.create({ type: "negative", message: mensagemDoErro(e), position: "bottom" });
   } finally {
     carregando.value = false;
   }
@@ -105,7 +110,7 @@ async function enviar() {
     await router.replace({ name: "conversa", params: { uuid: conversaUuid } });
   } catch (e: any) {
     if (ehIndisponivel(e)) await indisponivel();
-    else Notify.create({ type: "negative", message: mensagemDoErro(e), position: "bottom" });
+    else if (!ehSessao(e)) Notify.create({ type: "negative", message: mensagemDoErro(e), position: "bottom" });
   } finally {
     enviando.value = false;
   }
