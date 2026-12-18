@@ -228,7 +228,8 @@ export class ServicosService {
     );
     if (!confirmou) return false;
     const r = await this.executar(() => this.$categoriaHttp.cadastrarCatalogoBase());
-    if (!r) return false;
+    // Com validateStatus aberto, um erro do backend chega aqui sem `data`.
+    if (!r?.data) return false;
     this.$q.notify({ type: "positive", message: mensagemCatalogo(r.data), timeout: 6000 });
     return true;
   }

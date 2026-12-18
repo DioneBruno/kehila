@@ -75,6 +75,8 @@ async function garantirItem(
   const [inserido] = await manager.query(input.inserir, [randomUUID(), companyUuid, item.nome, item.ordem, item.ativo, ...extra]);
   if (inserido) return { uuid: inserido.uuid, criado: true };
   const [existente] = await manager.query(input.buscar, [companyUuid, item.nome, ...extra]);
+  // Só some se o conflitante foi excluído ou desfeito entre o INSERT e o SELECT: aborta a importação, que pode ser repetida.
+  if (!existente) throw new ApiError("O cadastro mudou durante a importação; tente de novo", 409);
   return { uuid: existente.uuid, criado: false };
 }
 
@@ -269,6 +271,8 @@ export class ArvoreRepository {
    * Numa transação, acrescenta o que falta do catálogo: casa pelo nome (sem diferenciar maiúsculas) dentro do mesmo pai
    * e não altera o que já existe. INSERT … ON CONFLICT DO NOTHING nos índices únicos de lower(nome): quem perde a corrida
    * reaproveita a linha. Serviço novo em grupo que já existia passa pela mesma auto-ligação de incluirServico.
+   * As travas dos prestadores (grupo a grupo) ficam até o fim da transação: um incluirServico em paralelo pode dar
+   * deadlock e o Postgres aborta um dos dois; a importação volta inteira e pode ser repetida.
    */
   async importarCatalogo(companyUuid: string, catalogo: CatalogoBase): Promise<ResultadoCatalogo> {
     return this.hub.database!.transaction(async (manager) => {
