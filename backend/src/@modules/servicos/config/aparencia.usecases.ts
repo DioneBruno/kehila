@@ -1,5 +1,5 @@
 import { ApiError } from "src/@modules/shared/apiError";
-import { ArquivosService, ContextoUpload } from "../arquivos/arquivos.service";
+import { ArquivosService } from "../arquivos/arquivos.service";
 import { ConfigServicos } from "./configServicos";
 import { ConfigServicosRepository } from "./config.repository";
 
@@ -55,30 +55,11 @@ export class AparenciaUsecase {
   }
 }
 
-/** Upload do ícone do app pelo painel (fluxo da Task 7): só `icone_app`, só PNG, só equipe. */
+/** Ícone do app enviado pelo painel: passa pelo servidor (sem CORS no bucket), só PNG conferido pelos bytes. */
 export class IconeAppUsecase {
-  constructor(
-    private readonly arquivos: ArquivosService,
-    private readonly repository: ConfigServicosRepository,
-  ) {}
+  constructor(private readonly arquivos: ArquivosService) {}
 
-  solicitar(companyUuid: string, body: any) {
-    if (typeof body?.mime !== "string" || body.mime.toLowerCase() !== "image/png") throw new ApiError(MSG_ICONE_PNG, 400);
-    return this.arquivos.solicitar(this.contexto(companyUuid), {
-      donoTipo: "icone_app",
-      donoUuid: null,
-      midia: "foto",
-      mime: "image/png",
-      tamanhoBytes: body?.tamanhoBytes,
-    });
-  }
-
-  async confirmar(companyUuid: string, uuid: string) {
-    if (!UUID.test(uuid) || !(await this.repository.iconePendenteOuValido(companyUuid, uuid))) throw new ApiError("Arquivo não encontrado", 404);
-    return this.arquivos.confirmar(this.contexto(companyUuid), uuid);
-  }
-
-  private contexto(companyUuid: string): ContextoUpload {
-    return { companyUuid, pessoaUuid: null, interno: true };
+  enviar(companyUuid: string, buffer: unknown): Promise<{ uuid: string }> {
+    return this.arquivos.gravarDaEmpresa(companyUuid, "icone_app", buffer, ["image/png"], MSG_ICONE_PNG);
   }
 }

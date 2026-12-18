@@ -46,6 +46,8 @@ async function erro(fn: () => Promise<unknown>) {
   return null;
 }
 
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
 describe("painel da empresa: operação", () => {
   const hub = new ConnectionHub({ database: dataSource });
   const storage: any = {
@@ -53,11 +55,12 @@ describe("painel da empresa: operação", () => {
     generatePresignerUrl: jest.fn(async (p: string) => `https://get/${p}`),
     headObject: jest.fn(async () => ({ tamanhoBytes: 1000 })),
     remover: jest.fn(async () => undefined),
+    upload: jest.fn(async (p: string) => ({ path: p })),
   };
   const configRepo = new ConfigServicosRepository(hub);
   const config = new ConfigServicos(configRepo, storage);
   const aparencia = new AparenciaUsecase(configRepo, config);
-  const icone = new IconeAppUsecase(new ArquivosService(new ArquivosRepository(hub), storage), configRepo);
+  const icone = new IconeAppUsecase(new ArquivosService(new ArquivosRepository(hub), storage));
   const pedidos = new PainelPedidosUsecase(new PainelPedidosRepository(hub));
   const ocorrencias = new PainelOcorrenciasUsecase(new PainelOcorrenciasRepository(hub));
   const avaliacoes = new PainelAvaliacoesUsecase(new PainelAvaliacoesRepository(hub));
@@ -479,24 +482,42 @@ describe("painel da empresa: operação", () => {
       }
     });
 
-    test("upload do ícone: só PNG, vira icone_app sem pessoa e pode ser confirmado", async () => {
-      expect(await erro(() => icone.solicitar(A, { mime: "image/jpeg", tamanhoBytes: 1000 }))).toEqual({ status: 400, message: "Envie o ícone em PNG" });
-      expect(await erro(() => icone.solicitar(A, { tamanhoBytes: 1000 }))).toEqual({ status: 400, message: "Envie o ícone em PNG" });
-      const { uuid } = await icone.solicitar(A, { mime: "image/png", tamanhoBytes: 1000, donoTipo: "pedido" });
-      const [l] = await dataSource.query(`SELECT dono_tipo, enviado_por_pessoa_uuid, confirmado FROM servico_arquivos WHERE uuid = $1`, [uuid]);
-      expect(l).toEqual({ dono_tipo: "icone_app", enviado_por_pessoa_uuid: null, confirmado: false });
-      await icone.confirmar(A, uuid);
+    test("envio do ícone pelo servidor: só PNG (conferido pelos bytes), vira icone_app confirmado sem pessoa", async () => {
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+      for (const buffer of [jpeg, Buffer.from("GIF89a....")]) {
+        expect(await erro(() => icone.enviar(A, buffer))).toEqual({ status: 400, message: "Envie o ícone em PNG" });
+      }
+      for (const buffer of [undefined, Buffer.alloc(0)]) {
+        expect(await erro(() => icone.enviar(A, buffer))).toEqual({ status: 400, message: "Envie uma imagem" });
+      }
+      storage.upload.mockClear();
+      const { uuid } = await icone.enviar(A, PNG);
+      const [l] = await dataSource.query(`SELECT dono_tipo, enviado_por_pessoa_uuid, confirmado, tamanho_bytes::int AS tamanho_bytes, mime, path FROM servico_arquivos WHERE uuid = $1`, [uuid]);
+      expect(l).toEqual({
+        dono_tipo: "icone_app",
+        enviado_por_pessoa_uuid: null,
+        confirmado: true,
+        tamanho_bytes: PNG.length,
+        mime: "image/png",
+        path: `servicos/${A}/icone_app/${uuid}.png`,
+      });
+      expect(storage.upload).toHaveBeenCalledWith(`servicos/${A}/icone_app/${uuid}.png`, PNG, "image/png");
       await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", iconeArquivoUuid: uuid });
     });
 
-    test("confirmar só aceita ícone da própria empresa; outros arquivos → 404", async () => {
-      const outra = await arquivoIcone(B);
-      const cliente = await pessoa();
-      const foto = randomUUID();
-      await dataSource.query(`INSERT INTO servico_arquivos (uuid, company_uuid, dono_tipo, midia, path, enviado_por_pessoa_uuid) VALUES ($1, $2, 'foto_pessoa', 'foto', 'f.jpg', $3)`, [foto, A, cliente.uuid]);
-      expect(await erro(() => icone.confirmar(A, outra))).toMatchObject({ status: 404 });
-      expect(await erro(() => icone.confirmar(A, foto))).toMatchObject({ status: 404 });
-      expect(await erro(() => icone.confirmar(A, "x"))).toMatchObject({ status: 404 });
+    test("envio do ícone: acima do limite de foto é recusado e nada é gravado", async () => {
+      const grande = Buffer.concat([PNG, Buffer.alloc(10 * 1024 * 1024)]);
+      storage.upload.mockClear();
+      expect(await erro(() => icone.enviar(A, grande))).toEqual({ status: 400, message: "Arquivo maior que o permitido (máx. 10 MB)" });
+      expect(storage.upload).not.toHaveBeenCalled();
+    });
+
+    test("envio do ícone: falha no storage não deixa registro do arquivo", async () => {
+      storage.upload.mockRejectedValueOnce(new Error("s3 fora"));
+      const antes = await dataSource.query(`SELECT count(*)::int AS n FROM servico_arquivos WHERE company_uuid = $1 AND deleted_at IS NULL`, [A]);
+      expect(await erro(() => icone.enviar(A, PNG))).not.toBeNull();
+      const depois = await dataSource.query(`SELECT count(*)::int AS n FROM servico_arquivos WHERE company_uuid = $1 AND deleted_at IS NULL`, [A]);
+      expect(depois[0].n).toBe(antes[0].n);
     });
   });
 });

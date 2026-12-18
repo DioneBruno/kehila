@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import type { Request, Response } from "express";
 import {
   AlterarCategoriaUsecase,
@@ -9,6 +9,7 @@ import {
 import { CategoriaImagemUsecase } from "src/@modules/servicos/categorias/categoriaImagem.usecase";
 import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "src/@modules/servicos/planos/planos.usecases";
 import { exigirAdmin } from "../middleware/perfil.middleware";
+import { ImagemGrandeInterceptor, UPLOAD_IMAGEM } from "./uploadImagem";
 
 function camposCategoria(body: any) {
   return { nome: body?.nome, icone: body?.icone, ordem: body?.ordem, ativa: body?.ativa, imagemArquivoUuid: body?.imagemArquivoUuid };
@@ -50,15 +51,11 @@ export class PainelCadastrosController {
     return res.status(201).json({ success: true, data });
   }
 
-  /** Upload da imagem da categoria (antes de salvar a categoria): só JPG, PNG ou WebP, só equipe. */
-  @Post("categorias/imagem/solicitar")
-  async solicitarImagemCategoria(@Req() req: Request | any, @Body() body: any, @Res() res: Response) {
-    return res.status(201).json(await this.imagemCategoria.solicitar(req.companyUuid, body));
-  }
-
-  @Post("categorias/imagem/:uuid/confirmar")
-  async confirmarImagemCategoria(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
-    return res.status(200).json(await this.imagemCategoria.confirmar(req.companyUuid, uuid));
+  /** Imagem da categoria (antes de salvar a categoria; multipart, campo `arquivo`): passa pelo servidor, só JPG, PNG ou WebP. */
+  @Post("categorias/imagem")
+  @UseInterceptors(ImagemGrandeInterceptor, UPLOAD_IMAGEM)
+  async enviarImagemCategoria(@Req() req: Request | any, @UploadedFile() arquivo: any, @Res() res: Response) {
+    return res.status(201).json(await this.imagemCategoria.enviar(req.companyUuid, arquivo?.buffer));
   }
 
   @Patch("categorias/:uuid")

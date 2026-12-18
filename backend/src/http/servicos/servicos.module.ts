@@ -165,8 +165,8 @@ import {
     },
     {
       provide: CategoriaImagemUsecase,
-      useFactory: (a: ArquivosService, r: CategoriasRepository) => new CategoriaImagemUsecase(a, r),
-      inject: [ArquivosService, CategoriasRepository],
+      useFactory: (a: ArquivosService) => new CategoriaImagemUsecase(a),
+      inject: [ArquivosService],
     },
     ...[IncluirCategoriaUsecase, AlterarCategoriaUsecase, DeletarCategoriaUsecase].map((Usecase) => ({
       provide: Usecase,
@@ -247,8 +247,8 @@ import {
     },
     {
       provide: IconeAppUsecase,
-      useFactory: (a: ArquivosService, r: ConfigServicosRepository) => new IconeAppUsecase(a, r),
-      inject: [ArquivosService, ConfigServicosRepository],
+      useFactory: (a: ArquivosService) => new IconeAppUsecase(a),
+      inject: [ArquivosService],
     },
     { provide: ConfigServicosRepository, useFactory: (hub: ConnectionHub) => new ConfigServicosRepository(hub), inject: [ConnectionHub] },
     {

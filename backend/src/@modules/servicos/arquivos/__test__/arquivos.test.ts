@@ -199,12 +199,13 @@ describe("arquivos (mídia): limites e acesso", () => {
       expect(linha.dono_uuid).toBe(PRESTADOR_OK);
     });
 
-    test("icone_app: recusado na rota do app (403); com interno aceita só image/png e sem pessoa", async () => {
-      const icone = { donoTipo: "icone_app" as const, midia: "foto" as const, mime: "image/png", tamanhoBytes: 1000 };
-      expect(await erro(() => service.solicitar(ctx(A, P_CLIENTE), icone))).toEqual({ status: 403, message: "Acesso não permitido" });
-      expect(await erro(() => service.solicitar(ctx(A, null, true), { ...icone, mime: "image/jpeg" }))).toEqual({ status: 400, message: "Formato não aceito" });
-      const saida = await service.solicitar(ctx(A, null, true), icone);
-      expect(saida.uploadUrl).toContain(`servicos/${A}/icone_app/${saida.uuid}.png`);
+    test("icone_app e categoria não usam URL assinada (vão pelo servidor): 400 em qualquer rota", async () => {
+      for (const donoTipo of ["icone_app", "categoria"] as const) {
+        const entrada = { donoTipo, midia: "foto" as const, mime: "image/png", tamanhoBytes: 1000 };
+        for (const c of [ctx(A, P_CLIENTE), ctx(A, null, true)]) {
+          expect(await erro(() => service.solicitar(c, entrada))).toEqual({ status: 400, message: "Tipo de arquivo inválido" });
+        }
+      }
     });
 
     test("foto_pessoa: só foto; dono é a própria pessoa; confirmar a nova não apaga a anterior", async () => {

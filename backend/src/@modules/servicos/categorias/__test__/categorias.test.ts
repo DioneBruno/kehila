@@ -55,9 +55,10 @@ describe("categorias (painel)", () => {
     generatePresignerUrl: jest.fn(async (p: string) => `https://get/${p}`),
     headObject: jest.fn(async () => ({ tamanhoBytes: 1000 })),
     remover: jest.fn(async () => undefined),
+    upload: jest.fn(async (p: string) => ({ path: p })),
   };
   const listar = new ListarCategoriasUsecase(repo, storage);
-  const imagem = new CategoriaImagemUsecase(new ArquivosService(new ArquivosRepository(hub), storage), repo);
+  const imagem = new CategoriaImagemUsecase(new ArquivosService(new ArquivosRepository(hub), storage));
   const config = new ConfigServicos(new ConfigServicosRepository(hub), storage);
 
   async function arquivo(company = A, confirmado = true, donoTipo = "categoria") {
@@ -182,43 +183,38 @@ describe("categorias (painel)", () => {
     expect(await listar.execute(A)).toHaveLength(2);
   });
   describe("imagem da categoria", () => {
-    test("upload: só JPG, PNG ou WebP; vira arquivo `categoria` sem pessoa e pode ser confirmado", async () => {
+    test("envio pelo servidor: só JPG, PNG ou WebP (pelos bytes); vira arquivo `categoria` confirmado sem pessoa", async () => {
       const msg = { status: 400, message: "Envie a imagem em JPG, PNG ou WebP" };
-      for (const mime of ["image/heic", "image/gif", "video/mp4", undefined]) {
-        expect(await erro(() => imagem.solicitar(A, { mime, tamanhoBytes: 1000 }))).toEqual(msg);
+      for (const buffer of [Buffer.from("GIF89a...."), Buffer.from("texto qualquer"), Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70])]) {
+        expect(await erro(() => imagem.enviar(A, buffer))).toEqual(msg);
       }
-      for (const mime of ["image/jpeg", "image/png", "IMAGE/WEBP"]) {
-        const { uuid, uploadUrl } = await imagem.solicitar(A, { mime, tamanhoBytes: 1000, donoTipo: "pedido" });
-        expect(uploadUrl).toBe("https://put");
-        const [l] = await dataSource.query(`SELECT dono_tipo, enviado_por_pessoa_uuid, confirmado, path FROM servico_arquivos WHERE uuid = $1`, [
-          uuid,
-        ]);
-        expect(l).toMatchObject({ dono_tipo: "categoria", enviado_por_pessoa_uuid: null, confirmado: false });
-        expect(l.path).toContain(`servicos/${A}/categoria/${uuid}.`);
-        expect(await imagem.confirmar(A, uuid)).toEqual({ uuid });
+      for (const buffer of [undefined, Buffer.alloc(0)]) {
+        expect(await erro(() => imagem.enviar(A, buffer))).toEqual({ status: 400, message: "Envie uma imagem" });
       }
-    });
-
-    test("upload: tamanho acima do limite de foto é recusado", async () => {
-      expect((await erro(() => imagem.solicitar(A, { mime: "image/png", tamanhoBytes: 999 * 1024 * 1024 })))?.status).toBe(400);
-    });
-
-    test("confirmar só aceita imagem de categoria da própria empresa; outros arquivos → 404", async () => {
-      const outra = await arquivo(B, false);
-      const icone = await arquivo(A, false, "icone_app");
-      for (const uuid of [outra, icone, randomUUID(), "x"]) {
-        expect(await erro(() => imagem.confirmar(A, uuid))).toMatchObject({ status: 404 });
+      const formatos: [Buffer, string, string][] = [
+        [Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]), "image/jpeg", "jpg"],
+        [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), "image/png", "png"],
+        [Buffer.concat([Buffer.from("RIFF"), Buffer.from([1, 2, 3, 4]), Buffer.from("WEBPVP8 ")]), "image/webp", "webp"],
+      ];
+      for (const [buffer, mime, ext] of formatos) {
+        storage.upload.mockClear();
+        const { uuid } = await imagem.enviar(A, buffer);
+        const [l] = await dataSource.query(
+          `SELECT dono_tipo, enviado_por_pessoa_uuid, confirmado, mime, path, tamanho_bytes::int AS tamanho_bytes FROM servico_arquivos WHERE uuid = $1`,
+          [uuid],
+        );
+        const path = `servicos/${A}/categoria/${uuid}.${ext}`;
+        expect(l).toEqual({ dono_tipo: "categoria", enviado_por_pessoa_uuid: null, confirmado: true, mime, path, tamanho_bytes: buffer.length });
+        expect(storage.upload).toHaveBeenCalledWith(path, buffer, mime);
+        await incluir.execute({ companyUuid: A, nome: `Cat ${ext}`, imagemArquivoUuid: uuid });
       }
     });
 
-    test("arquivo `categoria` não pode ser pedido pela rota do app (sem interno) → 403", async () => {
-      const servico = new ArquivosService(new ArquivosRepository(hub), storage);
-      const ctx = { companyUuid: A, pessoaUuid: randomUUID(), interno: false };
-      expect(await erro(() => servico.solicitar(ctx, { donoTipo: "categoria", midia: "foto", mime: "image/png", tamanhoBytes: 1000 }))).toMatchObject(
-        {
-          status: 403,
-        },
-      );
+    test("envio: acima do limite de foto é recusado sem gravar nada", async () => {
+      const grande = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(10 * 1024 * 1024)]);
+      storage.upload.mockClear();
+      expect(await erro(() => imagem.enviar(A, grande))).toEqual({ status: 400, message: "Arquivo maior que o permitido (máx. 10 MB)" });
+      expect(storage.upload).not.toHaveBeenCalled();
     });
 
     test("inclui com imagem e lista com imagemUrl; sem imagem a URL é null", async () => {

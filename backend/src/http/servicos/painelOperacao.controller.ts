@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import type { Response } from "express";
 import { AparenciaUsecase, IconeAppUsecase } from "src/@modules/servicos/config/aparencia.usecases";
 import { PainelAvaliacoesUsecase } from "src/@modules/servicos/avaliacoes/avaliacoes.usecases";
 import { PainelOcorrenciasUsecase } from "src/@modules/servicos/ocorrencias/ocorrencias.usecases";
 import { PainelPedidosUsecase } from "src/@modules/servicos/pedidos/painelPedidos.usecases";
+import { ImagemGrandeInterceptor, UPLOAD_IMAGEM } from "./uploadImagem";
 
 @Controller("servicos/painel")
 export class PainelOperacaoController {
@@ -71,14 +72,10 @@ export class PainelOperacaoController {
     return res.status(200).json({ success: true, data: await this.aparencia.salvar(req.companyUuid, body) });
   }
 
-  /** Upload do ícone do app: aceita só `icone_app` em PNG. */
-  @Post("arquivos/icone-app/solicitar")
-  async solicitarIcone(@Req() req: any, @Body() body: any, @Res() res: Response) {
-    return res.status(201).json(await this.icone.solicitar(req.companyUuid, body));
-  }
-
-  @Post("arquivos/icone-app/:uuid/confirmar")
-  async confirmarIcone(@Req() req: any, @Param("uuid") uuid: string, @Res() res: Response) {
-    return res.status(200).json(await this.icone.confirmar(req.companyUuid, uuid));
+  /** Ícone do app enviado pelo painel (multipart, campo `arquivo`): passa pelo servidor, só PNG. */
+  @Post("arquivos/icone-app")
+  @UseInterceptors(ImagemGrandeInterceptor, UPLOAD_IMAGEM)
+  async enviarIcone(@Req() req: any, @UploadedFile() arquivo: any, @Res() res: Response) {
+    return res.status(201).json(await this.icone.enviar(req.companyUuid, arquivo?.buffer));
   }
 }

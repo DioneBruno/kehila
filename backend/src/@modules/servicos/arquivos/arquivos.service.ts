@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { ApiError } from "src/@modules/shared/apiError";
 import { StorageInterface } from "src/@modules/shared/connections/connectionStorage.interface";
 import { ArquivoDono, LIMITES_MIDIA, MidiaTipo } from "../shared/servicos.tipos";
+import { detectarImagem, FormatoImagem } from "../shared/formatoImagem";
 import { ContextoAcesso, podeVerArquivo } from "./acessoArquivo";
 import { ArquivoServico, ArquivosRepository } from "./arquivos.repository";
 
@@ -15,11 +16,14 @@ const EXTENSOES: Record<MidiaTipo, Record<string, string>> = {
   audio: { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/x-m4a": "m4a" },
 };
 
-const DONOS: ArquivoDono[] = ["pedido", "portfolio", "mensagem", "foto_pessoa", "icone_app", "categoria"];
-/** Arquivos da empresa (não de uma pessoa): só a equipe envia, pela rota do painel, sem cadastro de pessoa. */
+/** Donos que usam URL assinada (envio direto do app ao storage). */
+const DONOS: ArquivoDono[] = ["pedido", "portfolio", "mensagem", "foto_pessoa"];
+/**
+ * Arquivos da empresa (ícone do app, imagem de categoria): a equipe envia pelo painel e o arquivo passa pelo
+ * servidor (como no Imóveis), então o bucket não precisa liberar CORS para o painel.
+ */
 const DONOS_DA_EMPRESA: ArquivoDono[] = ["icone_app", "categoria"];
-/** Imagem de categoria aparece no app em qualquer navegador: sem HEIC. */
-const MIMES_CATEGORIA = ["image/jpeg", "image/png", "image/webp"];
+export type DonoDaEmpresa = "icone_app" | "categoria";
 
 export type SolicitarUploadInput = {
   donoTipo?: ArquivoDono;
@@ -37,7 +41,12 @@ function maxMb(midia: MidiaTipo): number {
   return midia === "foto" ? LIMITES_MIDIA.fotoMaxMb : midia === "video" ? LIMITES_MIDIA.videoMaxMb : LIMITES_MIDIA.audioMaxMb;
 }
 
-function mensagemTamanho(midia: MidiaTipo): string {
+/** Limite em bytes de uma foto (SERVICOS_FOTO_MAX_MB). */
+export function limiteFotoBytes(): number {
+  return maxMb("foto") * MB;
+}
+
+export function mensagemTamanho(midia: MidiaTipo): string {
   return `Arquivo maior que o permitido (máx. ${maxMb(midia)} MB)`;
 }
 
@@ -50,17 +59,12 @@ export class ArquivosService {
   async solicitar(ctx: ContextoUpload, entrada: SolicitarUploadInput): Promise<{ uuid: string; uploadUrl: string }> {
     const donoTipo = entrada?.donoTipo as ArquivoDono;
     if (!DONOS.includes(donoTipo)) throw new ApiError("Tipo de arquivo inválido", 400);
-    // Ícone do app e imagem de categoria são da empresa: só a equipe, e a rota /app nunca passa interno (ver controller).
-    const daEmpresa = DONOS_DA_EMPRESA.includes(donoTipo);
-    if (daEmpresa && !ctx.interno) throw new ApiError("Acesso não permitido", 403);
-    if (!daEmpresa && !ctx.pessoaUuid) throw new ApiError("Cadastro não encontrado", 403);
+    if (!ctx.pessoaUuid) throw new ApiError("Cadastro não encontrado", 403);
 
     const midia = entrada.midia as MidiaTipo;
     const mime = typeof entrada.mime === "string" ? entrada.mime.toLowerCase() : "";
     const extensao = EXTENSOES[midia]?.[mime];
     if (!extensao) throw new ApiError("Formato não aceito", 400);
-    if (donoTipo === "icone_app" && mime !== "image/png") throw new ApiError("Formato não aceito", 400);
-    if (donoTipo === "categoria" && !MIMES_CATEGORIA.includes(mime)) throw new ApiError("Formato não aceito", 400);
 
     const tamanho = Number(entrada.tamanhoBytes);
     if (!Number.isFinite(tamanho) || tamanho <= 0) throw new ApiError("Tamanho do arquivo inválido", 400);
@@ -95,11 +99,52 @@ export class ArquivosService {
     return { uuid, uploadUrl };
   }
 
+  /**
+   * Recebe pelo servidor uma imagem da empresa (equipe, sem pessoa), confere formato pelos bytes e tamanho, grava no
+   * storage e já registra confirmada. Se o storage falhar, o registro é desfeito.
+   */
+  async gravarDaEmpresa(
+    companyUuid: string,
+    donoTipo: DonoDaEmpresa,
+    buffer: unknown,
+    aceitos: FormatoImagem["mime"][],
+    mensagemFormato: string,
+  ): Promise<{ uuid: string }> {
+    if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw new ApiError("Envie uma imagem", 400);
+    const formato = detectarImagem(buffer);
+    if (!formato || !aceitos.includes(formato.mime)) throw new ApiError(mensagemFormato, 400);
+    if (buffer.length > maxMb("foto") * MB) throw new ApiError(mensagemTamanho("foto"), 400);
+
+    const uuid = randomUUID();
+    const path = `servicos/${companyUuid}/${donoTipo}/${uuid}.${formato.ext}`;
+    await this.repository.inserir({
+      uuid,
+      companyUuid,
+      donoTipo,
+      donoUuid: null,
+      midia: "foto",
+      path,
+      mime: formato.mime,
+      tamanhoBytes: buffer.length,
+      duracaoSegundos: null,
+      enviadoPorPessoaUuid: null,
+    });
+    try {
+      await this.storage.upload(path, buffer, formato.mime);
+    } catch (e) {
+      await this.repository.excluir(companyUuid, uuid);
+      throw e;
+    }
+    await this.repository.confirmar(companyUuid, uuid, buffer.length);
+    return { uuid };
+  }
+
   /** Confere o objeto enviado ao storage: tamanho dentro do declarado e do limite; senão remove e recusa. */
   async confirmar(ctx: ContextoUpload, uuid: string): Promise<{ uuid: string }> {
     const arquivo = await this.repository.buscar(ctx.companyUuid, uuid);
     if (!arquivo || arquivo.enviadoPorPessoaUuid !== ctx.pessoaUuid) throw new ApiError("Arquivo não encontrado", 404);
-    if (DONOS_DA_EMPRESA.includes(arquivo.donoTipo) && !ctx.interno) throw new ApiError("Arquivo não encontrado", 404);
+    // Arquivos da empresa entram já confirmados por gravarDaEmpresa; nunca por aqui.
+    if (DONOS_DA_EMPRESA.includes(arquivo.donoTipo)) throw new ApiError("Arquivo não encontrado", 404);
     if (arquivo.confirmado) return { uuid };
 
     const objeto = await this.storage.headObject(arquivo.path);
@@ -155,9 +200,8 @@ export class ArquivosService {
         if (midia === "video") throw new ApiError("A mensagem aceita apenas foto ou áudio", 400);
         if (!donoUuid || !(await this.repository.participaDaConversa(ctx.companyUuid, donoUuid, pessoa))) throw new ApiError("Conversa não encontrada", 404);
         return donoUuid;
-      case "icone_app":
-      case "categoria":
-        return null;
+      default:
+        throw new ApiError("Tipo de arquivo inválido", 400);
     }
   }
 }

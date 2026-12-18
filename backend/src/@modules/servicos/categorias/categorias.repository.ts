@@ -60,15 +60,6 @@ export class CategoriasRepository {
     return !!linha;
   }
 
-  /** Para confirmar o upload: arquivo `categoria` da empresa enviado pela equipe (sem pessoa), confirmado ou não. */
-  async imagemPendenteOuValida(companyUuid: string, arquivoUuid: string): Promise<boolean> {
-    const [linha] = await this.hub.database!.query(
-      `SELECT 1 FROM servico_arquivos WHERE uuid = $1 AND company_uuid = $2 AND dono_tipo = 'categoria' AND enviado_por_pessoa_uuid IS NULL AND deleted_at IS NULL`,
-      [arquivoUuid, companyUuid],
-    );
-    return !!linha;
-  }
-
   async incluir(companyUuid: string, dados: CategoriaDados): Promise<Categoria> {
     const uuid = randomUUID();
     try {

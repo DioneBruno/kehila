@@ -1,4 +1,17 @@
 process.env.AUTH_JWT_SECRET = "segredo-de-teste";
+const enviados: string[] = [];
+jest.mock("src/@infra/storage/connectionStorage.awsS3", () => ({
+  ...jest.requireActual("src/@infra/storage/connectionStorage.awsS3"),
+  ConnectionStorageAwsS3: class {
+    async upload(path: string) {
+      enviados.push(path);
+      return { path };
+    }
+    async generatePresignerUrl(path: string) {
+      return `https://storage.teste/${path}`;
+    }
+  },
+}));
 jest.mock("src/@modules/notificacao/sms/enviarSmsRepository", () => ({ EnviarSmsRepository: class {} }));
 import { Global, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -37,6 +50,7 @@ describe("/servicos/painel: perfil do token", () => {
 
   afterAll(async () => {
     await app.close();
+    await dataSource.query(`DELETE FROM servico_arquivos WHERE company_uuid = $1`, [EMPRESA]);
     await dataSource.query(`DELETE FROM auth_company_modulos WHERE company_uuid = $1`, [EMPRESA]);
     await dataSource.query(`DELETE FROM auth_companies WHERE uuid = $1`, [EMPRESA]);
     await dataSource.destroy();
@@ -52,5 +66,44 @@ describe("/servicos/painel: perfil do token", () => {
   test("usuário interno (com cargo) acessa", async () => {
     const res = await get("pedidos", token({ uuid: U_EXTERNO, position: "admin", roles: [] })).expect(200);
     expect(res.body).toMatchObject({ success: true, data: [], meta: { total: 0 } });
+  });
+
+  describe("envio de imagens pelo servidor (multipart, sem CORS no bucket)", () => {
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
+    const interno = () => token({ uuid: U_EXTERNO, position: "admin", roles: [] });
+    const enviar = (rota: string, jwt: string, buffer: Buffer, nome: string) =>
+      request(app.getHttpServer()).post(`/servicos/painel/${rota}`).set("Authorization", `Bearer ${jwt}`).attach("arquivo", buffer, nome);
+
+    test("usuário externo recebe 403 nas duas rotas", async () => {
+      const externo = token({ uuid: U_EXTERNO, roles: ["usuario-externo"] });
+      await enviar("categorias/imagem", externo, JPG, "a.jpg").expect(403);
+      await enviar("arquivos/icone-app", externo, PNG, "a.png").expect(403);
+    });
+
+    test("imagem da categoria: grava pelo servidor e devolve o uuid confirmado", async () => {
+      const res = await enviar("categorias/imagem", interno(), JPG, "foto.jpg").expect(201);
+      expect(enviados).toContain(`servicos/${EMPRESA}/categoria/${res.body.uuid}.jpg`);
+      const [l] = await dataSource.query(`SELECT confirmado, dono_tipo FROM servico_arquivos WHERE uuid = $1`, [res.body.uuid]);
+      expect(l).toEqual({ confirmado: true, dono_tipo: "categoria" });
+    });
+
+    test("ícone do app: só PNG", async () => {
+      const ok = await enviar("arquivos/icone-app", interno(), PNG, "icone.png").expect(201);
+      expect(enviados).toContain(`servicos/${EMPRESA}/icone_app/${ok.body.uuid}.png`);
+      const jpg = await enviar("arquivos/icone-app", interno(), JPG, "icone.png").expect(400);
+      expect(jpg.body.message).toBe("Envie o ícone em PNG");
+    });
+
+    test("acima do limite de foto: 400 com a mensagem do módulo; sem arquivo: 400", async () => {
+      const grande = Buffer.concat([JPG, Buffer.alloc(10 * 1024 * 1024)]);
+      const res = await enviar("categorias/imagem", interno(), grande, "g.jpg").expect(400);
+      expect(res.body.message).toBe("Arquivo maior que o permitido (máx. 10 MB)");
+      const vazio = await request(app.getHttpServer())
+        .post("/servicos/painel/categorias/imagem")
+        .set("Authorization", `Bearer ${interno()}`)
+        .expect(400);
+      expect(vazio.body.message).toBe("Envie uma imagem");
+    });
   });
 });
