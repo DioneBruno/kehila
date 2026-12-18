@@ -167,4 +167,41 @@ describe("schema do módulo servicos", () => {
     const ped = await pedido(companyA, cliente);
     expect(await codigoErro(() => dataSource.query(`UPDATE servico_pedidos SET status = 'xyz' WHERE uuid = $1`, [ped]))).toBe("23514");
   });
+  test("identidade Google: (provedor, sub) e (user, provedor) são únicos entre ativas", async () => {
+    const u1 = uuid();
+    const u2 = uuid();
+    for (const u of [u1, u2]) await dataSource.query(`INSERT INTO auth_users (uuid, name) VALUES ($1, 'Teste Identidade') ON CONFLICT DO NOTHING`, [u]);
+    const sub = `sub-${u1}`;
+    const inserir = (user: string, s: string) =>
+      dataSource.query(`INSERT INTO auth_user_identidades (uuid, user_uuid, provedor, sub, email) VALUES ($1, $2, 'google', $3, 'a@b.com')`, [uuid(), user, s]);
+    try {
+      expect(await codigoErro(() => inserir(u1, sub))).toBeUndefined();
+      expect(await codigoErro(() => inserir(u2, sub))).toBe("23505");
+      expect(await codigoErro(() => inserir(u1, `${sub}-outro`))).toBe("23505");
+      await dataSource.query(`UPDATE auth_user_identidades SET deleted_at = now() WHERE user_uuid = $1`, [u1]);
+      expect(await codigoErro(() => inserir(u2, sub))).toBeUndefined();
+    } finally {
+      await dataSource.query(`DELETE FROM auth_users WHERE uuid IN ($1, $2)`, [u1, u2]);
+    }
+  });
+
+  test("telefone da pessoa pode ser nulo e várias pessoas da empresa podem ficar sem telefone", async () => {
+    const inserir = async () => {
+      const user = uuid();
+      await dataSource.query(`INSERT INTO auth_users (uuid, name) VALUES ($1, 'Teste Sem Telefone') ON CONFLICT DO NOTHING`, [user]);
+      await dataSource.query(
+        `INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone) VALUES ($1, $2, $3, 'PF', 'Sem Fone', NULL)`,
+        [uuid(), companyA, user],
+      );
+    };
+    expect(await codigoErro(inserir)).toBeUndefined();
+    expect(await codigoErro(inserir)).toBeUndefined();
+  });
+
+  test("servico_config tem google_client_id", async () => {
+    const [coluna] = await dataSource.query(
+      `SELECT character_maximum_length AS tam, is_nullable FROM information_schema.columns WHERE table_name = 'servico_config' AND column_name = 'google_client_id'`,
+    );
+    expect(coluna).toEqual({ tam: 200, is_nullable: "YES" });
+  });
 });

@@ -40,6 +40,17 @@
             </template>
           </q-input>
 
+          <q-input
+            v-model="form.googleClientId"
+            label="Client ID do Google"
+            filled
+            maxlength="200"
+            hint="Ativa o botão Entrar com Google no app. Deixe vazio para usar o padrão do sistema (ou desligar)."
+            :rules="[(v) => !v?.trim() || /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(v.trim()) || 'Client ID do Google inválido']"
+            lazy-rules
+            no-error-icon
+          />
+
           <div>
             <div class="text-caption text-grey-7 q-mb-xs">Ícone (PNG)</div>
             <div class="row items-center q-gutter-md">
@@ -71,7 +82,7 @@ export default defineComponent({
     const $service = new ServicosService();
 
     const data = reactive({
-      form: { nomeApp: "", corPrimaria: "#1976D2" },
+      form: { nomeApp: "", corPrimaria: "#1976D2", googleClientId: "" },
       iconeArquivoUuid: null as string | null,
       previa: null as string | null,
     });
@@ -80,7 +91,7 @@ export default defineComponent({
     async function carregar() {
       const a = await $service.buscarAparencia();
       if (!a) return;
-      data.form = { nomeApp: a.nomeApp, corPrimaria: a.corPrimaria };
+      data.form = { nomeApp: a.nomeApp, corPrimaria: a.corPrimaria, googleClientId: a.googleClientId ?? "" };
       data.iconeArquivoUuid = a.iconeArquivoUuid;
       data.previa = a.iconeUrl;
     }
@@ -103,11 +114,12 @@ export default defineComponent({
       const salvo = await $service.salvarAparencia({
         nomeApp: data.form.nomeApp.trim(),
         corPrimaria: data.form.corPrimaria,
+        googleClientId: data.form.googleClientId.trim() || null,
         ...(iconeArquivoUuid ? { iconeArquivoUuid } : {}),
       });
       if (salvo) {
         arquivo.value = null;
-        data.form = { nomeApp: salvo.nomeApp, corPrimaria: salvo.corPrimaria };
+        data.form = { nomeApp: salvo.nomeApp, corPrimaria: salvo.corPrimaria, googleClientId: salvo.googleClientId ?? "" };
         data.iconeArquivoUuid = salvo.iconeArquivoUuid;
         data.previa = salvo.iconeUrl;
       }

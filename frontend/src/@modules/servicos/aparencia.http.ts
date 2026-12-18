@@ -5,9 +5,10 @@ export type Aparencia = {
   corPrimaria: string;
   iconeArquivoUuid: string | null;
   iconeUrl: string | null;
+  googleClientId: string | null;
 };
 
-export type AparenciaInput = { nomeApp: string; corPrimaria: string; iconeArquivoUuid?: string | null };
+export type AparenciaInput = { nomeApp: string; corPrimaria: string; iconeArquivoUuid?: string | null; googleClientId?: string | null };
 
 export class AparenciaHttp {
   constructor(readonly http: HttpClient) {}

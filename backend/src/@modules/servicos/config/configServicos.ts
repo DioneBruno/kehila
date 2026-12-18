@@ -9,6 +9,7 @@ export type LayoutServicos = {
   nomeApp: string;
   corPrimaria: string;
   iconeUrl: string | null;
+  googleClientId: string | null;
   limites: typeof LIMITES_MIDIA;
 };
 
@@ -26,7 +27,13 @@ export class ConfigServicos {
       const caminho = await this.repository.caminhoIcone(companyUuid, config.iconeArquivoUuid);
       if (caminho) iconeUrl = await this.storage.generatePresignerUrl(caminho, URL_EXPIRA_EM_SEGUNDOS);
     }
-    return { nomeApp, corPrimaria: config?.corPrimaria || COR_PRIMARIA_PADRAO, iconeUrl, limites: LIMITES_MIDIA };
+    const googleClientId = config?.googleClientId || process.env.SERVICOS_GOOGLE_CLIENT_ID || null;
+    return { nomeApp, corPrimaria: config?.corPrimaria || COR_PRIMARIA_PADRAO, iconeUrl, googleClientId, limites: LIMITES_MIDIA };
+  }
+
+  /** Client ID do Google da empresa (ou o padrão do ambiente); `null` desliga o login com Google. */
+  async googleClientId(companyUuid: string): Promise<string | null> {
+    return (await this.layout(companyUuid)).googleClientId;
   }
 
   /**

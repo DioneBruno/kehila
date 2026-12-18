@@ -4,9 +4,11 @@ import { ConfigServicos } from "./configServicos";
 import { ConfigServicosRepository } from "./config.repository";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const GOOGLE_CLIENT_ID = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
 const COR = /^#[0-9A-Fa-f]{6}$/;
 export const MSG_NOME_APP = "Informe o nome do app (até 60 caracteres)";
 export const MSG_COR = "Cor inválida. Use #RRGGBB";
+export const MSG_GOOGLE_CLIENT_ID = "Client ID do Google inválido";
 export const MSG_ICONE_PNG = "Envie o ícone em PNG";
 
 /** Layout e manifest são lidos direto do banco a cada chamada (sem cache), então salvar já vale para o app. */
@@ -19,7 +21,7 @@ export class AparenciaUsecase {
   async obter(companyUuid: string) {
     const { nomeApp, corPrimaria, iconeUrl } = await this.config.layout(companyUuid);
     const salvo = await this.repository.buscar(companyUuid);
-    return { nomeApp, corPrimaria, iconeArquivoUuid: salvo?.iconeArquivoUuid ?? null, iconeUrl };
+    return { nomeApp, corPrimaria, iconeArquivoUuid: salvo?.iconeArquivoUuid ?? null, iconeUrl, googleClientId: salvo?.googleClientId ?? null };
   }
 
   async salvar(companyUuid: string, body: any) {
@@ -37,8 +39,19 @@ export class AparenciaUsecase {
       }
       iconeArquivoUuid = body.iconeArquivoUuid.toLowerCase();
     }
-    await this.repository.salvar(companyUuid, { nomeApp, corPrimaria: body.corPrimaria, iconeArquivoUuid });
+    const googleClientId = this.googleClientId(body.googleClientId);
+    await this.repository.salvar(companyUuid, { nomeApp, corPrimaria: body.corPrimaria, iconeArquivoUuid, googleClientId });
     return this.obter(companyUuid);
+  }
+
+  /** Vazio/ausente → null (usa o padrão do ambiente); senão precisa ter o formato de um Client ID do Google. */
+  private googleClientId(valor: unknown): string | null {
+    if (valor === undefined || valor === null) return null;
+    if (typeof valor !== "string") throw new ApiError(MSG_GOOGLE_CLIENT_ID, 400);
+    const id = valor.trim();
+    if (!id) return null;
+    if (id.length > 200 || !GOOGLE_CLIENT_ID.test(id)) throw new ApiError(MSG_GOOGLE_CLIENT_ID, 400);
+    return id;
   }
 }
 

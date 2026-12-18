@@ -404,7 +404,7 @@ describe("painel da empresa: operação", () => {
 
   describe("aparência", () => {
     test("sem configuração: devolve o nome da empresa e a cor padrão", async () => {
-      expect(await aparencia.obter(A)).toEqual({ nomeApp: "Empresa Teste Servicos Painel", corPrimaria: "#1976d2", iconeArquivoUuid: null, iconeUrl: null });
+      expect(await aparencia.obter(A)).toEqual({ nomeApp: "Empresa Teste Servicos Painel", corPrimaria: "#1976d2", iconeArquivoUuid: null, iconeUrl: null, googleClientId: null });
     });
 
     test("salva e o layout e o manifest já refletem (sem cache)", async () => {
@@ -419,6 +419,44 @@ describe("painel da empresa: operação", () => {
       expect((await aparencia.obter(A)).iconeArquivoUuid).toBe(ic);
       await aparencia.salvar(A, { nomeApp: "Meu Trampo 2", corPrimaria: "#AABBCC", iconeArquivoUuid: null });
       expect((await aparencia.obter(A)).iconeUrl).toBeNull();
+    });
+
+    test("Client ID do Google: grava, devolve no layout, vazio vira null e inválido é 400", async () => {
+      const id = "123-abc.apps.googleusercontent.com";
+      const r = await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", googleClientId: `  ${id} ` });
+      expect(r.googleClientId).toBe(id);
+      expect((await config.layout(A)).googleClientId).toBe(id);
+      expect(await config.googleClientId(A)).toBe(id);
+      for (const vazio of ["", "   ", null]) {
+        await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", googleClientId: vazio });
+        expect((await aparencia.obter(A)).googleClientId).toBeNull();
+      }
+      await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", googleClientId: id });
+      await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233" });
+      expect((await aparencia.obter(A)).googleClientId).toBeNull();
+      for (const invalido of ["x", "abc.apps.googleusercontent.com", `1-a.apps.googleusercontent.com.evil`, `1-${"a".repeat(200)}.apps.googleusercontent.com`, 5]) {
+        expect(await erro(() => aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", googleClientId: invalido }))).toEqual({
+          status: 400,
+          message: "Client ID do Google inválido",
+        });
+      }
+    });
+
+    test("sem Client ID na empresa, o layout usa SERVICOS_GOOGLE_CLIENT_ID; sem nenhum, null", async () => {
+      const anterior = process.env.SERVICOS_GOOGLE_CLIENT_ID;
+      try {
+        process.env.SERVICOS_GOOGLE_CLIENT_ID = "999-env.apps.googleusercontent.com";
+        expect((await config.layout(A)).googleClientId).toBe("999-env.apps.googleusercontent.com");
+        expect(await config.googleClientId(A)).toBe("999-env.apps.googleusercontent.com");
+        await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", googleClientId: "123-abc.apps.googleusercontent.com" });
+        expect(await config.googleClientId(A)).toBe("123-abc.apps.googleusercontent.com");
+        delete process.env.SERVICOS_GOOGLE_CLIENT_ID;
+        await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233" });
+        expect((await config.layout(A)).googleClientId).toBeNull();
+      } finally {
+        if (anterior === undefined) delete process.env.SERVICOS_GOOGLE_CLIENT_ID;
+        else process.env.SERVICOS_GOOGLE_CLIENT_ID = anterior;
+      }
     });
 
     test("validações de nome e cor", async () => {
