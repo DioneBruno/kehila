@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import dataSource from "src/@infra/database/datasource";
+import { criarArvore } from "./arvore.fixture";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { ArquivosRepository } from "../arquivos/arquivos.repository";
 import { ArquivosService } from "../arquivos/arquivos.service";
@@ -27,6 +28,8 @@ const TABELAS = [
   "servico_config",
   "servico_arquivos",
   "servico_pessoas",
+  "servico_servicos",
+  "servico_grupos",
   "servico_categorias",
 ];
 
@@ -65,6 +68,7 @@ describe("painel da empresa: operação", () => {
   const ocorrencias = new PainelOcorrenciasUsecase(new PainelOcorrenciasRepository(hub));
   const avaliacoes = new PainelAvaliacoesUsecase(new PainelAvaliacoesRepository(hub));
   let n = 0;
+  const servicoDaCategoria = new Map<string, string>();
 
   async function pessoa(company = A, nome = "Pessoa") {
     const user = randomUUID();
@@ -77,9 +81,9 @@ describe("painel da empresa: operação", () => {
     return { uuid, user };
   }
   async function categoria(company = A) {
-    const uuid = randomUUID();
-    await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome) VALUES ($1, $2, $3)`, [uuid, company, `Cat ${uuid}`]);
-    return uuid;
+    const { categoriaUuid, servicosUuids } = await criarArvore(company);
+    servicoDaCategoria.set(categoriaUuid, servicosUuids[0]);
+    return categoriaUuid;
   }
   async function prestador(company = A, nome = "Prestador") {
     const p = await pessoa(company, nome);
@@ -90,9 +94,9 @@ describe("painel da empresa: operação", () => {
   async function pedido(company: string, cliente: string, cat: string, extra: { status?: string; contratado?: string; created?: string; ibge?: string; titulo?: string } = {}) {
     const uuid = randomUUID();
     await dataSource.query(
-      `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, titulo, descricao, logradouro, numero, cidade, uf, cidade_ibge, status, prestador_contratado_uuid, contratado_em, created_at)
-       VALUES ($1, $2, $3, $4, $5, 'Descrição', 'Rua A', '10', 'São Paulo', 'SP', $6, $7, $8, now(), COALESCE($9::timestamp, now()))`,
-      [uuid, company, cliente, cat, extra.titulo ?? "Trocar chuveiro", extra.ibge ?? "3550308", extra.status ?? "aberto", extra.contratado ?? null, extra.created ?? null],
+      `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo, descricao, logradouro, numero, cidade, uf, cidade_ibge, status, prestador_contratado_uuid, contratado_em, created_at)
+       VALUES ($1, $2, $3, $4, $10, $5, 'Descrição', 'Rua A', '10', 'São Paulo', 'SP', $6, $7, $8, now(), COALESCE($9::timestamp, now()))`,
+      [uuid, company, cliente, cat, extra.titulo ?? "Trocar chuveiro", extra.ibge ?? "3550308", extra.status ?? "aberto", extra.contratado ?? null, extra.created ?? null, servicoDaCategoria.get(cat)],
     );
     return uuid;
   }

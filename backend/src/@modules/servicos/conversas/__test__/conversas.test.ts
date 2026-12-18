@@ -1,4 +1,5 @@
 import dataSource from "src/@infra/database/datasource";
+import { criarServicosNasCategorias } from "../../__test__/arvore.fixture";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { PessoaServico } from "../../pessoas/pessoas.repository";
 import { CancelarPedidoUsecase } from "../../pedidos/acoesPedido.usecases";
@@ -35,10 +36,12 @@ async function erro(fn: () => Promise<unknown>) {
 async function limpar() {
   await dataSource.query(`UPDATE servico_pessoas SET foto_arquivo_uuid = NULL WHERE company_uuid = ANY($1)`, [[A, B]]);
   await dataSource.query(`DELETE FROM auth_company_domains WHERE company_uuid = ANY($1)`, [[A, B]]);
-  for (const t of ["servico_email_envios", "servico_mensagens", "servico_arquivos", "servico_conversas", "servico_avisos", "servico_pedidos", "servico_prestador_cidades", "servico_prestador_categorias", "servico_prestadores", "servico_planos", "servico_categorias", "servico_pessoas"]) {
+  for (const t of ["servico_email_envios", "servico_mensagens", "servico_arquivos", "servico_conversas", "servico_avisos", "servico_pedidos", "servico_prestador_cidades", "servico_prestador_servicos", "servico_prestadores", "servico_planos", "servico_servicos", "servico_grupos", "servico_categorias", "servico_pessoas"]) {
     await dataSource.query(`DELETE FROM ${t} WHERE company_uuid = ANY($1)`, [[A, B]]);
   }
 }
+
+let SERVICO: Record<string, string>;
 
 describe("conversas e mensagens", () => {
   const hub = new ConnectionHub({ database: dataSource });
@@ -100,6 +103,7 @@ describe("conversas e mensagens", () => {
     }
     await dataSource.query(`INSERT INTO auth_company_domains (uuid, company_uuid, domain, active) VALUES (gen_random_uuid(), $1, $2, true)`, [A, DOMINIO]);
     await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome, ativa) VALUES ($1, $3, 'Cat CV', true), ($2, $4, 'Cat B', true)`, [CAT, CAT_B, A, B]);
+    SERVICO = await criarServicosNasCategorias([CAT, CAT_B]);
     await dataSource.query(`INSERT INTO servico_planos (uuid, company_uuid, nome, prioridade, atraso_aviso_minutos, ativo) VALUES ($1, $4, 'Ouro', 1, 0, true), ($2, $4, 'Prata', 2, 30, true), ($3, $5, 'Ouro B', 1, 0, true)`, [PLANO.ouro, PLANO.prata, PLANO.outraEmp, A, B]);
     const prestadores: [string, string, string, string, string, string][] = [
       [PR.ouro, P.ouro, A, PLANO.ouro, "aprovado", CAT],
@@ -109,7 +113,7 @@ describe("conversas e mensagens", () => {
     ];
     for (const [pr, pessoa, c, plano, status, cat] of prestadores) {
       await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status, plano_uuid, nota_media) VALUES ($1, $2, $3, $4, $5, 4.5)`, [pr, c, pessoa, status, plano]);
-      await dataSource.query(`INSERT INTO servico_prestador_categorias (uuid, company_uuid, prestador_uuid, categoria_uuid) VALUES (gen_random_uuid(), $1, $2, $3)`, [c, pr, cat]);
+      await dataSource.query(`INSERT INTO servico_prestador_servicos (uuid, company_uuid, prestador_uuid, servico_uuid) VALUES (gen_random_uuid(), $1, $2, $3)`, [c, pr, SERVICO[cat]]);
       await dataSource.query(`INSERT INTO servico_prestador_cidades (uuid, company_uuid, prestador_uuid, cidade_ibge, cidade, uf) VALUES (gen_random_uuid(), $1, $2, $3, 'São Paulo', 'SP')`, [c, pr, String(SP)]);
     }
   });

@@ -10,12 +10,14 @@ const USER = "b0e70000-0000-4000-8000-0000000000c1";
 
 const TABELAS = [
   "servico_pedidos",
-  "servico_prestador_categorias",
+  "servico_prestador_servicos",
   "servico_prestadores",
   "servico_pessoas",
   "servico_config",
   "servico_arquivos",
   "servico_planos",
+  "servico_servicos",
+  "servico_grupos",
   "servico_categorias",
 ];
 

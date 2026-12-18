@@ -1,4 +1,5 @@
 import dataSource from "src/@infra/database/datasource";
+import { criarServicosNasCategorias } from "../../__test__/arvore.fixture";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { CriarPedidoUsecase } from "../../pedidos/criarPedido.usecase";
 import { PedidosRepository } from "../../pedidos/pedidos.repository";
@@ -19,11 +20,13 @@ const SP = 3550308;
 const DOMINIO = "avisos-teste.kehila.test";
 
 async function limpar() {
-  for (const t of ["servico_conversas", "servico_avisos", "servico_pedidos", "servico_prestador_cidades", "servico_prestador_categorias", "servico_prestadores", "servico_planos", "servico_categorias", "servico_pessoas"]) {
+  for (const t of ["servico_conversas", "servico_avisos", "servico_pedidos", "servico_prestador_cidades", "servico_prestador_servicos", "servico_prestadores", "servico_planos", "servico_servicos", "servico_grupos", "servico_categorias", "servico_pessoas"]) {
     await dataSource.query(`DELETE FROM ${t} WHERE company_uuid = ANY($1)`, [[A, B]]);
   }
   await dataSource.query(`DELETE FROM auth_company_domains WHERE company_uuid = ANY($1)`, [[A, B]]);
 }
+
+let SERVICO: Record<string, string>;
 
 describe("envio dos avisos em ondas", () => {
   const hub = new ConnectionHub({ database: dataSource });
@@ -63,10 +66,11 @@ describe("envio dos avisos em ondas", () => {
       await dataSource.query(`INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone, email) VALUES ($1, $2, $3, 'PF', 'Pessoa Av', $4, $5)`, [p, A, u, `9998000${String(++n).padStart(4, "0")}`, e]);
     }
     await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome, ativa) VALUES ($1, $2, 'Eletricista', true), ($3, $4, 'Eletricista B', true)`, [CAT, A, CAT_B, B]);
+    SERVICO = await criarServicosNasCategorias([CAT, CAT_B]);
     await dataSource.query(`INSERT INTO servico_planos (uuid, company_uuid, nome, prioridade, atraso_aviso_minutos, ativo) VALUES ($1, $3, 'Ouro', 1, 0, true), ($2, $3, 'Prata', 2, 30, true)`, [PLANO.ouro, PLANO.prata, A]);
     for (const [pr, pessoa, plano] of [[PR.ouro, P.ouro, PLANO.ouro], [PR.prata, P.prata, PLANO.prata]]) {
       await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status, plano_uuid) VALUES ($1, $2, $3, 'aprovado', $4)`, [pr, A, pessoa, plano]);
-      await dataSource.query(`INSERT INTO servico_prestador_categorias (uuid, company_uuid, prestador_uuid, categoria_uuid) VALUES (gen_random_uuid(), $1, $2, $3)`, [A, pr, CAT]);
+      await dataSource.query(`INSERT INTO servico_prestador_servicos (uuid, company_uuid, prestador_uuid, servico_uuid) VALUES (gen_random_uuid(), $1, $2, $3)`, [A, pr, SERVICO[CAT]]);
       await dataSource.query(`INSERT INTO servico_prestador_cidades (uuid, company_uuid, prestador_uuid, cidade_ibge, cidade, uf) VALUES (gen_random_uuid(), $1, $2, $3, 'X', 'XX')`, [A, pr, String(SP)]);
     }
   });
@@ -139,7 +143,7 @@ describe("envio dos avisos em ondas", () => {
     await dataSource.query(`INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone) VALUES ($1, $3, $4, 'PF', 'Cliente B', '99980009001'), ($2, $3, $5, 'PF', 'Ouro B', '99980009002')`, [P.clienteB, P.ouroB, B, U.clienteB, U.ouroB]);
     await dataSource.query(`INSERT INTO servico_planos (uuid, company_uuid, nome, prioridade, atraso_aviso_minutos, ativo) VALUES ($1, $2, 'Ouro B', 1, 0, true)`, [PLANO.ouroB, B]);
     await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status, plano_uuid) VALUES ($1, $2, $3, 'aprovado', $4)`, [PR.ouroB, B, P.ouroB, PLANO.ouroB]);
-    await dataSource.query(`INSERT INTO servico_prestador_categorias (uuid, company_uuid, prestador_uuid, categoria_uuid) VALUES (gen_random_uuid(), $1, $2, $3)`, [B, PR.ouroB, CAT_B]);
+    await dataSource.query(`INSERT INTO servico_prestador_servicos (uuid, company_uuid, prestador_uuid, servico_uuid) VALUES (gen_random_uuid(), $1, $2, $3)`, [B, PR.ouroB, SERVICO[CAT_B]]);
     await dataSource.query(`INSERT INTO servico_prestador_cidades (uuid, company_uuid, prestador_uuid, cidade_ibge, cidade, uf) VALUES (gen_random_uuid(), $1, $2, $3, 'X', 'XX')`, [B, PR.ouroB, String(SP)]);
     const pedidoA = await novoPedido();
     const pedidoB = (await criar.execute(B, { uuid: P.clienteB } as PessoaServico, { categoriaUuid: CAT_B, descricao: "Preciso", endereco: { bairro: "Centro", cidadeIbge: SP } })).uuid;

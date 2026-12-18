@@ -25,7 +25,7 @@ const token = (user: object) => ApiJwt.tokenSigning({ user, company: { uuid: EMP
 let app: any;
 
 async function limpar() {
-  for (const t of ["servico_prestador_cidades", "servico_prestador_categorias", "servico_prestadores", "servico_pessoas", "servico_planos", "servico_categorias"]) {
+  for (const t of ["servico_prestador_cidades", "servico_prestador_servicos", "servico_prestadores", "servico_pessoas", "servico_planos", "servico_servicos", "servico_grupos", "servico_categorias"]) {
     await dataSource.query(`DELETE FROM ${t} WHERE company_uuid = $1`, [EMPRESA]);
   }
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import dataSource from "src/@infra/database/datasource";
+import { criarServicosNasCategorias } from "../../__test__/arvore.fixture";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { CategoriasRepository } from "../categorias.repository";
 import { ArquivosRepository } from "../../arquivos/arquivos.repository";
@@ -14,11 +15,13 @@ const B = "b0d70000-0000-4000-8000-0000000006b1";
 
 const TABELAS = [
   "servico_pedidos",
-  "servico_prestador_categorias",
+  "servico_prestador_servicos",
   "servico_prestadores",
   "servico_pessoas",
   "servico_config",
   "servico_planos",
+  "servico_servicos",
+  "servico_grupos",
   "servico_categorias",
   "servico_arquivos",
 ];
@@ -160,10 +163,11 @@ describe("categorias (painel)", () => {
   test("não exclui categoria com pedido ou com prestador ligado (409)", async () => {
     const comPedido = await incluir.execute({ companyUuid: A, nome: "Com pedido" });
     const comPrestador = await incluir.execute({ companyUuid: A, nome: "Com prestador" });
+    const servicos = await criarServicosNasCategorias([comPedido.uuid, comPrestador.uuid]);
     const cliente = await pessoa(A, "65999990101");
     await dataSource.query(
-      `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, titulo) VALUES ($1, $2, $3, $4, 'Faxina')`,
-      [randomUUID(), A, cliente, comPedido.uuid],
+      `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo) VALUES ($1, $2, $3, $4, $5, 'Faxina')`,
+      [randomUUID(), A, cliente, comPedido.uuid, servicos[comPedido.uuid]],
     );
     const prestador = randomUUID();
     await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status) VALUES ($1, $2, $3, 'aprovado')`, [
@@ -171,11 +175,11 @@ describe("categorias (painel)", () => {
       A,
       await pessoa(A, "65999990102"),
     ]);
-    await dataSource.query(`INSERT INTO servico_prestador_categorias (uuid, company_uuid, prestador_uuid, categoria_uuid) VALUES ($1, $2, $3, $4)`, [
+    await dataSource.query(`INSERT INTO servico_prestador_servicos (uuid, company_uuid, prestador_uuid, servico_uuid) VALUES ($1, $2, $3, $4)`, [
       randomUUID(),
       A,
       prestador,
-      comPrestador.uuid,
+      servicos[comPrestador.uuid],
     ]);
     const esperado = { status: 409, message: "Categoria em uso: desative em vez de excluir" };
     expect(await erro(() => deletar.execute({ companyUuid: A, uuid: comPedido.uuid }))).toEqual(esperado);

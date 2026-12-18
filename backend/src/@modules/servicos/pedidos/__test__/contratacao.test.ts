@@ -34,7 +34,7 @@ async function erro(fn: () => Promise<unknown>): Promise<{ status: number; messa
 
 async function limpar() {
   await dataSource.query(`UPDATE servico_pessoas SET foto_arquivo_uuid = NULL WHERE company_uuid = $1`, [A]);
-  for (const t of ["servico_ocorrencias", "servico_avaliacoes", "servico_mensagens", "servico_conversas", "servico_avisos", "servico_pedidos", "servico_prestador_cidades", "servico_prestador_categorias", "servico_prestadores", "servico_planos", "servico_categorias", "servico_pessoas"]) {
+  for (const t of ["servico_ocorrencias", "servico_avaliacoes", "servico_mensagens", "servico_conversas", "servico_avisos", "servico_pedidos", "servico_prestador_cidades", "servico_prestador_servicos", "servico_prestadores", "servico_planos", "servico_servicos", "servico_grupos", "servico_categorias", "servico_pessoas"]) {
     await dataSource.query(`DELETE FROM ${t} WHERE company_uuid = $1`, [A]);
   }
 }

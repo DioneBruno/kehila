@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import dataSource from "src/@infra/database/datasource";
+import { criarArvore } from "../../__test__/arvore.fixture";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MinhasAvaliacoesRepository } from "../avaliacoes.repository";
 import { MinhasAvaliacoesUsecase } from "../avaliacoes.usecases";
@@ -8,7 +9,7 @@ const id = (n: number) => `b0e50000-0000-4000-8000-${String(n).padStart(12, "0")
 const A = id(1);
 const B = id(2);
 const NOME_USER = "Usuário Servicos MinhasAval";
-const TABELAS = ["servico_avaliacoes", "servico_pedidos", "servico_prestadores", "servico_pessoas", "servico_categorias"];
+const TABELAS = ["servico_avaliacoes", "servico_pedidos", "servico_prestadores", "servico_pessoas", "servico_servicos", "servico_grupos", "servico_categorias"];
 
 async function limpar() {
   for (const t of TABELAS) await dataSource.query(`DELETE FROM ${t} WHERE company_uuid IN ($1, $2)`, [A, B]);
@@ -27,6 +28,7 @@ describe("minhas avaliações (prestador)", () => {
   const hub = new ConnectionHub({ database: dataSource });
   const minhas = new MinhasAvaliacoesUsecase(new MinhasAvaliacoesRepository(hub));
   let n = 0;
+  const servicoDaCategoria = new Map<string, string>();
 
   async function pessoa(company = A, prestador = true) {
     const user = randomUUID();
@@ -44,8 +46,8 @@ describe("minhas avaliações (prestador)", () => {
   async function avaliacao(company: string, prestadorUuid: string, clienteUuid: string, cat: string, nota: number, comentario: string, oculto = false, createdAt = "now()") {
     const pedido = randomUUID();
     await dataSource.query(
-      `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, titulo, descricao, cidade, uf, cidade_ibge, status) VALUES ($1, $2, $3, $4, 'Pedido ' || $5::text, 'D', 'São Paulo', 'SP', '3550308', 'avaliado')`,
-      [pedido, company, clienteUuid, cat, nota],
+      `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo, descricao, cidade, uf, cidade_ibge, status) VALUES ($1, $2, $3, $4, $6, 'Pedido ' || $5::text, 'D', 'São Paulo', 'SP', '3550308', 'avaliado')`,
+      [pedido, company, clienteUuid, cat, nota, servicoDaCategoria.get(cat)],
     );
     const uuid = randomUUID();
     await dataSource.query(
@@ -55,9 +57,9 @@ describe("minhas avaliações (prestador)", () => {
     return uuid;
   }
   async function categoria(company = A) {
-    const uuid = randomUUID();
-    await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome) VALUES ($1, $2, $3)`, [uuid, company, `Cat ${uuid}`]);
-    return uuid;
+    const { categoriaUuid, servicosUuids } = await criarArvore(company);
+    servicoDaCategoria.set(categoriaUuid, servicosUuids[0]);
+    return categoriaUuid;
   }
 
   beforeAll(async () => {

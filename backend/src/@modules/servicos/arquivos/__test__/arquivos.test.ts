@@ -1,4 +1,5 @@
 import dataSource from "src/@infra/database/datasource";
+import { criarServicosNasCategorias } from "../../__test__/arvore.fixture";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { ArquivosRepository } from "../arquivos.repository";
 import { ArquivosService } from "../arquivos.service";
@@ -40,6 +41,8 @@ async function limpar() {
   await dataSource.query(`DELETE FROM servico_avisos WHERE company_uuid = ANY($1)`, [ids]);
   await dataSource.query(`DELETE FROM servico_pedidos WHERE company_uuid = ANY($1)`, [ids]);
   await dataSource.query(`DELETE FROM servico_prestadores WHERE company_uuid = ANY($1)`, [ids]);
+  await dataSource.query(`DELETE FROM servico_servicos WHERE company_uuid = ANY($1)`, [ids]);
+  await dataSource.query(`DELETE FROM servico_grupos WHERE company_uuid = ANY($1)`, [ids]);
   await dataSource.query(`DELETE FROM servico_categorias WHERE company_uuid = ANY($1)`, [ids]);
   await dataSource.query(`DELETE FROM servico_pessoas WHERE company_uuid = ANY($1)`, [ids]);
 }
@@ -93,6 +96,7 @@ describe("arquivos (mídia): limites e acesso", () => {
       await dataSource.query(`INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone) VALUES ($1, $2, $3, 'PF', 'Pessoa Arq', $4)`, [p, company, u, tel]);
     }
     await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome) VALUES ($1, $2, 'Cat Arq')`, [CATEGORIA, A]);
+    const servicos = await criarServicosNasCategorias([CATEGORIA]);
     await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status) VALUES ($1, $2, $3, 'aprovado'), ($4, $2, $5, 'aprovado')`, [
       PRESTADOR_OK,
       A,
@@ -100,11 +104,12 @@ describe("arquivos (mídia): limites e acesso", () => {
       PRESTADOR_SEM,
       P_SEM,
     ]);
-    await dataSource.query(`INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, titulo) VALUES ($1, $2, $3, $4, 'Pedido Arq')`, [
+    await dataSource.query(`INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo) VALUES ($1, $2, $3, $4, $5, 'Pedido Arq')`, [
       PEDIDO,
       A,
       P_CLIENTE,
       CATEGORIA,
+      servicos[CATEGORIA],
     ]);
   });
 

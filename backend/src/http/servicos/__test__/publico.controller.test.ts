@@ -63,7 +63,7 @@ async function limparGoogle() {
 }
 
 async function limpar() {
-  for (const t of ["servico_config", "servico_categorias", "servico_arquivos"]) {
+  for (const t of ["servico_config", "servico_servicos", "servico_grupos", "servico_categorias", "servico_arquivos"]) {
     await dataSource.query(`DELETE FROM ${t} WHERE company_uuid IN ($1, $2)`, [EMPRESA, OUTRA]);
   }
   await limparGoogle();

@@ -16,11 +16,13 @@ const NOME_USER = "Usuário Servicos Prestadores";
 
 const TABELAS = [
   "servico_prestador_cidades",
-  "servico_prestador_categorias",
+  "servico_prestador_servicos",
   "servico_prestadores",
   "servico_arquivos",
   "servico_pessoas",
   "servico_planos",
+  "servico_servicos",
+  "servico_grupos",
   "servico_categorias",
 ];
 

@@ -1,4 +1,5 @@
 import dataSource from "src/@infra/database/datasource";
+import { criarArvore } from "./arvore.fixture";
 
 const companyA = "b0d70000-0000-4000-8000-0000000005a1";
 const companyB = "b0d70000-0000-4000-8000-0000000005b1";
@@ -15,11 +16,13 @@ const TABELAS = [
   "servico_avisos",
   "servico_pedidos",
   "servico_prestador_cidades",
-  "servico_prestador_categorias",
+  "servico_prestador_servicos",
   "servico_prestadores",
   "servico_pessoas",
   "servico_arquivos",
   "servico_planos",
+  "servico_servicos",
+  "servico_grupos",
   "servico_categorias",
   "servico_config",
 ];
@@ -49,12 +52,11 @@ async function pessoa(company: string, telefone: string): Promise<string> {
 }
 
 async function pedido(company: string, cliente: string): Promise<string> {
-  const cat = uuid();
+  const arvore = await criarArvore(company);
   const id = uuid();
-  await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome) VALUES ($1, $2, $3)`, [cat, company, `Cat ${cat}`]);
   await dataSource.query(
-    `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, titulo, status) VALUES ($1, $2, $3, $4, 'Faxina', 'aberto')`,
-    [id, company, cliente, cat],
+    `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo, status) VALUES ($1, $2, $3, $4, $5, 'Faxina', 'aberto')`,
+    [id, company, cliente, arvore.categoriaUuid, arvore.servicosUuids[0]],
   );
   return id;
 }
@@ -203,5 +205,78 @@ describe("schema do módulo servicos", () => {
       `SELECT character_maximum_length AS tam, is_nullable FROM information_schema.columns WHERE table_name = 'servico_config' AND column_name = 'google_client_id'`,
     );
     expect(coluna).toEqual({ tam: 200, is_nullable: "YES" });
+  });
+
+  test("pedido sem servico_uuid viola not null", async () => {
+    const cliente = await pessoa(companyA, "65999990008");
+    const arvore = await criarArvore(companyA);
+    const inserir = () =>
+      dataSource.query(`INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, titulo) VALUES ($1, $2, $3, $4, 'Faxina')`, [
+        uuid(),
+        companyA,
+        cliente,
+        arvore.categoriaUuid,
+      ]);
+    expect(await codigoErro(inserir)).toBe("23502");
+  });
+
+  test("nome de grupo é único por categoria sem diferenciar maiúsculas; excluído não conta", async () => {
+    const arvore = await criarArvore(companyA);
+    const inserir = (nome: string) =>
+      dataSource.query(`INSERT INTO servico_grupos (uuid, company_uuid, categoria_uuid, nome) VALUES ($1, $2, $3, $4)`, [
+        uuid(),
+        companyA,
+        arvore.categoriaUuid,
+        nome,
+      ]);
+    expect(await codigoErro(() => inserir("Limpeza"))).toBeUndefined();
+    expect(await codigoErro(() => inserir("LIMPEZA"))).toBe("23505");
+    await dataSource.query(`UPDATE servico_grupos SET deleted_at = now() WHERE categoria_uuid = $1 AND nome = 'Limpeza'`, [arvore.categoriaUuid]);
+    expect(await codigoErro(() => inserir("limpeza"))).toBeUndefined();
+    const outra = await criarArvore(companyA);
+    expect(
+      await codigoErro(() =>
+        dataSource.query(`INSERT INTO servico_grupos (uuid, company_uuid, categoria_uuid, nome) VALUES ($1, $2, $3, 'limpeza')`, [
+          uuid(),
+          companyA,
+          outra.categoriaUuid,
+        ]),
+      ),
+    ).toBeUndefined();
+  });
+
+  test("nome de serviço é único por grupo sem diferenciar maiúsculas; excluído não conta", async () => {
+    const arvore = await criarArvore(companyA, { servicos: 0 });
+    const inserir = (nome: string) =>
+      dataSource.query(`INSERT INTO servico_servicos (uuid, company_uuid, grupo_uuid, nome) VALUES ($1, $2, $3, $4)`, [uuid(), companyA, arvore.grupoUuid, nome]);
+    expect(await codigoErro(() => inserir("Faxina"))).toBeUndefined();
+    expect(await codigoErro(() => inserir("faxina"))).toBe("23505");
+    await dataSource.query(`UPDATE servico_servicos SET deleted_at = now() WHERE grupo_uuid = $1`, [arvore.grupoUuid]);
+    expect(await codigoErro(() => inserir("FAXINA"))).toBeUndefined();
+  });
+
+  test("prestador não pode ter o mesmo serviço ativo duas vezes", async () => {
+    const pessoaPrestador = await pessoa(companyA, "65999990009");
+    const prestador = uuid();
+    await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status) VALUES ($1, $2, $3, 'aprovado')`, [
+      prestador,
+      companyA,
+      pessoaPrestador,
+    ]);
+    const arvore = await criarArvore(companyA);
+    const ligar = () =>
+      dataSource.query(`INSERT INTO servico_prestador_servicos (uuid, company_uuid, prestador_uuid, servico_uuid) VALUES ($1, $2, $3, $4)`, [
+        uuid(),
+        companyA,
+        prestador,
+        arvore.servicosUuids[0],
+      ]);
+    expect(await codigoErro(ligar)).toBeUndefined();
+    expect(await codigoErro(ligar)).toBe("23505");
+  });
+
+  test("servico_prestador_categorias não existe mais", async () => {
+    const [linha] = await dataSource.query(`SELECT to_regclass('servico_prestador_categorias') AS tabela`);
+    expect(linha.tabela).toBeNull();
   });
 });

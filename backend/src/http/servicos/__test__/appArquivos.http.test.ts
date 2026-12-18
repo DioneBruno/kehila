@@ -5,6 +5,7 @@ import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { randomUUID } from "crypto";
 import dataSource from "src/@infra/database/datasource";
+import { criarServicosNasCategorias } from "src/@modules/servicos/__test__/arvore.fixture";
 import { ApiJwt } from "src/@modules/shared/apiJwt";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { GlobalErrorFilter } from "../../shared/globalErrorFilter";
@@ -42,6 +43,8 @@ async function limpar() {
   await dataSource.query(`DELETE FROM servico_arquivos WHERE company_uuid = $1`, [EMPRESA]);
   await dataSource.query(`DELETE FROM servico_pedidos WHERE company_uuid = $1`, [EMPRESA]);
   await dataSource.query(`DELETE FROM servico_prestadores WHERE company_uuid = $1`, [EMPRESA]);
+  await dataSource.query(`DELETE FROM servico_servicos WHERE company_uuid = $1`, [EMPRESA]);
+  await dataSource.query(`DELETE FROM servico_grupos WHERE company_uuid = $1`, [EMPRESA]);
   await dataSource.query(`DELETE FROM servico_categorias WHERE company_uuid = $1`, [EMPRESA]);
   await dataSource.query(`DELETE FROM servico_pessoas WHERE company_uuid = $1`, [EMPRESA]);
 }
@@ -63,12 +66,14 @@ describe("GET /servicos/app/arquivos/:uuid/url: perfil do token", () => {
       [P_CLIENTE, P_PREST, EMPRESA, U_CLIENTE, U_PREST],
     );
     await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome) VALUES ($1, $2, 'Cat ArqHttp')`, [CATEGORIA, EMPRESA]);
+    const servicos = await criarServicosNasCategorias([CATEGORIA]);
     await dataSource.query(`INSERT INTO servico_prestadores (uuid, company_uuid, pessoa_uuid, status) VALUES ($1, $2, $3, 'aprovado')`, [PRESTADOR, EMPRESA, P_PREST]);
-    await dataSource.query(`INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, titulo) VALUES ($1, $2, $3, $4, 'Pedido ArqHttp')`, [
+    await dataSource.query(`INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo) VALUES ($1, $2, $3, $4, $5, 'Pedido ArqHttp')`, [
       PEDIDO,
       EMPRESA,
       P_CLIENTE,
       CATEGORIA,
+      servicos[CATEGORIA],
     ]);
     await dataSource.query(
       `INSERT INTO servico_arquivos (uuid, company_uuid, dono_tipo, dono_uuid, midia, path, mime, confirmado, enviado_por_pessoa_uuid)
