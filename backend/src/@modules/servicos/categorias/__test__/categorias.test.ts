@@ -2,6 +2,11 @@ import { randomUUID } from "crypto";
 import dataSource from "src/@infra/database/datasource";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { CategoriasRepository } from "../categorias.repository";
+import { ArquivosRepository } from "../../arquivos/arquivos.repository";
+import { ArquivosService } from "../../arquivos/arquivos.service";
+import { ConfigServicos } from "../../config/configServicos";
+import { ConfigServicosRepository } from "../../config/config.repository";
+import { CategoriaImagemUsecase } from "../categoriaImagem.usecase";
 import { AlterarCategoriaUsecase, DeletarCategoriaUsecase, IncluirCategoriaUsecase, ListarCategoriasUsecase } from "../categorias.usecases";
 
 const A = "b0d70000-0000-4000-8000-0000000006a1";
@@ -13,9 +18,9 @@ const TABELAS = [
   "servico_prestadores",
   "servico_pessoas",
   "servico_config",
-  "servico_arquivos",
   "servico_planos",
   "servico_categorias",
+  "servico_arquivos",
 ];
 
 async function limpar() {
@@ -43,8 +48,26 @@ async function pessoa(company: string, telefone: string) {
 }
 
 describe("categorias (painel)", () => {
-  const repo = new CategoriasRepository(new ConnectionHub({ database: dataSource }));
-  const listar = new ListarCategoriasUsecase(repo);
+  const hub = new ConnectionHub({ database: dataSource });
+  const repo = new CategoriasRepository(hub);
+  const storage: any = {
+    generatePresignerPutUrl: jest.fn(async () => "https://put"),
+    generatePresignerUrl: jest.fn(async (p: string) => `https://get/${p}`),
+    headObject: jest.fn(async () => ({ tamanhoBytes: 1000 })),
+    remover: jest.fn(async () => undefined),
+  };
+  const listar = new ListarCategoriasUsecase(repo, storage);
+  const imagem = new CategoriaImagemUsecase(new ArquivosService(new ArquivosRepository(hub), storage), repo);
+  const config = new ConfigServicos(new ConfigServicosRepository(hub), storage);
+
+  async function arquivo(company = A, confirmado = true, donoTipo = "categoria") {
+    const uuid = randomUUID();
+    await dataSource.query(
+      `INSERT INTO servico_arquivos (uuid, company_uuid, dono_tipo, midia, path, mime, confirmado) VALUES ($1, $2, $3, 'foto', $4, 'image/png', $5)`,
+      [uuid, company, donoTipo, `servicos/${company}/${donoTipo}/${uuid}.png`, confirmado],
+    );
+    return uuid;
+  }
   const incluir = new IncluirCategoriaUsecase(repo);
   const alterar = new AlterarCategoriaUsecase(repo);
   const deletar = new DeletarCategoriaUsecase(repo);
@@ -120,7 +143,7 @@ describe("categorias (painel)", () => {
 
   test("repositório: alterar categoria que sumiu entre a leitura e o UPDATE (outra empresa ou excluída) → 404", async () => {
     const doB = await incluir.execute({ companyUuid: B, nome: "Some" });
-    const dados = { nome: "Outro", icone: null, ordem: 0, ativa: true };
+    const dados = { nome: "Outro", icone: null, ordem: 0, ativa: true, imagemArquivoUuid: null };
     expect(await erro(() => repo.alterar(A, doB.uuid, dados))).toEqual({ status: 404, message: "Categoria não encontrada" });
     await repo.deletar(B, doB.uuid);
     expect(await erro(() => repo.alterar(B, doB.uuid, dados))).toEqual({ status: 404, message: "Categoria não encontrada" });
@@ -157,5 +180,96 @@ describe("categorias (painel)", () => {
     expect(await erro(() => deletar.execute({ companyUuid: A, uuid: comPedido.uuid }))).toEqual(esperado);
     expect(await erro(() => deletar.execute({ companyUuid: A, uuid: comPrestador.uuid }))).toEqual(esperado);
     expect(await listar.execute(A)).toHaveLength(2);
+  });
+  describe("imagem da categoria", () => {
+    test("upload: só JPG, PNG ou WebP; vira arquivo `categoria` sem pessoa e pode ser confirmado", async () => {
+      const msg = { status: 400, message: "Envie a imagem em JPG, PNG ou WebP" };
+      for (const mime of ["image/heic", "image/gif", "video/mp4", undefined]) {
+        expect(await erro(() => imagem.solicitar(A, { mime, tamanhoBytes: 1000 }))).toEqual(msg);
+      }
+      for (const mime of ["image/jpeg", "image/png", "IMAGE/WEBP"]) {
+        const { uuid, uploadUrl } = await imagem.solicitar(A, { mime, tamanhoBytes: 1000, donoTipo: "pedido" });
+        expect(uploadUrl).toBe("https://put");
+        const [l] = await dataSource.query(`SELECT dono_tipo, enviado_por_pessoa_uuid, confirmado, path FROM servico_arquivos WHERE uuid = $1`, [
+          uuid,
+        ]);
+        expect(l).toMatchObject({ dono_tipo: "categoria", enviado_por_pessoa_uuid: null, confirmado: false });
+        expect(l.path).toContain(`servicos/${A}/categoria/${uuid}.`);
+        expect(await imagem.confirmar(A, uuid)).toEqual({ uuid });
+      }
+    });
+
+    test("upload: tamanho acima do limite de foto é recusado", async () => {
+      expect((await erro(() => imagem.solicitar(A, { mime: "image/png", tamanhoBytes: 999 * 1024 * 1024 })))?.status).toBe(400);
+    });
+
+    test("confirmar só aceita imagem de categoria da própria empresa; outros arquivos → 404", async () => {
+      const outra = await arquivo(B, false);
+      const icone = await arquivo(A, false, "icone_app");
+      for (const uuid of [outra, icone, randomUUID(), "x"]) {
+        expect(await erro(() => imagem.confirmar(A, uuid))).toMatchObject({ status: 404 });
+      }
+    });
+
+    test("arquivo `categoria` não pode ser pedido pela rota do app (sem interno) → 403", async () => {
+      const servico = new ArquivosService(new ArquivosRepository(hub), storage);
+      const ctx = { companyUuid: A, pessoaUuid: randomUUID(), interno: false };
+      expect(await erro(() => servico.solicitar(ctx, { donoTipo: "categoria", midia: "foto", mime: "image/png", tamanhoBytes: 1000 }))).toMatchObject(
+        {
+          status: 403,
+        },
+      );
+    });
+
+    test("inclui com imagem e lista com imagemUrl; sem imagem a URL é null", async () => {
+      const img = await arquivo();
+      const com = await incluir.execute({ companyUuid: A, nome: "Com imagem", imagemArquivoUuid: img.toUpperCase() });
+      expect(com.imagemArquivoUuid).toBe(img);
+      await incluir.execute({ companyUuid: A, nome: "Sem imagem" });
+      const lista = await listar.execute(A);
+      expect(lista.find((c) => c.nome === "Com imagem")).toMatchObject({
+        imagemArquivoUuid: img,
+        imagemUrl: `https://get/servicos/${A}/categoria/${img}.png`,
+      });
+      expect(lista.find((c) => c.nome === "Sem imagem")).toMatchObject({ imagemArquivoUuid: null, imagemUrl: null });
+    });
+
+    test("imagem precisa ser arquivo confirmado, `categoria` e da empresa", async () => {
+      const pendente = await arquivo(A, false);
+      const foto = await arquivo(A, true, "foto_pessoa");
+      const outra = await arquivo(B);
+      const c = await incluir.execute({ companyUuid: A, nome: "Alvo" });
+      for (const imagemArquivoUuid of [pendente, foto, outra, randomUUID(), "x", 7]) {
+        const msg = { status: 400, message: "Imagem inválida" };
+        expect(await erro(() => incluir.execute({ companyUuid: A, nome: `Nova ${String(imagemArquivoUuid)}`, imagemArquivoUuid }))).toEqual(msg);
+        expect(await erro(() => alterar.execute({ companyUuid: A, uuid: c.uuid, imagemArquivoUuid }))).toEqual(msg);
+      }
+    });
+
+    test("alterar sem o campo mantém a imagem; null ou vazio remove; outra imagem troca", async () => {
+      const img = await arquivo();
+      const outraImg = await arquivo();
+      const c = await incluir.execute({ companyUuid: A, nome: "Troca", imagemArquivoUuid: img });
+      await alterar.execute({ companyUuid: A, uuid: c.uuid, nome: "Troca 2" });
+      expect((await listar.execute(A))[0]).toMatchObject({ nome: "Troca 2", imagemArquivoUuid: img });
+      await alterar.execute({ companyUuid: A, uuid: c.uuid, imagemArquivoUuid: outraImg });
+      expect((await listar.execute(A))[0].imagemArquivoUuid).toBe(outraImg);
+      await alterar.execute({ companyUuid: A, uuid: c.uuid, imagemArquivoUuid: null });
+      expect((await listar.execute(A))[0]).toMatchObject({ imagemArquivoUuid: null, imagemUrl: null });
+      await alterar.execute({ companyUuid: A, uuid: c.uuid, imagemArquivoUuid: img });
+      await alterar.execute({ companyUuid: A, uuid: c.uuid, imagemArquivoUuid: "" });
+      expect((await listar.execute(A))[0].imagemArquivoUuid).toBeNull();
+    });
+
+    test("lista pública (app): só ativas, com imagemUrl", async () => {
+      const img = await arquivo();
+      await incluir.execute({ companyUuid: A, nome: "Pública", icone: "plumbing", imagemArquivoUuid: img });
+      await incluir.execute({ companyUuid: A, nome: "Oculta", ativa: false, imagemArquivoUuid: img });
+      await incluir.execute({ companyUuid: A, nome: "Só ícone", icone: "bolt", ordem: 1 });
+      expect(await config.categoriasPublicas(A)).toEqual([
+        { uuid: expect.any(String), nome: "Pública", icone: "plumbing", imagemUrl: `https://get/servicos/${A}/categoria/${img}.png` },
+        { uuid: expect.any(String), nome: "Só ícone", icone: "bolt", imagemUrl: null },
+      ]);
+    });
   });
 });

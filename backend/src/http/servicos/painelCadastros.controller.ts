@@ -6,11 +6,12 @@ import {
   IncluirCategoriaUsecase,
   ListarCategoriasUsecase,
 } from "src/@modules/servicos/categorias/categorias.usecases";
+import { CategoriaImagemUsecase } from "src/@modules/servicos/categorias/categoriaImagem.usecase";
 import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "src/@modules/servicos/planos/planos.usecases";
 import { exigirAdmin } from "../middleware/perfil.middleware";
 
 function camposCategoria(body: any) {
-  return { nome: body?.nome, icone: body?.icone, ordem: body?.ordem, ativa: body?.ativa };
+  return { nome: body?.nome, icone: body?.icone, ordem: body?.ordem, ativa: body?.ativa, imagemArquivoUuid: body?.imagemArquivoUuid };
 }
 
 function camposPlano(body: any) {
@@ -31,6 +32,7 @@ export class PainelCadastrosController {
     readonly incluirCategoria: IncluirCategoriaUsecase,
     readonly alterarCategoria: AlterarCategoriaUsecase,
     readonly deletarCategoria: DeletarCategoriaUsecase,
+    readonly imagemCategoria: CategoriaImagemUsecase,
     readonly listarPlanos: ListarPlanosUsecase,
     readonly incluirPlano: IncluirPlanoUsecase,
     readonly alterarPlano: AlterarPlanoUsecase,
@@ -46,6 +48,17 @@ export class PainelCadastrosController {
   async novaCategoria(@Req() req: Request | any, @Body() body: any, @Res() res: Response) {
     const data = await this.incluirCategoria.execute({ companyUuid: req.companyUuid, ...camposCategoria(body) });
     return res.status(201).json({ success: true, data });
+  }
+
+  /** Upload da imagem da categoria (antes de salvar a categoria): só JPG, PNG ou WebP, só equipe. */
+  @Post("categorias/imagem/solicitar")
+  async solicitarImagemCategoria(@Req() req: Request | any, @Body() body: any, @Res() res: Response) {
+    return res.status(201).json(await this.imagemCategoria.solicitar(req.companyUuid, body));
+  }
+
+  @Post("categorias/imagem/:uuid/confirmar")
+  async confirmarImagemCategoria(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
+    return res.status(200).json(await this.imagemCategoria.confirmar(req.companyUuid, uuid));
   }
 
   @Patch("categorias/:uuid")

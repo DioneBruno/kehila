@@ -3,7 +3,7 @@ export type PrestadorStatus = "pendente" | "aprovado" | "recusado" | "suspenso";
 export type PedidoStatus = "aberto" | "contratado" | "finalizado" | "avaliado" | "cancelado" | "nao_realizado" | "expirado";
 export type ConversaStatus = "ativa" | "somente_leitura";
 export type MidiaTipo = "foto" | "video" | "audio";
-export type ArquivoDono = "pedido" | "portfolio" | "mensagem" | "foto_pessoa" | "icone_app";
+export type ArquivoDono = "pedido" | "portfolio" | "mensagem" | "foto_pessoa" | "icone_app" | "categoria";
 export type OcorrenciaStatus = "aberta" | "resolvida";
 
 function inteiro(nome: string, padrao: number): number {

@@ -15,7 +15,11 @@ const EXTENSOES: Record<MidiaTipo, Record<string, string>> = {
   audio: { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/x-m4a": "m4a" },
 };
 
-const DONOS: ArquivoDono[] = ["pedido", "portfolio", "mensagem", "foto_pessoa", "icone_app"];
+const DONOS: ArquivoDono[] = ["pedido", "portfolio", "mensagem", "foto_pessoa", "icone_app", "categoria"];
+/** Arquivos da empresa (não de uma pessoa): só a equipe envia, pela rota do painel, sem cadastro de pessoa. */
+const DONOS_DA_EMPRESA: ArquivoDono[] = ["icone_app", "categoria"];
+/** Imagem de categoria aparece no app em qualquer navegador: sem HEIC. */
+const MIMES_CATEGORIA = ["image/jpeg", "image/png", "image/webp"];
 
 export type SolicitarUploadInput = {
   donoTipo?: ArquivoDono;
@@ -46,15 +50,17 @@ export class ArquivosService {
   async solicitar(ctx: ContextoUpload, entrada: SolicitarUploadInput): Promise<{ uuid: string; uploadUrl: string }> {
     const donoTipo = entrada?.donoTipo as ArquivoDono;
     if (!DONOS.includes(donoTipo)) throw new ApiError("Tipo de arquivo inválido", 400);
-    // O ícone do app é da empresa: só a equipe, e a rota /app nunca passa interno (ver controller).
-    if (donoTipo === "icone_app" && !ctx.interno) throw new ApiError("Acesso não permitido", 403);
-    if (donoTipo !== "icone_app" && !ctx.pessoaUuid) throw new ApiError("Cadastro não encontrado", 403);
+    // Ícone do app e imagem de categoria são da empresa: só a equipe, e a rota /app nunca passa interno (ver controller).
+    const daEmpresa = DONOS_DA_EMPRESA.includes(donoTipo);
+    if (daEmpresa && !ctx.interno) throw new ApiError("Acesso não permitido", 403);
+    if (!daEmpresa && !ctx.pessoaUuid) throw new ApiError("Cadastro não encontrado", 403);
 
     const midia = entrada.midia as MidiaTipo;
     const mime = typeof entrada.mime === "string" ? entrada.mime.toLowerCase() : "";
     const extensao = EXTENSOES[midia]?.[mime];
     if (!extensao) throw new ApiError("Formato não aceito", 400);
     if (donoTipo === "icone_app" && mime !== "image/png") throw new ApiError("Formato não aceito", 400);
+    if (donoTipo === "categoria" && !MIMES_CATEGORIA.includes(mime)) throw new ApiError("Formato não aceito", 400);
 
     const tamanho = Number(entrada.tamanhoBytes);
     if (!Number.isFinite(tamanho) || tamanho <= 0) throw new ApiError("Tamanho do arquivo inválido", 400);
@@ -93,7 +99,7 @@ export class ArquivosService {
   async confirmar(ctx: ContextoUpload, uuid: string): Promise<{ uuid: string }> {
     const arquivo = await this.repository.buscar(ctx.companyUuid, uuid);
     if (!arquivo || arquivo.enviadoPorPessoaUuid !== ctx.pessoaUuid) throw new ApiError("Arquivo não encontrado", 404);
-    if (arquivo.donoTipo === "icone_app" && !ctx.interno) throw new ApiError("Arquivo não encontrado", 404);
+    if (DONOS_DA_EMPRESA.includes(arquivo.donoTipo) && !ctx.interno) throw new ApiError("Arquivo não encontrado", 404);
     if (arquivo.confirmado) return { uuid };
 
     const objeto = await this.storage.headObject(arquivo.path);
@@ -150,6 +156,7 @@ export class ArquivosService {
         if (!donoUuid || !(await this.repository.participaDaConversa(ctx.companyUuid, donoUuid, pessoa))) throw new ApiError("Conversa não encontrada", 404);
         return donoUuid;
       case "icone_app":
+      case "categoria":
         return null;
     }
   }

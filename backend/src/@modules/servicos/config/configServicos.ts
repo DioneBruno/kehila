@@ -1,6 +1,6 @@
 import { StorageInterface } from "src/@modules/shared/connections/connectionStorage.interface";
 import { LIMITES_MIDIA } from "../shared/servicos.tipos";
-import { ConfigServicosRepository } from "./config.repository";
+import { CategoriaPublica, ConfigServicosRepository } from "./config.repository";
 
 export const COR_PRIMARIA_PADRAO = "#1976d2";
 const URL_EXPIRA_EM_SEGUNDOS = 24 * 60 * 60;
@@ -21,6 +21,17 @@ export class ConfigServicos {
     private readonly repository: ConfigServicosRepository,
     private readonly storage: StorageInterface,
   ) {}
+
+  /** Categorias ativas do app; a imagem sai como URL assinada (mesma validade do ícone). */
+  async categoriasPublicas(companyUuid: string): Promise<CategoriaPublica[]> {
+    const categorias = await this.repository.categoriasAtivas(companyUuid);
+    return Promise.all(
+      categorias.map(async ({ imagemPath, ...c }) => ({
+        ...c,
+        imagemUrl: imagemPath ? await this.storage.generatePresignerUrl(imagemPath, URL_EXPIRA_EM_SEGUNDOS) : null,
+      })),
+    );
+  }
 
   async layout(companyUuid: string): Promise<LayoutServicos> {
     const config = await this.repository.buscar(companyUuid);

@@ -1,8 +1,22 @@
 import { ApiError } from "src/@modules/shared/apiError";
+import { StorageInterface } from "src/@modules/shared/connections/connectionStorage.interface";
 import { garantirUuid } from "../shared/garantirUuid";
-import { Categoria, CategoriaDados, CategoriasRepository, MSG_CATEGORIA_NAO_ENCONTRADA } from "./categorias.repository";
+import { Categoria, CategoriaComCaminho, CategoriaDados, CategoriasRepository, MSG_CATEGORIA_NAO_ENCONTRADA } from "./categorias.repository";
 
-export type CategoriaInput = { nome?: unknown; icone?: unknown; ordem?: unknown; ativa?: unknown };
+export type CategoriaInput = { nome?: unknown; icone?: unknown; ordem?: unknown; ativa?: unknown; imagemArquivoUuid?: unknown };
+export type CategoriaComImagem = Categoria & { imagemUrl: string | null };
+
+export const MSG_IMAGEM_INVALIDA = "Imagem inválida";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Mesma validade das URLs do layout (ícone do app): a lista fica em tela por bastante tempo. */
+export const URL_IMAGEM_EXPIRA_EM_SEGUNDOS = 24 * 60 * 60;
+
+/** Troca o caminho interno do storage por uma URL assinada de leitura. */
+export async function comImagemUrl(storage: StorageInterface, categoria: CategoriaComCaminho): Promise<CategoriaComImagem> {
+  const { imagemPath, ...resto } = categoria;
+  const imagemUrl = imagemPath ? await storage.generatePresignerUrl(imagemPath, URL_IMAGEM_EXPIRA_EM_SEGUNDOS) : null;
+  return { ...resto, imagemUrl };
+}
 
 function exigirEmpresa(companyUuid: string) {
   if (!companyUuid) throw new ApiError("Empresa não identificada", 401);
@@ -25,16 +39,29 @@ function validarOrdem(valor: unknown): number {
   return valor as number;
 }
 
+/** Vazio/nulo remove a imagem; senão precisa ser arquivo `categoria` confirmado da empresa. */
+async function validarImagem(repo: CategoriasRepository, companyUuid: string, valor: unknown): Promise<string | null> {
+  if (valor === null || valor === "") return null;
+  if (typeof valor !== "string" || !UUID.test(valor)) throw new ApiError(MSG_IMAGEM_INVALIDA, 400);
+  const uuid = valor.toLowerCase();
+  if (!(await repo.imagemValida(companyUuid, uuid))) throw new ApiError(MSG_IMAGEM_INVALIDA, 400);
+  return uuid;
+}
+
 function validarAtiva(valor: unknown): boolean {
   if (typeof valor !== "boolean") throw new ApiError("Campo ativa deve ser verdadeiro ou falso");
   return valor;
 }
 
 export class ListarCategoriasUsecase {
-  constructor(readonly repo: CategoriasRepository) {}
-  async execute(companyUuid: string): Promise<Categoria[]> {
+  constructor(
+    readonly repo: CategoriasRepository,
+    readonly storage: StorageInterface,
+  ) {}
+  async execute(companyUuid: string): Promise<CategoriaComImagem[]> {
     exigirEmpresa(companyUuid);
-    return this.repo.listar(companyUuid);
+    const categorias = await this.repo.listar(companyUuid);
+    return Promise.all(categorias.map((c) => comImagemUrl(this.storage, c)));
   }
 }
 
@@ -47,6 +74,7 @@ export class IncluirCategoriaUsecase {
       icone: validarIcone(input.icone),
       ordem: input.ordem === undefined ? 0 : validarOrdem(input.ordem),
       ativa: input.ativa === undefined ? true : validarAtiva(input.ativa),
+      imagemArquivoUuid: input.imagemArquivoUuid === undefined ? null : await validarImagem(this.repo, input.companyUuid, input.imagemArquivoUuid),
     };
     return this.repo.incluir(input.companyUuid, dados);
   }
@@ -64,6 +92,8 @@ export class AlterarCategoriaUsecase {
       icone: input.icone === undefined ? atual.icone : validarIcone(input.icone),
       ordem: input.ordem === undefined ? atual.ordem : validarOrdem(input.ordem),
       ativa: input.ativa === undefined ? atual.ativa : validarAtiva(input.ativa),
+      imagemArquivoUuid:
+        input.imagemArquivoUuid === undefined ? atual.imagemArquivoUuid : await validarImagem(this.repo, input.companyUuid, input.imagemArquivoUuid),
     };
     await this.repo.alterar(input.companyUuid, uuid, dados);
   }

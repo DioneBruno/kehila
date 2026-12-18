@@ -25,6 +25,7 @@ import { ArquivosRepository } from "src/@modules/servicos/arquivos/arquivos.repo
 import { ArquivosService } from "src/@modules/servicos/arquivos/arquivos.service";
 import { PainelCadastrosController } from "./painelCadastros.controller";
 import { CategoriasRepository } from "src/@modules/servicos/categorias/categorias.repository";
+import { CategoriaImagemUsecase } from "src/@modules/servicos/categorias/categoriaImagem.usecase";
 import {
   AlterarCategoriaUsecase,
   DeletarCategoriaUsecase,
@@ -157,7 +158,17 @@ import {
     { provide: OcorrenciasRepository, useFactory: (hub: ConnectionHub) => new OcorrenciasRepository(hub), inject: [ConnectionHub] },
     { provide: RegistrarNaoRealizadoUsecase, useFactory: (r: OcorrenciasRepository) => new RegistrarNaoRealizadoUsecase(r), inject: [OcorrenciasRepository] },
     { provide: CategoriasRepository, useFactory: (hub: ConnectionHub) => new CategoriasRepository(hub), inject: [ConnectionHub] },
-    ...[ListarCategoriasUsecase, IncluirCategoriaUsecase, AlterarCategoriaUsecase, DeletarCategoriaUsecase].map((Usecase) => ({
+    {
+      provide: ListarCategoriasUsecase,
+      useFactory: (repository: CategoriasRepository) => new ListarCategoriasUsecase(repository, new ConnectionStorageAwsS3()),
+      inject: [CategoriasRepository],
+    },
+    {
+      provide: CategoriaImagemUsecase,
+      useFactory: (a: ArquivosService, r: CategoriasRepository) => new CategoriaImagemUsecase(a, r),
+      inject: [ArquivosService, CategoriasRepository],
+    },
+    ...[IncluirCategoriaUsecase, AlterarCategoriaUsecase, DeletarCategoriaUsecase].map((Usecase) => ({
       provide: Usecase,
       useFactory: (repository: CategoriasRepository) => new Usecase(repository),
       inject: [CategoriasRepository],

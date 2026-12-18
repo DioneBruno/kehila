@@ -2,7 +2,6 @@ import { Body, Controller, Get, Post, Query, Req, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { buscarCidades } from "src/@modules/servicos/cidades/cidades";
 import { ConfigServicos } from "src/@modules/servicos/config/configServicos";
-import { ConfigServicosRepository } from "src/@modules/servicos/config/config.repository";
 import { CadastrarClienteUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
 import { EntrarComGoogleUsecase } from "src/@modules/servicos/google/google.usecases";
 import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
@@ -14,7 +13,6 @@ const texto = (valor: unknown) => (typeof valor === "string" ? valor : "");
 export class PublicoController {
   constructor(
     readonly config: ConfigServicos,
-    readonly configRepository: ConfigServicosRepository,
     readonly cadastrarCliente: CadastrarClienteUsecase,
     readonly entrarComGoogle: EntrarComGoogleUsecase,
     readonly tokens: GenerateTokenAuthenticationRandomCodeRepository,
@@ -28,7 +26,7 @@ export class PublicoController {
 
   @Get("categorias")
   async categorias(@Req() req: any, @Res() res: Response) {
-    return res.status(200).json(await this.configRepository.categoriasAtivas(req.companyUuid));
+    return res.status(200).json(await this.config.categoriasPublicas(req.companyUuid));
   }
 
   @Get("layout")
