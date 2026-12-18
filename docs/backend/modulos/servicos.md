@@ -2,12 +2,12 @@
 
 > Plataforma de intermediação entre clientes (PF/PJ) e prestadores de serviço (faxineiras, pedreiros,
 > jardineiros etc.), vendida como módulo por empresa. A primeira empresa é a Untrampo. Etapa 1: de ponta a
-> ponta **sem cobrança** — categorias, planos atribuídos à mão, cadastro e aprovação de prestador, pedido com
+> ponta **sem cobrança** — categorias › grupos › serviços, planos atribuídos à mão, cadastro e aprovação de prestador, pedido com
 > foto/vídeo/áudio, avisos em ondas por plano, chat em tempo real, contratar/cancelar, finalizar, avaliar e
 > ocorrência de "serviço não realizado". Design completo em
 > `docs/superpowers/specs/2026-12-17-servicos-etapa1-design.md`.
 
-- Código: `backend/src/@modules/servicos/` (`arquivos`, `avaliacoes`, `avisos`, `categorias`, `cidades`, `config`,
+- Código: `backend/src/@modules/servicos/` (`arquivos`, `avaliacoes`, `avisos`, `arvore` (grupos e serviços), `categorias`, `cidades`, `config`,
   `conversas`, `eventos`, `ocorrencias`, `pedidos`, `pessoas`, `planos`, `prestadores`, `shared`)
 - HTTP: `backend/src/http/servicos/` (`PublicoController`, `AppPessoasController`, `AppPrestadorController`,
   `AppArquivosController`, `AppPedidosController`, `AppConversasController`, `PainelCadastrosController`,
@@ -35,13 +35,13 @@
 4. **Aparência** (nome, cor e ícone do app) pela tela do painel; sem isso o app usa o nome da empresa e a cor
    `#1976d2`.
 5. **Login com Google (opcional):** ver [Google Cloud, passo a passo](#google-cloud-passo-a-passo).
-6. Criar **categorias** e **planos** no painel. Prestador só recebe pedidos com plano atribuído.
+6. Criar a árvore **categoria › grupo › serviço** e os **planos** no painel (categoria ou grupo sem serviço visível não aparece no app). Prestador só recebe pedidos com plano atribuído.
 
 ## Deploy
 
 As migrations **não** rodam sozinhas (`backend/start.sh`). Rode `npm run migration:run` **antes** de subir o
 código novo. São 16 migrations do módulo, timestamps `1793000000100..1793000001600`, mais 3 do login com
-Google (`1793000001700..1793000001900`) e 1 da imagem de categoria (`1793000002000`), tabela abaixo:
+Google (`1793000001700..1793000001900`) 1 da imagem de categoria (`1793000002000`) e 1 da árvore de serviços (`1793000002100`), tabela abaixo:
 
 | Migration | Cria |
 |---|---|
@@ -51,7 +51,7 @@ Google (`1793000001700..1793000001900`) e 1 da imagem de categoria (`17930000020
 | `1793000000400-create-servico_planos` | `servico_planos` |
 | `1793000000500-create-servico_pessoas` | `servico_pessoas` |
 | `1793000000600-create-servico_prestadores` | `servico_prestadores` |
-| `1793000000700-create-servico_prestador_categorias` | `servico_prestador_categorias` |
+| `1793000000700-create-servico_prestador_categorias` | `servico_prestador_categorias` (removida pela `1793000002100`) |
 | `1793000000800-create-servico_prestador_cidades` | `servico_prestador_cidades` |
 | `1793000000900-create-servico_pedidos` | `servico_pedidos` |
 | `1793000001000-create-servico_avisos` | `servico_avisos` |
@@ -65,6 +65,7 @@ Google (`1793000001700..1793000001900`) e 1 da imagem de categoria (`17930000020
 | `1793000001800-servico_pessoas-telefone-opcional` | `servico_pessoas.telefone` passa a aceitar `NULL` |
 | `1793000001900-servico_config-google_client_id` | coluna `servico_config.google_client_id` |
 | `1793000002000-servico_categorias-imagem` | dono de arquivo `categoria` e coluna `servico_categorias.imagem_arquivo_uuid` |
+| `1793000002100-servico-arvore` | `servico_grupos`, `servico_servicos`, `servico_prestador_servicos`, coluna `servico_pedidos.servico_uuid` (NOT NULL); remove `servico_prestador_categorias`. **Falha de propósito** ("mapeie para serviços antes de migrar") se houver qualquer linha em `servico_pedidos` ou `servico_prestador_categorias` ativa: num banco com dados reais, mapeie as categorias antigas para serviços antes. `down` recria a tabela antiga vazia |
 
 Observações de release:
 
@@ -272,10 +273,13 @@ Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), 
 | `servico_planos` | `nome`, `prioridade` (1 = mais alta; única entre ativos), `atraso_aviso_minutos`, `valor_mensal` e `dias_gratis` (usados só na etapa 2), `ativo` |
 | `servico_pessoas` | `user_uuid` (único por empresa), `tipo` PF/PJ, `documento` (só dígitos; nulo para cliente, obrigatório para prestador; único), `nome`, `nome_fantasia`, `telefone` (**nulo** para quem entrou pelo Google e ainda não confirmou o celular), `email`, `endereco_*`, `cidade_ibge`, `eh_cliente`, `eh_prestador`, `foto_arquivo_uuid` |
 | `servico_prestadores` | 1:1 com a pessoa: `descricao`, `status` (`pendente/aprovado/recusado/suspenso`), `motivo_status`, `plano_uuid`, `aprovado_em/por`, `nota_media`, `avaliacoes_qtd` |
-| `servico_prestador_categorias` / `servico_prestador_cidades` | categorias e cidades atendidas (cidade por código IBGE, lista estática em `cidades/municipios.json`) |
+| `servico_grupos` | `categoria_uuid`, `nome` (1..80; único por categoria, sem diferenciar maiúsculas, entre não excluídos), `ordem`, `ativo` |
+| `servico_servicos` | `grupo_uuid`, `nome` (1..80; único por grupo), `ordem`, `ativo` |
+| `servico_prestador_servicos` | serviços que o prestador faz (único `(prestador_uuid, servico_uuid)`); substitui `servico_prestador_categorias` |
+| `servico_prestador_cidades` | cidades atendidas (cidade por código IBGE, lista estática em `cidades/municipios.json`) |
 | `servico_arquivos` | toda mídia: `dono_tipo` (`pedido/portfolio/mensagem/foto_pessoa/icone_app/categoria`), `midia` (`foto/video/audio`), `path`, `mime`, `tamanho_bytes`, `duracao_segundos`, `confirmado` |
 | `servico_config` | aparência por empresa: nome do app, cor primária, ícone, `google_client_id` (nulo → usa `SERVICOS_GOOGLE_CLIENT_ID`) |
-| `servico_pedidos` | `cliente_uuid`, `categoria_uuid`, `titulo`, `descricao`, `quando`, `endereco_*`, `status`, `prestador_contratado_uuid`, `contratado_em`, `finalizado_em`, `cancelado_em`, `expira_em` |
+| `servico_pedidos` | `cliente_uuid`, `servico_uuid` (o que foi pedido), `categoria_uuid` (derivada do serviço na criação; serve de filtro), `titulo`, `descricao`, `quando`, `endereco_*`, `status`, `prestador_contratado_uuid`, `contratado_em`, `finalizado_em`, `cancelado_em`, `expira_em` |
 | `servico_avisos` | fila de ondas: único `(pedido_uuid, prestador_uuid)`, `liberar_em`, `enviado_em`, `canal`, `erro` |
 | `servico_conversas` | único `(pedido_uuid, prestador_uuid)`, `status` (`ativa/somente_leitura`), `ultima_mensagem_em` |
 | `servico_mensagens` | `autor_pessoa_uuid`, `texto`, `arquivo_uuid` (foto ou áudio), `sistema`, `lida_em` |
@@ -293,8 +297,8 @@ aberto ─contratar─► contratado ─finalizar (prestador)─► finalizado �
   └─30 dias sem contratação─► expirado
 ```
 
-- **Criar:** categoria ativa, `endereco.cidadeIbge` válido, `endereco.bairro` e (descrição, foto ou áudio —
-  vídeo sozinho não basta) obrigatórios; `titulo` opcional (padrão: nome da categoria); CEP, se vier, com 8 dígitos. `expira_em = criado + 30 dias`. Na mesma transação gera os avisos (ver abaixo).
+- **Criar:** `servicoUuid` de serviço **visível** (senão 400 "Serviço inválido"), `endereco.cidadeIbge` válido, `endereco.bairro` e (descrição, foto ou áudio —
+  vídeo sozinho não basta) obrigatórios; `titulo` opcional (padrão: nome do serviço); CEP, se vier, com 8 dígitos. `expira_em = criado + 30 dias`. Na mesma transação gera os avisos (ver abaixo).
 - **Contratar:** só `aberto` e só prestador **com conversa** no pedido. Transação com `SELECT ... FOR UPDATE`
   no pedido: demais conversas viram `somente_leitura` com mensagem de sistema ("O cliente fechou com outro
   prestador") e avisos pendentes deixam de sair.
@@ -306,12 +310,12 @@ aberto ─contratar─► contratado ─finalizar (prestador)─► finalizado �
   ocorrência `aberta`, não gera avaliação nem mexe na nota.
 - **Expirar:** cron diário (3h) marca `aberto` com `expira_em < now()` como `expirado`.
 
-**Avisos em ondas.** Ao criar o pedido, são elegíveis os prestadores `aprovado`, com plano, que atendem a
-categoria **e** a cidade do pedido e não são o próprio cliente. Cada um recebe uma linha em `servico_avisos`
+**Avisos em ondas.** Ao criar o pedido, são elegíveis os prestadores `aprovado`, com plano, que fazem o
+**serviço** (`servico_prestador_servicos`) **e** atendem a cidade do pedido e não são o próprio cliente. Cada um recebe uma linha em `servico_avisos`
 com `liberar_em = pedido.created_at + plano.atraso_aviso_minutos`. **`liberar_em` governa tudo:** antes dele o
 pedido **não existe** para o prestador (lista, detalhe, mídia e início de conversa respondem 404). Prestador
 aprovado depois do pedido criado não entra. `ServicosCron` (a cada minuto, `FOR UPDATE SKIP LOCKED`) envia os
-avisos vencidos de pedidos ainda abertos: e-mail pelo SMTP da empresa e SMS curto (`"<nome do app>: <texto>"`),
+avisos vencidos de pedidos ainda abertos: e-mail pelo SMTP da empresa e SMS curto (`"<nome do app>: <texto>"`, ex.: "novo pedido de Geladeira em Centro" — nome do **serviço** e bairro),
 registrando `enviado_em`, `canal` e `erro`. O instante de referência é o `now()` do banco. Todo aviso reivindicado
 de pedido aberto emite `pedido:liberado` para a pessoa, qualquer que seja o canal (ou a falha). Com
 `SERVICOS_AVISO_SMS=false` o aviso sai só por e-mail. A expiração diária segue nos outros pedidos se um falhar
@@ -321,11 +325,16 @@ de pedido aberto emite `pedido:liberado` para a pessoa, qualquer que seja o cana
 contratado veem o telefone um do outro (`GET /servicos/app/pedidos/:uuid/contato`) e o prestador vê o endereço
 completo. Quem não foi contratado nunca recebe telefone nem endereço.
 
+**Árvore (categoria › grupo › serviço).** Pedido e perfil do prestador apontam só para **serviço**; categoria e grupo organizam.
+- *Visível:* o serviço está ativo e não excluído, e o grupo e a categoria dele também. Só o visível aparece na vitrine, aceita pedido novo e gera aviso; categoria ou grupo sem nenhum serviço visível não aparece. Desativar não mexe em pedidos abertos nem em avisos já gerados.
+- *Auto-ligação:* ao criar um serviço, na mesma transação, ele é ligado a todo prestador que tinha **todos** os serviços visíveis do grupo antes (grupo sem serviço visível não liga ninguém; quem marcou só parte não é ligado). Ligações que passariam o prestador de 300 serviços visíveis são puladas.
+- *Exclusão* (soft delete, só admin): categoria com grupo, grupo com serviço e serviço com pedido ou prestador ligado → 409 (ex.: "Serviço em uso: desative em vez de excluir"). Grupo e serviço não mudam de pai; só nome, ordem e `ativo`.
+
 **Prestador.** `pendente` ao salvar o perfil pela primeira vez; a equipe aprova (escolhendo o plano), recusa
 (motivo), suspende (motivo) e reativa; o prestador recebe e-mail em cada mudança. Suspenso/recusado não recebe
-avisos nem vê pedidos novos; conversas em andamento continuam. Editar categorias/cidades não exige nova
+avisos nem vê pedidos novos; conversas em andamento continuam. Editar serviços/cidades não exige nova
 aprovação; documento e nome voltam o status de `aprovado` para `pendente`, e o prestador `recusado` volta a
-`pendente` ao salvar o perfil (reenvio). Categorias e cidades: no máximo 50 de cada ("Escolha no máximo 50").
+`pendente` ao salvar o perfil (reenvio). Cidades: no máximo 50 ("Escolha no máximo 50"); serviços: de 1 a **300** ("Escolha ao menos um serviço" / "Escolha no máximo 300 serviços"). O perfil devolve só os serviços **visíveis**; o `PUT` troca só as marcações visíveis e **preserva** as de serviços ocultos (desativados, ou de grupo/categoria desativados ou excluídos), que voltam a valer quando o serviço volta a ser visível; o limite de 300 conta só os visíveis. Uuid inexistente ou oculto no envio → 400 "Serviço inválido".
 A foto de perfil confirmada não substitui a anterior sozinha: a troca (ou remoção) acontece ao salvar o perfil
 (`PUT /prestador`) com o novo `fotoArquivoUuid`; aí as outras fotos da pessoa saem do banco e do S3.
 
@@ -356,7 +365,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | Método e rota | Notas |
 |---|---|
 | `GET /cidades?busca=&uf=` | lista de municípios IBGE (estática) |
-| `GET /categorias` | categorias ativas da empresa: `{ uuid, nome, icone, imagemUrl }` (`imagemUrl` assinada por 24 h; `null` sem imagem) |
+| `GET /categorias` | **árvore** só com o visível, ordenada por `ordem, nome` em cada nível: `[{ uuid, nome, icone, imagemUrl, grupos: [{ uuid, nome, servicos: [{ uuid, nome }] }] }]` (`imagemUrl` assinada por 24 h; `null` sem imagem). Uma chamada serve a grade, a página da categoria e a busca do app |
 | `GET /layout` | `nomeApp`, `corPrimaria`, `iconeUrl`, `googleClientId` (ou `null`), `limites` de mídia |
 | `GET /manifest.webmanifest` | manifest PWA da empresa (`application/manifest+json`); com `Origin` (sem header `platform`) os ícones padrão, `start_url` e `scope` saem absolutos nessa origem (`https://app.exemplo/icons/icon-192x192.png`), senão relativos |
 | `POST /cadastro` | `{ nome, telefone, tipo? }` → 201; cria usuário externo e pessoa (e-mail não é aceito; 409/429, ver acima) |
@@ -372,15 +381,15 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `POST /arquivos/solicitar` | `{ donoTipo, donoUuid?, midia, mime, tamanhoBytes, duracaoSegundos? }` → 201 `{ uuid, uploadUrl }`; nunca aceita `icone_app` nem `categoria` |
 | `POST /arquivos/:uuid/confirmar` | confirma o upload |
 | `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
-| `POST /pedidos` | cliente cria: `{ categoriaUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge, bairro, cep?, ... }, arquivosUuids? }` → 201 `{ uuid }` |
-| `GET /pedidos/meus` | pedidos do cliente |
+| `POST /pedidos` | cliente cria: `{ servicoUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge, bairro, cep?, ... }, arquivosUuids? }` → 201 `{ uuid }` |
+| `GET /pedidos/meus` | pedidos do cliente (traz `servico: { uuid, nome }` e a categoria) |
 | `GET /pedidos/:uuid` | detalhe do cliente: pedido, `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoUrl` (URL assinada ou `null`), `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
 | `POST /pedidos/:uuid/cancelar` | só `aberto` |
 | `POST /pedidos/:uuid/contratar` | `{ prestadorUuid }`; sem celular confirmado → 409 `CELULAR_NECESSARIO` |
 | `GET /pedidos/:uuid/contato` | telefone (e endereço, para o prestador) após a contratação |
 | `POST /pedidos/:uuid/avaliar` | `{ nota, comentario? }` |
 | `POST /pedidos/:uuid/nao-realizado` | `{ relato? }` |
-| `PUT /prestador` | (sem celular confirmado → 409 `CELULAR_NECESSARIO`) perfil de prestador: `tipo`, `documento`, `nome`, `nomeFantasia`, `descricao`, `categoriasUuids`, `cidadesIbge`, `fotoArquivoUuid`, `portfolioUuids`; primeira vez → `pendente` |
+| `PUT /prestador` | (sem celular confirmado → 409 `CELULAR_NECESSARIO`) perfil de prestador: `tipo`, `documento`, `nome`, `nomeFantasia`, `descricao`, `servicosUuids` (1..300), `cidadesIbge`, `fotoArquivoUuid`, `portfolioUuids`; primeira vez → `pendente`; o perfil (`GET /eu`/prestador) devolve `servicos: [{ uuid, nome }]` |
 | `GET /prestador/pedidos` | pedidos liberados para o prestador (respeita `liberar_em`) |
 | `GET /prestador/pedidos/:uuid` | detalhe (404 antes da onda) |
 | `POST /prestador/pedidos/:uuid/interesse` | `{ texto }` (obrigatório; sem anexo) → 201; cria a conversa |
@@ -396,15 +405,18 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 
 | Método e rota | Notas |
 |---|---|
-| `GET /categorias`, `POST /categorias`, `PATCH /categorias/:uuid`, `DELETE /categorias/:uuid` | exclusão só admin. Corpo: `nome`, `icone`, `ordem`, `ativa`, `imagemArquivoUuid` (ausente mantém; `null`/vazio remove; uuid de arquivo `categoria` confirmado da empresa, senão 400 "Imagem inválida"). A lista traz `imagemUrl` |
+| `GET /categorias` | **árvore completa** (inclusive inativos e ramos vazios): categoria (com `imagemUrl`) → `grupos` → `servicos` |
+| `POST /categorias`, `PATCH /categorias/:uuid`, `DELETE /categorias/:uuid` | exclusão só admin (409 se tem grupo ou pedido). Corpo: `nome`, `icone`, `ordem`, `ativa`, `imagemArquivoUuid` (ausente mantém; `null`/vazio remove; uuid de arquivo `categoria` confirmado da empresa, senão 400 "Imagem inválida"). |
+| `POST /grupos`, `PATCH /grupos/:uuid`, `DELETE /grupos/:uuid` | corpo: `categoriaUuid` (só no POST), `nome` (1..80), `ordem`, `ativo`; nome repetido na categoria → 409; exclusão só admin, 409 se tem serviço |
+| `POST /servicos`, `PATCH /servicos/:uuid`, `DELETE /servicos/:uuid` | corpo: `grupoUuid` (só no POST), `nome`, `ordem`, `ativo`; o POST faz a auto-ligação; exclusão só admin, 409 se tem pedido ou prestador ligado |
 | `POST /categorias/imagem` | multipart, campo `arquivo` → 201 `{ uuid }`: só JPG, PNG ou WebP pelos bytes ("Envie a imagem em JPG, PNG ou WebP"), limite de foto (`SERVICOS_FOTO_MAX_MB`); vira arquivo `categoria` confirmado, sem pessoa. Depois mande o `uuid` em `imagemArquivoUuid` |
 | `GET /planos`, `POST /planos`, `PATCH /planos/:uuid`, `DELETE /planos/:uuid` | exclusão só admin |
-| `GET /prestadores?...`, `GET /prestadores/:uuid` | filtros de status, categoria, cidade e busca; detalhe com perfil, portfólio e avaliações |
+| `GET /prestadores?...`, `GET /prestadores/:uuid` | filtros de status, `categoria` e `servico` (via serviços do prestador), cidade e busca; detalhe com perfil, portfólio e avaliações |
 | `POST /prestadores/:uuid/aprovar` | `{ planoUuid }` (obrigatório) |
 | `POST /prestadores/:uuid/recusar` · `/suspender` | `{ motivo }` |
 | `POST /prestadores/:uuid/reativar` | volta a `aprovado` |
 | `PATCH /prestadores/:uuid/plano` | `{ planoUuid }` |
-| `GET /pedidos?...`, `GET /pedidos/:uuid` | consulta (status, categoria, cidade, período); detalhe **sem** conversas |
+| `GET /pedidos?...`, `GET /pedidos/:uuid` | consulta (status, `categoria` — pela `categoria_uuid` do pedido —, `servico`, cidade, período); detalhe **sem** conversas |
 | `GET /ocorrencias`, `GET /ocorrencias/:uuid`, `POST /ocorrencias/:uuid/resolver` | `{ observacao }` |
 | `GET /avaliacoes`, `POST /avaliacoes/:uuid/ocultar-comentario`, `POST /avaliacoes/:uuid/exibir-comentario` | a nota continua contando |
 | `GET /aparencia`, `PUT /aparencia` | `{ nomeApp (até 60), corPrimaria (#RRGGBB), iconeArquivoUuid?, googleClientId? }` |

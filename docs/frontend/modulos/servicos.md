@@ -29,14 +29,16 @@ topo dela limpa o destino; na tela de entrar, com destino guardado, aparece o av
 
 | Rota | Arquivo | Conteúdo |
 |---|---|---|
-| `servicos.prestadores` | `prestadorListar.vue` | lista com filtros de status, categoria, cidade e busca |
+| `servicos.prestadores` | `prestadorListar.vue` | lista com filtros de status, categoria, serviço, cidade e busca |
 | `servicos.prestadores.detalhe` | `prestadorDetalhe.vue` | perfil, portfólio, avaliações; **aprovar** (escolhe o plano), **recusar** e **suspender** (motivo), **reativar**, trocar plano |
-| `servicos.pedidos` / `.detalhe` | `pedidoListar.vue` / `pedidoDetalhe.vue` | consulta por status, categoria, cidade e período; detalhe sem conversas (chat é privado) |
+| `servicos.pedidos` / `.detalhe` | `pedidoListar.vue` / `pedidoDetalhe.vue` | consulta por status, categoria, serviço, cidade e período (coluna Serviço e Categoria); detalhe sem conversas (chat é privado) |
 | `servicos.ocorrencias` / `.detalhe` | `ocorrenciaListar.vue` / `ocorrenciaDetalhe.vue` | "serviço não realizado"; conversa do pedido com os anexos visíveis (foto ampliável, vídeo, player de áudio); resolver com observação |
 | `servicos.avaliacoes` | `avaliacaoListar.vue` | lista; ocultar/reexibir comentário (a nota continua contando) |
-| `servicos.categorias` | `categoriaListar.vue` | CRUD com ícone material, imagem (JPG/PNG/WebP, prévia, remover; sobe ao salvar) e ordem; miniatura na lista; excluir só admin |
+| `servicos.categorias` | `categoriaListar.vue` | **árvore** categoria → grupos → serviços (`GET /categorias` do painel, com inativos); em cada nível incluir, editar (nome, ordem, ativo), ativar/desativar e excluir (só admin; 409 "em uso" vira aviso); a categoria mantém ícone material e imagem (JPG/PNG/WebP, prévia, remover; sobe ao salvar) com miniatura; grupo e serviço só têm nome, ordem e ativo; "Novo grupo" na categoria, "Novo serviço" no grupo; inativos aparecem esmaecidos com a etiqueta Inativo |
 | `servicos.planos` | `planoListar.vue` | CRUD (nome, prioridade, atraso do aviso em minutos; valor e dias grátis para a etapa 2); excluir só admin |
 | `servicos.aparencia` | `aparencia.vue` | nome do app, cor primária (`#RRGGBB`), ícone PNG (envio por URL pré-assinada) e **Client ID do Google** (opcional; vazio usa o do ambiente; ver [Google Cloud](../../backend/modulos/servicos.md#google-cloud-passo-a-passo)) |
+
+**Filtros por categoria e serviço.** `components/servicos/FiltroCategoriaServico.vue` (usado em `prestadorListar` e `pedidoListar`): select de Categoria e select de Serviço com busca sem acento; o de serviço mostra "Categoria › Grupo" embaixo de cada opção e se restringe à categoria escolhida. As opções vêm da árvore do painel (`servicos.service.ts`) e os filtros seguem como `categoria` e `servico` na consulta. Nos detalhes de pedido e de prestador aparecem os serviços em vez das categorias.
 
 ### Verificação
 
@@ -55,22 +57,25 @@ envia `Tenant`.
 
 | Rota | Arquivo | Conteúdo |
 |---|---|---|
-| `vitrine` (`/servicos`) | `pages/vitrine.vue`, `layouts/VitrineLayout.vue` | espaço público: quem abre o app sem login cai aqui (o `inicio` sem sessão redireciona). Mostra as categorias ativas (`/servicos/publico/categorias`, com imagem ou ícone; busca quando há mais de 6), "Pedir um serviço" e "Quero trabalhar". Tocar em uma categoria ou em "Pedir" guarda o destino `pedidos/novo?categoria=<uuid>` e vai para `entrar`; "Quero trabalhar" guarda `prestador/perfil` e vai para `cadastro`. Sair do Perfil volta para cá |
+| `vitrine` (`/servicos`) | `pages/vitrine.vue`, `layouts/VitrineLayout.vue` | espaço público: quem abre o app sem login cai aqui (o `inicio` sem sessão redireciona). Mostra as categorias ativas (árvore de `/servicos/publico/categorias`): **busca em destaque** (`BuscaServicos`, sem acento nem maiúscula, a partir de 2 letras; procura em serviço, grupo e categoria; cada resultado é um serviço com "Categoria › Grupo"), **grade de categorias** (imagem ou ícone), "Pedir um serviço" e "Quero trabalhar". Tocar num resultado da busca guarda o destino `pedidos/novo?servico=<uuid>` e vai para `entrar`; tocar numa categoria abre `vitrine-categoria`; "Quero trabalhar" guarda `prestador/perfil` e vai para `cadastro`. Sair do Perfil volta para cá |
+| `vitrine-categoria` (`/servicos/:categoriaUuid`) | `pages/vitrineCategoria.vue` | pública: voltar, nome/ícone da categoria, cada grupo como seção com os serviços em chips (da mesma árvore pública). Tocar num serviço guarda o destino `pedidos/novo?servico=<uuid>` e vai para `entrar` (mesmo mecanismo do `destino`) |
 | `entrar` / `cadastro` | `pages/entrar.vue`, `pages/cadastro.vue` | login por código SMS (celular) ou **Entrar com Google** (botão abaixo do "ou", só se a empresa tem Client ID); o aparelho fica sempre como dispositivo confiável (`trustDevice: true`, sem opção na tela); cadastro rápido só com nome, celular e tipo (o e-mail é informado depois, no Perfil) |
 | `inicio` | `pages/inicio.vue` | modo cliente: botão "Pedir um serviço" e os pedidos abertos; modo prestador: mostra `pages/prestador/pedidosParaMim.vue` |
 | (dentro de `inicio`) | `pages/prestador/pedidosParaMim.vue` | pedidos liberados para o prestador (sem rota própria; é o início no modo prestador) |
-| `pedidos`, `pedidos/novo` | `pages/cliente/meusPedidos.vue`, `novoPedido.vue` | meus pedidos; novo pedido em 3 passos (categoria — com a imagem cadastrada, ou o ícone se não houver —, descrição com áudio/foto/vídeo, onde e quando); com `?categoria=<uuid>` válido já começa no passo 2 |
+| `pedidos`, `pedidos/novo` | `pages/cliente/meusPedidos.vue`, `novoPedido.vue` | meus pedidos; novo pedido em 3 passos (**serviço** — busca + categorias que abrem grupos e chips de serviço, com a imagem ou o ícone da categoria —, descrição com áudio/foto/vídeo, onde e quando); com `?servico=<uuid>` de serviço visível já começa no passo 2 (uuid inválido, oculto ou o antigo `?categoria=` fica no passo 1, sem erro). Pedidos e telas do prestador mostram o nome do serviço |
 | `pedidos/:uuid` | `pages/cliente/pedido.vue` | interessados com cartão do prestador (foto, nota, descrição, portfólio, comentários), conversar, contratar, cancelar, contato após contratar |
 | `pedidos/:uuid/avaliar`, `.../nao-realizado` | `pages/cliente/avaliar.vue`, `naoRealizado.vue` | nota 1..5 e comentário; "não foi realizado" (a partir de 7 dias da contratação) |
 | `conversas`, `conversas/:uuid` | `pages/conversas.vue`, `conversa.vue` | chat com texto, foto e áudio; tempo real com polling de reserva |
-| `prestador/perfil` | `pages/prestador/queroTrabalhar.vue` | perfil de prestador, categorias, cidades, portfólio, envio para aprovação e status |
+| `prestador/perfil` | `pages/prestador/queroTrabalhar.vue` | perfil de prestador, **serviços** (`SeletorServicos`), cidades, portfólio, envio para aprovação e status |
 | `prestador/pedidos/:uuid` | `pages/prestador/pedidoDisponivel.vue` | detalhe do pedido liberado e "Tenho interesse" |
 | `trabalhos` | `pages/prestador/trabalhos.vue` | trabalhos contratados e **finalizar** |
 | `prestador/avaliacoes` | `pages/prestador/minhasAvaliacoes.vue` | avaliações recebidas |
 | `perfil` | `pages/perfil.vue` | meus dados; **Celular** vazio com botão "Confirmar celular" para quem entrou pelo Google; seção "Entrar com Google" (botão de conectar) enquanto `temGoogle` é falso e a empresa tem Client ID |
 
+**Seletor de serviços** (`components/SeletorServicos.vue`, `v-model` com os uuids marcados): categorias expansíveis (uma aberta por vez) → grupos → serviços com caixa de marcar. A caixa da categoria e a do grupo marcam ou desmarcam tudo abaixo e ficam em estado **parcial** (tri-state) quando só parte está marcada; cada uma mostra "N de M escolhidos". Contador "N serviços escolhidos" no topo. Limite de **300**: marcar tudo que passaria do limite não marca nada e mostra o aviso "Escolha no máximo 300 serviços"; sem nenhum, o envio mostra "Escolha ao menos um serviço". Só os serviços visíveis aparecem, e o app envia só esses (`servicosUuids`); marcações em serviços ocultos ficam guardadas no backend.
+
 Componentes: `CapturaMidia` (câmera, reduz foto para ~1600 px), `GravadorAudio` (`MediaRecorder`),
-`PlayerAudio`, `MidiaArquivo`, `CartaoPrestador`, `CodigoSms`, `SeletorCidade`, `StatusPrestador`, `BotaoGoogle`,
+`PlayerAudio`, `MidiaArquivo`, `CartaoPrestador`, `CodigoSms`, `SeletorCidade`, `SeletorServicos`, `BuscaServicos`, `StatusPrestador`, `BotaoGoogle`,
 `ConfirmarCelular`.
 
 **Google.** `BotaoGoogle` (props `clientId`, `texto`; emite `credential`) carrega o script do Google Identity Services
