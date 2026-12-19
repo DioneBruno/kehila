@@ -237,7 +237,7 @@ describe("contratar, finalizar, avaliar, não realizado e contato", () => {
         telefone: tel(P.cliente),
         email: null,
         whatsappUrl: `https://wa.me/55${tel(P.cliente)}`,
-        endereco: { cep: null, logradouro: "Rua X", numero: "10", complemento: "ap 3", bairro: "Centro", cidade: "São Paulo", uf: "SP" },
+        endereco: { cep: null, logradouro: "Rua X", numero: "10", complemento: "ap 3", bairro: "Centro", cidade: "São Paulo", uf: "SP", latitude: null, longitude: null },
       });
     });
 

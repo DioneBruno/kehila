@@ -132,6 +132,40 @@
           <q-input v-model="endereco.cep" outlined label="CEP (opcional)" inputmode="numeric" mask="#####-###" unmasked-value />
 
           <div>
+            <div class="text-subtitle2">Local exato (opcional)</div>
+            <div class="text-caption text-grey-7 q-mb-sm">Ajuda o prestador a chegar. Só quem você contratar vê.</div>
+            <div class="row q-col-gutter-sm">
+              <div class="col-6">
+                <q-input
+                  v-model="local.latitude"
+                  outlined
+                  dense
+                  label="Latitude"
+                  inputmode="decimal"
+                  :rules="[regraLatitude]"
+                  lazy-rules
+                />
+              </div>
+              <div class="col-6">
+                <q-input
+                  v-model="local.longitude"
+                  outlined
+                  dense
+                  label="Longitude"
+                  inputmode="decimal"
+                  :rules="[regraLongitude]"
+                  lazy-rules
+                />
+              </div>
+            </div>
+            <div class="row q-gutter-sm">
+              <q-btn outline no-caps color="primary" icon="map" label="Mostrar no mapa" @click="abrirMapa" />
+              <q-btn flat no-caps color="primary" icon="my_location" label="Usar minha localização" :loading="localizando" @click="usarMinhaLocalizacao" />
+              <q-btn v-if="local.latitude || local.longitude" flat no-caps color="grey-8" icon="close" label="Limpar" @click="limparLocal" />
+            </div>
+          </div>
+
+          <div>
             <div class="text-subtitle2 q-mb-xs">Quando você precisa?</div>
             <div class="row q-gutter-xs q-mb-sm">
               <q-chip
@@ -153,6 +187,7 @@
         </q-form>
       </q-step>
     </q-stepper>
+    <mapa-local ref="mapa" />
   </q-page>
 </template>
 
@@ -163,6 +198,7 @@ import { useRoute, useRouter } from "vue-router";
 import BuscaServicos from "components/BuscaServicos.vue";
 import CapturaMidia from "components/CapturaMidia.vue";
 import GravadorAudio from "components/GravadorAudio.vue";
+import MapaLocal from "components/MapaLocal.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
 import { enviarArquivo } from "src/@modules/servicos/arquivo.http";
 import type { MidiaPendente } from "src/@modules/servicos/arquivo.http";
@@ -171,6 +207,7 @@ import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import type { Cidade } from "src/@modules/servicos/cidade.http";
 import { formatarSegundos, liberarMidia } from "src/@modules/servicos/midia";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
+import { latitudeValida, lerCoordenada, localizacaoDoAparelho, longitudeValida, type Coordenadas } from "src/@modules/servicos/localizacao";
 import { useMarcaStore } from "src/stores/marca";
 import { useSessaoStore } from "src/stores/sessao";
 
@@ -184,6 +221,10 @@ const marca = useMarcaStore();
 const sessao = useSessaoStore();
 
 const passo = ref(1);
+const mapa = ref<InstanceType<typeof MapaLocal> | null>(null);
+// Texto dos campos (aceita vírgula); só vira número no envio.
+const local = reactive({ latitude: "", longitude: "" });
+const localizando = ref(false);
 const categorias = ref<CategoriaPublica[]>([]);
 const carregandoCategorias = ref(true);
 const carregandoLimites = ref(false);
@@ -292,8 +333,52 @@ function voltar() {
   else void router.back();
 }
 
+function coordenadasDoForm(): Coordenadas | null {
+  const latitude = lerCoordenada(local.latitude);
+  const longitude = lerCoordenada(local.longitude);
+  return latitudeValida(latitude) && longitudeValida(longitude) ? { latitude: latitude!, longitude: longitude! } : null;
+}
+
+// Os dois juntos ou nenhum; cada um dentro do limite.
+function regraLatitude(v: string) {
+  if (!v?.trim()) return !local.longitude.trim() || "Informe a latitude";
+  return latitudeValida(lerCoordenada(v)) || "Latitude entre -90 e 90";
+}
+
+function regraLongitude(v: string) {
+  if (!v?.trim()) return !local.latitude.trim() || "Informe a longitude";
+  return longitudeValida(lerCoordenada(v)) || "Longitude entre -180 e 180";
+}
+
+function aplicarLocal(c: Coordenadas) {
+  local.latitude = String(c.latitude);
+  local.longitude = String(c.longitude);
+}
+
+function limparLocal() {
+  local.latitude = "";
+  local.longitude = "";
+}
+
+async function abrirMapa() {
+  const escolhido = await mapa.value?.abrir(coordenadasDoForm());
+  if (escolhido) aplicarLocal(escolhido);
+}
+
+async function usarMinhaLocalizacao() {
+  localizando.value = true;
+  try {
+    aplicarLocal(await localizacaoDoAparelho());
+  } catch (e: any) {
+    Notify.create({ type: "negative", message: e?.message || "Não foi possível obter sua localização.", position: "bottom" });
+  } finally {
+    localizando.value = false;
+  }
+}
+
 async function enviar() {
   if (!cidade.value || !servicoUuid.value) return;
+  const coordenadas = coordenadasDoForm();
   // Confere antes de subir qualquer mídia, para não enviar arquivos de um pedido que o backend vai recusar.
   if (!temConteudo()) {
     passo.value = 2;
@@ -326,6 +411,7 @@ async function enviar() {
         ...(endereco.logradouro.trim() ? { logradouro: endereco.logradouro.trim() } : {}),
         ...(endereco.numero.trim() ? { numero: endereco.numero.trim() } : {}),
         ...(endereco.complemento.trim() ? { complemento: endereco.complemento.trim() } : {}),
+        ...(coordenadas ?? {}),
       },
       arquivosUuids: midias.value.map((m) => m.uuid as string),
     });

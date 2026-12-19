@@ -24,6 +24,9 @@
             <div class="q-mb-sm">{{ pedido.quando ?? "-" }}</div>
             <div class="text-caption text-grey-7">Endereço</div>
             <div>{{ enderecoEmLinha }}</div>
+            <a v-if="linkMapa" :href="linkMapa" target="_blank" rel="noopener" class="text-primary">
+              <q-icon name="map" class="q-mr-xs" />{{ pedido.endereco.latitude }}, {{ pedido.endereco.longitude }} (ver no mapa)
+            </a>
           </q-card-section>
         </q-card>
       </div>
@@ -113,13 +116,19 @@ export default defineComponent({
       return [rua, e.bairro, `${e.cidade}/${e.uf}`, e.cep].filter(Boolean).join(" - ");
     });
 
+    const linkMapa = computed(() => {
+      const e = pedido.value?.endereco;
+      if (!e || e.latitude === null || e.longitude === null) return null;
+      return `https://www.google.com/maps/search/?api=1&query=${e.latitude},${e.longitude}`;
+    });
+
     onMounted(async () => {
       pedido.value = await $service.buscarPedido($route.params.uuid as string);
       const lista = await $service.urlsDeArquivos((pedido.value?.arquivos ?? []).map((a) => a.uuid));
       urls.value = Object.fromEntries(lista.map((u) => [u.uuid, u.url]));
     });
 
-    return { pedido, midias, enderecoEmLinha, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
+    return { pedido, midias, enderecoEmLinha, linkMapa, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
   },
 });
 </script>

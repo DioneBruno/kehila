@@ -76,7 +76,16 @@ envia `Tenant`.
 
 Componentes: `CapturaMidia` (câmera, reduz foto para ~1600 px), `GravadorAudio` (`MediaRecorder`),
 `PlayerAudio`, `MidiaArquivo`, `CartaoPrestador`, `CodigoSms`, `SeletorCidade`, `SeletorServicos`, `BuscaServicos`, `StatusPrestador`, `BotaoGoogle`,
-`ConfirmarCelular`.
+`ConfirmarCelular`, `MapaLocal`.
+
+**Local exato do pedido.** No passo "Onde e quando" do novo pedido há o bloco opcional "Local exato": campos
+Latitude e Longitude (aceitam vírgula; os dois juntos ou nenhum, dentro de ±90 / ±180), "Usar minha localização"
+(geolocalização do aparelho) e "Mostrar no mapa", que abre `MapaLocal`: diálogo com Leaflet e mapas do
+OpenStreetMap (sem chave), aberto no ponto já informado ou no Brasil inteiro; tocar no mapa marca o local, o
+marcador pode ser arrastado e o botão de mira centraliza na localização do aparelho; "Confirmar local" preenche os
+campos (`abrir()` resolve com as coordenadas ou `null`). Funções em `@modules/servicos/localizacao.ts`. O cliente vê
+"Ver o local no mapa" no detalhe do pedido; nos trabalhos do prestador o link do endereço abre o ponto exato no
+Google Maps quando há coordenadas (senão busca pelo endereço). O painel mostra as coordenadas com link para o mapa.
 
 **Google.** `BotaoGoogle` (props `clientId`, `texto`; emite `credential`) carrega o script do Google Identity Services
 (`@modules/servicos/google.ts`) e renderiza o botão oficial; se o script não carrega mostra "Não foi possível carregar o

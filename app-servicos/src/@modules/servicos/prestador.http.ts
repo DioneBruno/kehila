@@ -1,4 +1,5 @@
 import AxiosAdapter from "../http/axiosAdapter";
+import { linkMapaCoordenadas } from "./localizacao";
 import type { PrestadorEu } from "../http/servicos.http";
 import type { Midia } from "./arquivo.http";
 import type { EnderecoPedido, PedidoStatus } from "./pedido.http";
@@ -106,6 +107,10 @@ export function enderecoCompleto(e: Trabalho["endereco"]): string {
   return partes.join(", ");
 }
 
-export function linkMapa(endereco: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco)}`;
+/** Link do mapa: o ponto exato quando o cliente marcou latitude e longitude; senão, a busca pelo endereço. */
+export function linkMapa(e: Trabalho["endereco"]): string {
+  if (e.latitude !== null && e.latitude !== undefined && e.longitude !== null && e.longitude !== undefined) {
+    return linkMapaCoordenadas({ latitude: e.latitude, longitude: e.longitude });
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(enderecoCompleto(e))}`;
 }

@@ -171,7 +171,7 @@ describe("pedidos para o prestador", () => {
     expect(lista.map((t) => t.uuid).sort()).toEqual([contratado, naoRealizado].sort());
     expect(lista.find((t) => t.uuid === contratado)).toMatchObject({
       status: "contratado",
-      endereco: { logradouro: "Rua Secreta", numero: "123", bairro: "Centro" },
+      endereco: { logradouro: "Rua Secreta", numero: "123", bairro: "Centro", latitude: null, longitude: null },
       cliente: { nome: "Pessoa cliente", telefone: expect.stringMatching(/^\d{10,11}$/), email: null },
     });
     expect(lista.map((t) => t.uuid)).not.toContain(aberto);

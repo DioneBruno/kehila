@@ -31,6 +31,7 @@ export class CriarPedidoUsecase {
     if (bairro.length > 80) throw new ApiError("Bairro muito longo", 400);
     const cep = texto(e.cep).replace(/\D/g, "");
     if (cep && cep.length !== 8) throw new ApiError("CEP inválido", 400);
+    const { latitude, longitude } = coordenadasValidas(e.latitude, e.longitude);
 
     if (body.arquivosUuids !== undefined && !Array.isArray(body.arquivosUuids)) throw new ApiError(MSG_ARQUIVO, 400);
     const ids: unknown[] = body.arquivosUuids ?? [];
@@ -56,6 +57,8 @@ export class CriarPedidoUsecase {
         cidade: cidade.nome,
         uf: cidade.uf,
         cidadeIbge: String(cidade.ibge),
+        latitude,
+        longitude,
       },
       arquivosUuids,
     });
@@ -64,3 +67,19 @@ export class CriarPedidoUsecase {
 }
 
 const MSG_ARQUIVO = "Arquivo inválido";
+export const MSG_COORDENADAS = "Localização inválida";
+
+const vazio = (v: unknown) => v === undefined || v === null || v === "";
+
+/** Latitude e longitude opcionais: as duas ou nenhuma, números nos limites, guardadas com 6 casas (~10 cm). */
+export function coordenadasValidas(lat: unknown, lng: unknown): { latitude: number | null; longitude: number | null } {
+  if (vazio(lat) && vazio(lng)) return { latitude: null, longitude: null };
+  const latitude = typeof lat === "string" ? Number(lat.trim().replace(",", ".")) : lat;
+  const longitude = typeof lng === "string" ? Number(lng.trim().replace(",", ".")) : lng;
+  if (typeof latitude !== "number" || typeof longitude !== "number" || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    throw new ApiError(MSG_COORDENADAS, 400);
+  }
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) throw new ApiError(MSG_COORDENADAS, 400);
+  const seis = (n: number) => Math.round(n * 1e6) / 1e6;
+  return { latitude: seis(latitude), longitude: seis(longitude) };
+}

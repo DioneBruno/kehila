@@ -224,6 +224,30 @@ describe("pedidos do cliente", () => {
     });
   });
 
+  describe("latitude e longitude", () => {
+    test("opcionais: gravadas com 6 casas e devolvidas como número no detalhe do cliente; sem elas, nulas", async () => {
+      const { uuid } = await criar.execute(A, cliente(), {
+        servicoUuid: SERVICO[CAT],
+        descricao: "x",
+        endereco: endereco({ latitude: -15.6014109, longitude: "-56,0978912" }),
+      });
+      expect((await detalhar.execute(A, P.cliente, uuid)).pedido.endereco).toMatchObject({ latitude: -15.601411, longitude: -56.097891 });
+      const { uuid: semLocal } = await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco() });
+      expect((await detalhar.execute(A, P.cliente, semLocal)).pedido.endereco).toMatchObject({ latitude: null, longitude: null });
+    });
+
+    test("só uma das duas, texto inválido ou fora dos limites → 400, sem gravar", async () => {
+      const antes = (await dataSource.query(`SELECT count(*)::int AS n FROM servico_pedidos WHERE company_uuid = $1`, [A]))[0].n;
+      for (const coords of [{ latitude: -15.6 }, { longitude: -56.1 }, { latitude: "abc", longitude: 1 }, { latitude: 91, longitude: 0 }, { latitude: 0, longitude: -181 }]) {
+        expect(await erro(() => criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco(coords) }))).toEqual({
+          status: 400,
+          message: "Localização inválida",
+        });
+      }
+      expect((await dataSource.query(`SELECT count(*)::int AS n FROM servico_pedidos WHERE company_uuid = $1`, [A]))[0].n).toBe(antes);
+    });
+  });
+
   describe("listar e detalhar", () => {
     test("meus: só do cliente, com conversas e não lidas (só mensagens de prestador, não sistema)", async () => {
       const { uuid, conversa } = await pedidoComConversa();

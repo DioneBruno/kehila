@@ -40,7 +40,7 @@
             />
           </div>
           <div class="text-caption text-grey-7">Endereço</div>
-          <a :href="linkMapa(enderecoCompleto(t.endereco))" target="_blank" rel="noopener" class="text-primary">
+          <a :href="linkMapa(t.endereco)" target="_blank" rel="noopener" class="text-primary">
             <q-icon name="place" class="q-mr-xs" />{{ enderecoCompleto(t.endereco) }}
           </a>
         </q-card-section>

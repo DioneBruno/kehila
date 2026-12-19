@@ -1,5 +1,6 @@
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
+import { coordenadas } from "./pedidos.repository";
 
 export type FiltroPedidosPainel = {
   status?: PedidoStatus;
@@ -100,7 +101,17 @@ export class PainelPedidosRepository {
       categoria: { uuid: p.categoria_uuid, nome: p.categoria_nome ?? null },
       servico: { uuid: p.servico_uuid, nome: p.servico_nome ?? null },
       cliente: { uuid: p.cliente_uuid, nome: p.cliente_nome ?? null, telefone: p.cliente_telefone ?? null, email: p.cliente_email ?? null },
-      endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf, cidadeIbge: p.cidade_ibge },
+      endereco: {
+        cep: p.cep,
+        logradouro: p.logradouro,
+        numero: p.numero,
+        complemento: p.complemento,
+        bairro: p.bairro,
+        cidade: p.cidade,
+        uf: p.uf,
+        cidadeIbge: p.cidade_ibge,
+        ...coordenadas(p),
+      },
       criadoEm: p.created_at,
       contratadoEm: p.contratado_em,
       finalizadoEm: p.finalizado_em,

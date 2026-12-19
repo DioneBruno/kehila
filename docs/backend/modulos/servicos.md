@@ -66,6 +66,7 @@ Google (`1793000001700..1793000001900`), 1 da imagem de categoria (`179300000200
 | `1793000001900-servico_config-google_client_id` | coluna `servico_config.google_client_id` |
 | `1793000002000-servico_categorias-imagem` | dono de arquivo `categoria` e coluna `servico_categorias.imagem_arquivo_uuid` |
 | `1793000002100-servico-arvore` | `servico_grupos`, `servico_servicos`, `servico_prestador_servicos`, coluna `servico_pedidos.servico_uuid` (NOT NULL); remove `servico_prestador_categorias`. **Falha de propósito** ("mapeie para serviços antes de migrar") se houver qualquer linha em `servico_pedidos` ou `servico_prestador_categorias` ativa: num banco com dados reais, mapeie as categorias antigas para serviços antes. `down` recria a tabela antiga vazia |
+| `1793000002200-servico_pedidos-latitude-longitude` | colunas `servico_pedidos.latitude` e `longitude` (`numeric(9,6)`, opcionais) com CHECK: as duas ou nenhuma, dentro de ±90 / ±180 |
 
 Observações de release:
 
@@ -284,7 +285,7 @@ Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), 
 | `servico_prestador_cidades` | cidades atendidas (cidade por código IBGE, lista estática em `cidades/municipios.json`) |
 | `servico_arquivos` | toda mídia: `dono_tipo` (`pedido/portfolio/mensagem/foto_pessoa/icone_app/categoria`), `midia` (`foto/video/audio`), `path`, `mime`, `tamanho_bytes`, `duracao_segundos`, `confirmado` |
 | `servico_config` | aparência por empresa: nome do app, cor primária, ícone, `google_client_id` (nulo → usa `SERVICOS_GOOGLE_CLIENT_ID`) |
-| `servico_pedidos` | `cliente_uuid`, `servico_uuid` (o que foi pedido), `categoria_uuid` (derivada do serviço na criação; serve de filtro), `titulo`, `descricao`, `quando`, `endereco_*`, `status`, `prestador_contratado_uuid`, `contratado_em`, `finalizado_em`, `cancelado_em`, `expira_em` |
+| `servico_pedidos` | `cliente_uuid`, `servico_uuid` (o que foi pedido), `categoria_uuid` (derivada do serviço na criação; serve de filtro), `titulo`, `descricao`, `quando`, `endereco_*`, `latitude`/`longitude` (opcionais), `status`, `prestador_contratado_uuid`, `contratado_em`, `finalizado_em`, `cancelado_em`, `expira_em` |
 | `servico_avisos` | fila de ondas: único `(pedido_uuid, prestador_uuid)`, `liberar_em`, `enviado_em`, `canal`, `erro` |
 | `servico_conversas` | único `(pedido_uuid, prestador_uuid)`, `status` (`ativa/somente_leitura`), `ultima_mensagem_em` |
 | `servico_mensagens` | `autor_pessoa_uuid`, `texto`, `arquivo_uuid` (foto ou áudio), `sistema`, `lida_em` |
@@ -328,7 +329,9 @@ de pedido aberto emite `pedido:liberado` para a pessoa, qualquer que seja o cana
 
 **Privacidade.** Antes da contratação o prestador vê só **bairro e cidade**. Depois, cliente e prestador
 contratado veem o contato um do outro — telefone (pode ser nulo) e e-mail (`GET /servicos/app/pedidos/:uuid/contato`) —
-e o prestador vê o endereço completo. Quem não foi contratado nunca recebe telefone, e-mail nem endereço.
+e o prestador vê o endereço completo, com `latitude`/`longitude` quando o cliente marcou o local. Quem não foi
+contratado nunca recebe telefone, e-mail, endereço nem coordenadas (elas só saem no detalhe do cliente dono, nos
+trabalhos e no contato do prestador contratado e no painel).
 
 **Árvore (categoria › grupo › serviço).** Pedido e perfil do prestador apontam só para **serviço**; categoria e grupo organizam.
 - *Visível:* o serviço está ativo e não excluído, e o grupo e a categoria dele também. Só o visível aparece na vitrine, aceita pedido novo e gera aviso; categoria ou grupo sem nenhum serviço visível não aparece. Desativar não mexe em pedidos abertos nem em avisos já gerados.
@@ -387,7 +390,7 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `POST /arquivos/solicitar` | `{ donoTipo, donoUuid?, midia, mime, tamanhoBytes, duracaoSegundos? }` → 201 `{ uuid, uploadUrl }`; nunca aceita `icone_app` nem `categoria` |
 | `POST /arquivos/:uuid/confirmar` | confirma o upload |
 | `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
-| `POST /pedidos` | cliente cria: `{ servicoUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge, bairro, cep?, ... }, arquivosUuids? }` → 201 `{ uuid }` |
+| `POST /pedidos` | cliente cria: `{ servicoUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge, bairro, cep?, ..., latitude?, longitude? }, arquivosUuids? }` → 201 `{ uuid }`. Latitude e longitude são opcionais, as duas ou nenhuma (número ou texto com ponto/vírgula), dentro de ±90 / ±180 e gravadas com 6 casas; senão 400 "Localização inválida" |
 | `GET /pedidos/meus` | pedidos do cliente (traz `servicoUuid` e `servicoNome` planos, mais `categoriaNome`) |
 | `GET /pedidos/:uuid` | detalhe do cliente: pedido (com `servicoUuid`/`servicoNome` planos e `categoriaUuid`/`categoriaNome`), `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoUrl` (URL assinada ou `null`), `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
 | `POST /pedidos/:uuid/cancelar` | só `aberto` |

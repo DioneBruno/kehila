@@ -33,6 +33,8 @@ export type PedidoDetalhe = {
     cidade: string;
     uf: string;
     cidadeIbge: string;
+    latitude: number | null;
+    longitude: number | null;
   };
   criadoEm: string;
   contratadoEm: string | null;

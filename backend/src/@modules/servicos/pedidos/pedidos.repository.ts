@@ -9,6 +9,12 @@ import { travarPedido } from "./travarPedido";
 
 export const DIAS_PARA_EXPIRAR = 30;
 
+/** numeric do Postgres chega como texto: devolve números (ou os dois nulos). */
+export function coordenadas(l: { latitude: string | number | null; longitude: string | number | null }): { latitude: number | null; longitude: number | null } {
+  if (l.latitude === null || l.latitude === undefined || l.longitude === null || l.longitude === undefined) return { latitude: null, longitude: null };
+  return { latitude: Number(l.latitude), longitude: Number(l.longitude) };
+}
+
 export type EnderecoPedido = {
   cep: string | null;
   logradouro: string | null;
@@ -18,6 +24,9 @@ export type EnderecoPedido = {
   cidade: string;
   uf: string;
   cidadeIbge: string;
+  /** Local exato (opcional): os dois juntos ou nenhum. */
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export type PedidoNovo = {
@@ -52,7 +61,17 @@ export type ContatoPedido = {
   telefone: string | null;
   email: string | null;
   whatsappUrl: string | null;
-  endereco?: { cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string; cidade: string; uf: string };
+  endereco?: {
+    cep: string | null;
+    logradouro: string | null;
+    numero: string | null;
+    complemento: string | null;
+    bairro: string;
+    cidade: string;
+    uf: string;
+    latitude: number | null;
+    longitude: number | null;
+  };
 };
 
 export const MSG_CONTRATADO = "Prestador contratado! Agora vocês podem ver o contato um do outro.";
@@ -75,10 +94,11 @@ export class PedidosRepository {
       const e = novo.endereco;
       await m.query(
         `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo, descricao, quando,
-                                      cep, logradouro, numero, complemento, bairro, cidade, uf, cidade_ibge, status, expira_em)
-         VALUES ($1, $2, $3, $4, $17, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'aberto', now() + $16 * interval '1 day')`,
+                                      cep, logradouro, numero, complemento, bairro, cidade, uf, cidade_ibge, latitude, longitude, status, expira_em)
+         VALUES ($1, $2, $3, $4, $17, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $18, $19, 'aberto', now() + $16 * interval '1 day')`,
         [uuid, novo.companyUuid, novo.clienteUuid, novo.categoriaUuid, novo.titulo, novo.descricao, novo.quando,
-         e.cep, e.logradouro, e.numero, e.complemento, e.bairro, e.cidade, e.uf, e.cidadeIbge, DIAS_PARA_EXPIRAR, novo.servicoUuid],
+         e.cep, e.logradouro, e.numero, e.complemento, e.bairro, e.cidade, e.uf, e.cidadeIbge, DIAS_PARA_EXPIRAR, novo.servicoUuid,
+         e.latitude, e.longitude],
       );
 
       let midias: MidiaTipo[] = [];
@@ -195,7 +215,17 @@ export class PedidosRepository {
         categoriaNome: p.categoria_nome,
         servicoUuid: p.servico_uuid,
         servicoNome: p.servico_nome,
-        endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf, cidadeIbge: p.cidade_ibge },
+        endereco: {
+          cep: p.cep,
+          logradouro: p.logradouro,
+          numero: p.numero,
+          complemento: p.complemento,
+          bairro: p.bairro,
+          cidade: p.cidade,
+          uf: p.uf,
+          cidadeIbge: p.cidade_ibge,
+          ...coordenadas(p),
+        },
         prestadorContratadoUuid: p.prestador_contratado_uuid,
         criadoEm: p.created_at,
         contratadoEm: p.contratado_em,
@@ -301,7 +331,7 @@ export class PedidosRepository {
   async trabalhos(companyUuid: string, pessoaUuid: string) {
     const linhas = await this.hub.database!.query(
       `SELECT p.uuid, p.titulo, p.descricao, p.status, p.quando, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
-              p.created_at, p.contratado_em, p.finalizado_em, c.nome AS categoria_nome, s.nome AS servico_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email
+              p.latitude, p.longitude, p.created_at, p.contratado_em, p.finalizado_em, c.nome AS categoria_nome, s.nome AS servico_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email
          FROM servico_pedidos p
          JOIN servico_prestadores pr ON pr.uuid = p.prestador_contratado_uuid AND pr.company_uuid = p.company_uuid AND pr.deleted_at IS NULL
          JOIN servico_categorias c ON c.uuid = p.categoria_uuid
@@ -320,7 +350,7 @@ export class PedidosRepository {
       categoria: l.categoria_nome,
       servico: l.servico_nome,
       quando: l.quando,
-      endereco: { cep: l.cep, logradouro: l.logradouro, numero: l.numero, complemento: l.complemento, bairro: l.bairro, cidade: l.cidade, uf: l.uf },
+      endereco: { cep: l.cep, logradouro: l.logradouro, numero: l.numero, complemento: l.complemento, bairro: l.bairro, cidade: l.cidade, uf: l.uf, ...coordenadas(l) },
       cliente: { nome: l.cliente_nome, telefone: l.cliente_telefone, email: l.cliente_email },
       criadoEm: l.created_at,
       contratadoEm: l.contratado_em,
@@ -422,7 +452,7 @@ export class PedidosRepository {
    */
   async contato(companyUuid: string, pessoaUuid: string, uuid: string): Promise<ContatoPedido | null> {
     const [p] = await this.hub.database!.query(
-      `SELECT p.cliente_uuid, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
+      `SELECT p.cliente_uuid, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf, p.latitude, p.longitude,
               pr.pessoa_uuid AS prestador_pessoa_uuid,
               cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email,
               pp.nome AS prestador_nome, pp.telefone AS prestador_telefone, pp.email AS prestador_email
@@ -445,7 +475,7 @@ export class PedidosRepository {
         telefone: p.cliente_telefone,
         email: p.cliente_email,
         whatsappUrl: whatsapp(p.cliente_telefone),
-        endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf },
+        endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf, ...coordenadas(p) },
       };
     }
     return null;

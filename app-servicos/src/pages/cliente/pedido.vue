@@ -20,6 +20,9 @@
           </div>
           <div v-if="detalhe.pedido.quando" class="q-mt-sm"><q-icon name="schedule" class="q-mr-xs" />{{ detalhe.pedido.quando }}</div>
           <div class="q-mt-xs"><q-icon name="place" class="q-mr-xs" />{{ enderecoTexto }}</div>
+          <a v-if="pontoNoMapa" :href="linkMapaCoordenadas(pontoNoMapa)" target="_blank" rel="noopener" class="block q-mt-xs text-primary">
+            <q-icon name="map" class="q-mr-xs" />Ver o local no mapa
+          </a>
           <div v-if="detalhe.pedido.descricao" class="q-mt-md" style="white-space: pre-wrap">{{ detalhe.pedido.descricao }}</div>
         </q-card-section>
 
@@ -89,6 +92,7 @@ import type { Contato, Interessado, PedidoDetalhe } from "src/@modules/servicos/
 import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { confirmar } from "src/@modules/servicos/confirmar";
 import { formatarData, formatarTelefone, linkWhatsapp, soDigitos } from "src/@modules/servicos/formatar";
+import { linkMapaCoordenadas, type Coordenadas } from "src/@modules/servicos/localizacao";
 import { podeInformarNaoRealizado, statusPedido } from "src/@modules/servicos/status";
 
 const props = defineProps<{ uuid: string }>();
@@ -105,6 +109,10 @@ const audios = computed(() => detalhe.value?.arquivos.filter((a) => a.midia === 
 const visuais = computed(() => detalhe.value?.arquivos.filter((a) => a.midia !== "audio") ?? []);
 const mostrarNaoRealizado = computed(() => !!detalhe.value && podeInformarNaoRealizado(detalhe.value.pedido.status, detalhe.value.pedido.contratadoEm));
 const tituloInteressados = computed(() => (detalhe.value?.pedido.status === "aberto" ? "Prestadores interessados" : "Prestadores que conversaram"));
+const pontoNoMapa = computed<Coordenadas | null>(() => {
+  const e = detalhe.value?.pedido.endereco;
+  return e && e.latitude !== null && e.longitude !== null ? { latitude: e.latitude, longitude: e.longitude } : null;
+});
 const enderecoTexto = computed(() => {
   const e = detalhe.value?.pedido.endereco;
   if (!e) return "";

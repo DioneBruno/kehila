@@ -14,6 +14,9 @@ export interface EnderecoPedido {
   cidade: string;
   uf: string;
   cidadeIbge: string;
+  /** Local exato (opcional), só para quem vê o endereço completo. */
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface PedidoResumo {
@@ -87,6 +90,8 @@ export interface NovoPedidoInput {
     complemento?: string;
     bairro: string;
     cidadeIbge: number;
+    latitude?: number;
+    longitude?: number;
   };
   arquivosUuids: string[];
 }
