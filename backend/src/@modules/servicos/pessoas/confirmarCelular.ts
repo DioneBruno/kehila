@@ -8,8 +8,6 @@ import { mascararTelefone } from "./pessoas.usecases";
 import { MSG_MUITAS_TENTATIVAS } from "./limiteCadastro";
 import { PessoaServico } from "./pessoas.repository";
 
-export const MSG_CELULAR_NECESSARIO = "Confirme seu celular para continuar";
-export const CODIGO_CELULAR_NECESSARIO = "CELULAR_NECESSARIO";
 export const MSG_CELULAR_TEM_CADASTRO = "Este celular já tem cadastro. Entre por ele.";
 export const MSG_CODIGO_CELULAR_INVALIDO = "Código inválido ou expirado";
 export const MSG_CELULAR_JA_CONFIRMADO = "Seu celular já está confirmado";
@@ -18,16 +16,6 @@ const CODIGO_TTL_SEGUNDOS = 600;
 const MAX_TENTATIVAS = 5;
 const MAX_PEDIDOS_POR_HORA = 5;
 const JANELA_PEDIDOS_SEGUNDOS = 60 * 60;
-
-/** 409 que o app reconhece (`data.codigo`) para abrir a confirmação de celular e seguir de onde parou. */
-export function erroCelularNecessario(): ApiError {
-  return new ApiError(MSG_CELULAR_NECESSARIO, 409, undefined, { codigo: CODIGO_CELULAR_NECESSARIO });
-}
-
-/** Portão de contratar e de virar prestador: só passa quem tem celular confirmado. */
-export function exigirCelular(pessoa: Pick<PessoaServico, "telefone">): void {
-  if (!pessoa.telefone) throw erroCelularNecessario();
-}
 
 /** Usuário ativo, vinculado à empresa e diferente de `userUuid`, com este celular (só dígitos, com ou sem 55). */
 const SQL_USUARIO_DA_EMPRESA_COM_TELEFONE = `

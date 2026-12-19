@@ -14,7 +14,6 @@ import { PainelPedidosRepository } from "../painelPedidos.repository";
 import { PainelPedidosUsecase } from "../painelPedidos.usecases";
 import { PainelOcorrenciasRepository } from "../../ocorrencias/ocorrencias.repository";
 import { PainelOcorrenciasUsecase } from "../../ocorrencias/ocorrencias.usecases";
-import { MSG_CELULAR_NECESSARIO } from "../../pessoas/confirmarCelular";
 
 const id = (n: number) => `b0e10000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const A = id(1);
@@ -135,7 +134,7 @@ describe("contratar, finalizar, avaliar, não realizado e contato", () => {
       const perdedor = vencedor === PR.p1 ? PR.p2 : PR.p1;
       const msgs = async (pr: string) =>
         dataSource.query(`SELECT cv.status AS cstatus, m.texto, m.sistema, m.autor_pessoa_uuid FROM servico_conversas cv JOIN servico_mensagens m ON m.conversa_uuid = cv.uuid WHERE cv.uuid = $1`, [p.conversas[pr]]);
-      expect(await msgs(vencedor)).toEqual([{ cstatus: "ativa", texto: "Prestador contratado! Agora vocês podem ver o telefone um do outro.", sistema: true, autor_pessoa_uuid: P.cliente }]);
+      expect(await msgs(vencedor)).toEqual([{ cstatus: "ativa", texto: "Prestador contratado! Agora vocês podem ver o contato um do outro.", sistema: true, autor_pessoa_uuid: P.cliente }]);
       expect(await msgs(perdedor)).toEqual([{ cstatus: "somente_leitura", texto: "O cliente fechou com outro prestador", sistema: true, autor_pessoa_uuid: P.cliente }]);
       expect(avisos.avisar).toHaveBeenCalledTimes(1);
     });
@@ -173,28 +172,12 @@ describe("contratar, finalizar, avaliar, não realizado e contato", () => {
     });
   });
 
-  describe("celular necessário", () => {
-    test("cliente sem telefone (entrou pelo Google) → 409 CELULAR_NECESSARIO, pedido segue aberto e nada é avisado", async () => {
+  describe("cliente sem celular", () => {
+    test("cliente sem telefone (cadastro por e-mail ou Google) contrata normalmente", async () => {
       const p = await pedido();
       await semTelefone(P.cliente);
-      let capturado: any = null;
-      try {
-        await contratar.execute(A, P.cliente, p.uuid, { prestadorUuid: PR.p1 });
-      } catch (e) {
-        capturado = e;
-      }
-      expect(capturado).toMatchObject({ statusCode: 409, message: MSG_CELULAR_NECESSARIO, data: { codigo: "CELULAR_NECESSARIO" } });
-      expect(MSG_CELULAR_NECESSARIO).toBe("Confirme seu celular para continuar");
-      expect(await status(p.uuid)).toBe("aberto");
-      expect(await dataSource.query(`SELECT 1 FROM servico_mensagens WHERE company_uuid = $1`, [A])).toHaveLength(0);
-      expect(avisos.avisar).not.toHaveBeenCalled();
-      expect(notificador.emitirParaPessoa).not.toHaveBeenCalled();
-    });
-
-    test("o portão vem depois da posse: quem não é dono continua 404", async () => {
-      const p = await pedido();
-      await semTelefone(P.outro);
-      expect(await erro(() => contratar.execute(A, P.outro, p.uuid, { prestadorUuid: PR.p1 }))).toEqual({ status: 404, message: "Pedido não encontrado" });
+      await contratar.execute(A, P.cliente, p.uuid, { prestadorUuid: PR.p1 });
+      expect(await status(p.uuid)).toBe("contratado");
     });
 
     test("painel: listar/detalhar pedido e ocorrência com cliente sem telefone devolvem telefone null", async () => {
@@ -219,14 +202,15 @@ describe("contratar, finalizar, avaliar, não realizado e contato", () => {
       expect(oc.prestador).toMatchObject({ telefone: null });
     });
 
-    test("contato e trabalhos com telefone null (cadastro antigo): telefone e whatsappUrl null, sem quebrar", async () => {
+    test("contato e trabalhos com telefone null (cadastro sem celular): telefone e whatsappUrl null, e-mail no lugar", async () => {
       const p = await contratado(PR.p1);
       await semTelefone(P.cliente);
       await semTelefone(P.p1);
-      expect(await contato.execute(A, P.cliente, p.uuid)).toEqual({ nome: "Prestador Um", telefone: null, whatsappUrl: null });
-      expect(await contato.execute(A, P.p1, p.uuid)).toMatchObject({ nome: "Cliente Teste", telefone: null, whatsappUrl: null });
+      await dataSource.query(`UPDATE servico_pessoas SET email = 'contr-' || uuid || '@teste.invalid' WHERE uuid IN ($1, $2)`, [P.cliente, P.p1]);
+      expect(await contato.execute(A, P.cliente, p.uuid)).toEqual({ nome: "Prestador Um", telefone: null, email: `contr-${P.p1}@teste.invalid`, whatsappUrl: null });
+      expect(await contato.execute(A, P.p1, p.uuid)).toMatchObject({ nome: "Cliente Teste", telefone: null, email: `contr-${P.cliente}@teste.invalid`, whatsappUrl: null });
       const trabalhos = await repo.trabalhos(A, P.p1);
-      expect(trabalhos[0].cliente).toEqual({ nome: "Cliente Teste", telefone: null });
+      expect(trabalhos[0].cliente).toEqual({ nome: "Cliente Teste", telefone: null, email: `contr-${P.cliente}@teste.invalid` });
     });
   });
 
@@ -244,13 +228,14 @@ describe("contratar, finalizar, avaliar, não realizado e contato", () => {
       const tel = (u: string) => pessoas.find((x: any) => x.uuid === u).telefone;
 
       const doCliente = await contato.execute(A, P.cliente, p.uuid);
-      expect(doCliente).toEqual({ nome: "Prestador Um", telefone: tel(P.p1), whatsappUrl: `https://wa.me/55${tel(P.p1)}` });
+      expect(doCliente).toEqual({ nome: "Prestador Um", telefone: tel(P.p1), email: null, whatsappUrl: `https://wa.me/55${tel(P.p1)}` });
       expect(doCliente).not.toHaveProperty("endereco");
 
       const doPrestador = await contato.execute(A, P.p1, p.uuid);
       expect(doPrestador).toEqual({
         nome: "Cliente Teste",
         telefone: tel(P.cliente),
+        email: null,
         whatsappUrl: `https://wa.me/55${tel(P.cliente)}`,
         endereco: { cep: null, logradouro: "Rua X", numero: "10", complemento: "ap 3", bairro: "Centro", cidade: "São Paulo", uf: "SP" },
       });

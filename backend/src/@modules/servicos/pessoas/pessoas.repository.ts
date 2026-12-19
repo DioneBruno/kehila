@@ -7,6 +7,7 @@ import { buscarServicosVisiveis, statusAposSalvar } from "../prestadores/prestad
 export const MSG_CELULAR_JA_CADASTRADO = "Este celular já tem cadastro. Entre com o código.";
 export const MSG_CELULAR_NAO_CADASTRAVEL = "Não foi possível cadastrar este celular. Fale com o suporte.";
 export const MSG_DOCUMENTO_DUPLICADO = "Este documento já está cadastrado";
+export const MSG_EMAIL_JA_CADASTRADO = "Este e-mail já tem cadastro. Entre com ele.";
 
 export type PessoaServico = {
   uuid: string;
@@ -170,6 +171,38 @@ export class PessoasRepository {
       throw e;
     }
     return (await this.porUsuario(nova.companyUuid, userUuid))!;
+  }
+
+  /** Algum auth_users ativo (de qualquer empresa ou módulo) já usa este e-mail, sem diferenciar maiúsculas. */
+  async emailEmUso(email: string): Promise<boolean> {
+    const [linha] = await this.hub.database!.query(`SELECT 1 FROM auth_users WHERE deleted_at IS NULL AND lower(trim(email)) = lower(trim($1)) LIMIT 1`, [email]);
+    return !!linha;
+  }
+
+  /**
+   * Conta nova por e-mail e senha: auth_users (sem telefone), vínculo usuario-externo e servico_pessoas cliente, numa
+   * transação. Trava o e-mail (advisory lock) para que dois cadastros simultâneos com o mesmo e-mail não criem duas contas.
+   */
+  async cadastrarClienteComSenha(nova: { companyUuid: string; nome: string; email: string; senhaHash: string; tipo: PessoaTipo }): Promise<string> {
+    const userUuid = randomUUID();
+    await this.hub.database!.transaction(async (m) => {
+      await m.query(`SELECT pg_advisory_xact_lock(hashtext('auth_users_email:' || lower(trim($1))))`, [nova.email]);
+      const [emUso] = await m.query(`SELECT 1 FROM auth_users WHERE deleted_at IS NULL AND lower(trim(email)) = lower(trim($1)) LIMIT 1`, [nova.email]);
+      if (emUso) throw new ApiError(MSG_EMAIL_JA_CADASTRADO, 409);
+      await m.query(`INSERT INTO auth_users (uuid, name, email, password) VALUES ($1, $2, $3, $4)`, [userUuid, nova.nome, nova.email, nova.senhaHash]);
+      await m.query(`INSERT INTO auth_users_companies (uuid, user_uuid, company_uuid, is_accepted, roles) VALUES ($1, $2, $3, true, $4)`, [
+        randomUUID(),
+        userUuid,
+        nova.companyUuid,
+        JSON.stringify(["usuario-externo"]),
+      ]);
+      await m.query(
+        `INSERT INTO servico_pessoas (uuid, company_uuid, user_uuid, tipo, nome, telefone, email, eh_cliente)
+         VALUES ($1, $2, $3, $4, $5, NULL, $6, true)`,
+        [randomUUID(), nova.companyUuid, userUuid, nova.tipo, nova.nome, nova.email],
+      );
+    });
+    return userUuid;
   }
 
   /** Pessoa de quem já existe em auth_users (veio de outro módulo). */

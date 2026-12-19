@@ -3,7 +3,10 @@ import { randomUUID } from "crypto";
 import dataSource from "src/@infra/database/datasource";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { PessoasRepository } from "../pessoas.repository";
-import { CadastrarClienteUsecase, MeuPerfilUsecase } from "../pessoas.usecases";
+import { CadastrarClienteEmailUsecase, CadastrarClienteUsecase, MSG_SENHA_CURTA, MeuPerfilUsecase } from "../pessoas.usecases";
+import { MSG_EMAIL_JA_CADASTRADO } from "../pessoas.repository";
+import { TokenGenerateRepository } from "src/@modules/auth/generateTokenAutenticationUsernamePassword/tokenGenerateRepository";
+import { TokenGenerateUseCase } from "src/@modules/auth/generateTokenAutenticationUsernamePassword/tokenGenerate.usecase";
 import { GenerateTokenAuthenticationRandomCodeRepository } from "src/@modules/auth/generateTokenAuthenticationRandomCode/generateTokenAuthenticationRandomCodeRepository";
 
 const A = "b0d70000-0000-4000-8000-0000000007a1";
@@ -252,5 +255,53 @@ describe("cadastro do cliente no app e perfil", () => {
     const [{ uuid: u14 }] = await dataSource.query(`SELECT uuid FROM auth_users WHERE phone = $1`, [TEL(14)]);
     await perfil.alterar(A, u13, { documento: CPF_VALIDO });
     expect((await erro(() => perfil.alterar(A, u14, { documento: CPF_VALIDO })))?.status).toBe(409);
+  });
+
+  describe("cadastro por e-mail e senha (sem celular)", () => {
+    const cadastrarEmail = new CadastrarClienteEmailUsecase(repo);
+
+    test("cria auth_users com senha e sem telefone, vínculo e servico_pessoas cliente; o login por e-mail e senha funciona", async () => {
+      const { userUuid } = await cadastrarEmail.execute({ companyUuid: A, nome: "Teste Cadastro App Email", email: `  ${MAIL(50).toUpperCase()} `, senha: "segredo123" });
+      const [usuario] = await dataSource.query(`SELECT email, phone, password FROM auth_users WHERE uuid = $1`, [userUuid]);
+      expect(usuario.email).toBe(MAIL(50));
+      expect(usuario.phone).toBeNull();
+      expect(usuario.password).not.toBe("segredo123");
+      const [vinculo] = await dataSource.query(`SELECT roles FROM auth_users_companies WHERE user_uuid = $1 AND company_uuid = $2`, [userUuid, A]);
+      expect(vinculo.roles).toEqual(["usuario-externo"]);
+      const pessoa = await repo.porUsuario(A, userUuid);
+      expect(pessoa).toMatchObject({ nome: "Teste Cadastro App Email", telefone: null, email: MAIL(50), tipo: "PF", ehCliente: true });
+
+      const login = new TokenGenerateUseCase(new TokenGenerateRepository(new ConnectionHub({ database: dataSource })));
+      expect((await login.execute({ companyUuid: A, username: MAIL(50), password: "segredo123" })).token).toBeTruthy();
+      expect(await erro(() => login.execute({ companyUuid: A, username: MAIL(50), password: "errada123" }))).toEqual({ status: 401, message: "Credenciais inválidas" });
+    });
+
+    test("e-mail já usado (qualquer caixa) → 409, sem criar outra conta", async () => {
+      await cadastrarEmail.execute({ companyUuid: A, nome: "Teste Cadastro App Email Dois", email: MAIL(51), senha: "segredo123" });
+      expect(await erro(() => cadastrarEmail.execute({ companyUuid: B, nome: "Teste Cadastro App Email Tres", email: MAIL(51).toUpperCase(), senha: "segredo123" }))).toEqual({
+        status: 409,
+        message: MSG_EMAIL_JA_CADASTRADO,
+      });
+      expect(await dataSource.query(`SELECT 1 FROM auth_users WHERE lower(email) = $1`, [MAIL(51)])).toHaveLength(1);
+    });
+
+    test("cadastros simultâneos com o mesmo e-mail: só um passa", async () => {
+      const tentar = () => erro(() => cadastrarEmail.execute({ companyUuid: A, nome: "Teste Cadastro App Email Corrida", email: MAIL(52), senha: "segredo123" }));
+      const resultados = await Promise.all([tentar(), tentar(), tentar()]);
+      expect(resultados.filter((r) => r === null)).toHaveLength(1);
+      expect(resultados.filter((r) => r?.status === 409)).toHaveLength(2);
+    });
+
+    test("validações: nome, e-mail, senha e tipo", async () => {
+      const base = { companyUuid: A, nome: "Teste Cadastro App Email V", email: MAIL(53), senha: "segredo123" };
+      expect(await erro(() => cadastrarEmail.execute({ ...base, nome: " " }))).toEqual({ status: 400, message: "Informe o nome" });
+      expect(await erro(() => cadastrarEmail.execute({ ...base, email: "" }))).toEqual({ status: 400, message: "Informe o e-mail" });
+      expect(await erro(() => cadastrarEmail.execute({ ...base, email: "nao-e-email" }))).toEqual({ status: 400, message: "E-mail inválido" });
+      expect(await erro(() => cadastrarEmail.execute({ ...base, senha: "1234567" }))).toEqual({ status: 400, message: MSG_SENHA_CURTA });
+      expect(await erro(() => cadastrarEmail.execute({ ...base, senha: 12345678 }))).toEqual({ status: 400, message: MSG_SENHA_CURTA });
+      expect(await erro(() => cadastrarEmail.execute({ ...base, tipo: "XX" }))).toEqual({ status: 400, message: "Tipo inválido" });
+      const { userUuid } = await cadastrarEmail.execute({ ...base, tipo: "PJ" });
+      expect((await repo.porUsuario(A, userUuid))?.tipo).toBe("PJ");
+    });
   });
 });

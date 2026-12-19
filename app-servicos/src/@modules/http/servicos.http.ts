@@ -84,15 +84,17 @@ export interface TokenResposta {
   deviceToken?: string;
 }
 
-export interface CadastroInput {
+export interface CadastroEmailInput {
   nome: string;
-  telefone: string;
+  email: string;
+  senha: string;
   tipo: "PF" | "PJ";
 }
 
 export const servicosHttp = {
   layout: (timeoutMs?: number): Promise<Layout> => http.get("/servicos/publico/layout", { silencioso: true, ...(timeoutMs ? { timeout: timeoutMs } : {}) }),
-  cadastrar: (input: CadastroInput): Promise<{ telefone: string }> => http.post("/servicos/publico/cadastro", input),
+  cadastrarComEmail: (input: CadastroEmailInput): Promise<TokenResposta> => http.post("/servicos/publico/cadastro-email", { ...input, trustDevice: true }),
+  entrarComSenha: (username: string, password: string): Promise<TokenResposta> => http.post("/token-generate", { username, password, trustDevice: true }),
   eu: (silencioso = false): Promise<Eu> => http.get("/servicos/app/eu", { silencioso }),
   alterarEu: (input: PerfilInput): Promise<{ pessoa: Pessoa }> => http.patch("/servicos/app/eu", input),
   pedirCodigo: (username: string) => http.post("/random-code-authentication/generate", { username }),

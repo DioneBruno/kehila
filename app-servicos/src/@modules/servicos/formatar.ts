@@ -23,6 +23,6 @@ export function formatarNota(nota: number | null | undefined): string {
 }
 
 /** Link do WhatsApp: o que o backend devolveu ou, na falta, o montado com o DDI 55 e os dígitos. */
-export function linkWhatsapp(contato: { telefone: string; whatsappUrl?: string }): string {
+export function linkWhatsapp(contato: { telefone: string | null; whatsappUrl?: string | null }): string {
   return contato.whatsappUrl || `https://wa.me/55${soDigitos(contato.telefone)}`;
 }

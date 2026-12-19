@@ -57,7 +57,7 @@ export interface Trabalho {
   servico: string;
   quando: string | null;
   endereco: Omit<EnderecoPedido, "cidadeIbge">;
-  cliente: { nome: string; telefone: string };
+  cliente: { nome: string; telefone: string | null; email: string | null };
   criadoEm: string;
   contratadoEm: string | null;
   finalizadoEm: string | null;

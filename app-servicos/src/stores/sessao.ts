@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { armazenamento } from "src/@modules/sessao/armazenamento";
 import { servicosHttp } from "src/@modules/http/servicos.http";
-import type { Eu, Pessoa } from "src/@modules/http/servicos.http";
+import type { CadastroEmailInput, Eu, Pessoa } from "src/@modules/http/servicos.http";
 
 export type Modo = "cliente" | "prestador";
 
@@ -81,6 +81,14 @@ export const useSessaoStore = defineStore("sessao", {
 
     async entrar(username: string, code: string) {
       await this.abrirConta(await servicosHttp.validarCodigo(username, code));
+    },
+
+    async entrarComSenha(email: string, senha: string) {
+      await this.abrirConta(await servicosHttp.entrarComSenha(email, senha));
+    },
+
+    async cadastrarComEmail(input: CadastroEmailInput) {
+      await this.abrirConta(await servicosHttp.cadastrarComEmail(input));
     },
 
     async entrarComGoogle(credential: string) {

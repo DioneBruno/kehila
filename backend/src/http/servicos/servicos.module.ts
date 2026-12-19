@@ -22,7 +22,7 @@ import { InternoMiddleware } from "../middleware/perfil.middleware";
 import { PublicoController } from "./publico.controller";
 import { AppPessoasController } from "./appPessoas.controller";
 import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
-import { CadastrarClienteUsecase, MeuPerfilUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
+import { CadastrarClienteEmailUsecase, CadastrarClienteUsecase, MeuPerfilUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
 import { LimiteCadastroServicos } from "src/@modules/servicos/pessoas/limiteCadastro";
 import { ConfirmarCelularRepository, ConfirmarCelularUsecase } from "src/@modules/servicos/pessoas/confirmarCelular";
 import { EnviarCodigoValidadorUsecase } from "src/@modules/auth/generateTokenAuthenticationRandomCode/enviarCodigoValidador.usecase";
@@ -210,6 +210,11 @@ import {
           new EnviarCodigoValidadorUsecase(new GenerateTokenAuthenticationRandomCodeRepository(hub)),
           new LimiteCadastroServicos(hub.cache),
         ),
+      inject: [PessoasRepository, ConnectionHub],
+    },
+    {
+      provide: CadastrarClienteEmailUsecase,
+      useFactory: (repository: PessoasRepository, hub: ConnectionHub) => new CadastrarClienteEmailUsecase(repository, new LimiteCadastroServicos(hub.cache)),
       inject: [PessoasRepository, ConnectionHub],
     },
     { provide: GenerateTokenAuthenticationRandomCodeRepository, useFactory: (hub: ConnectionHub) => new GenerateTokenAuthenticationRandomCodeRepository(hub), inject: [ConnectionHub] },

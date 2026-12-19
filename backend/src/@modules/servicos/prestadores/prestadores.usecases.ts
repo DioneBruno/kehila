@@ -3,7 +3,6 @@ import { ApiValidate } from "src/@modules/shared/apiValidate";
 import { AvisaPessoa } from "../avisos/avisarPessoa";
 import { cidadePorIbge } from "../cidades/cidades";
 import { PessoaServico, PessoasRepository } from "../pessoas/pessoas.repository";
-import { exigirCelular } from "../pessoas/confirmarCelular";
 import { LIMITE_SERVICOS_PRESTADOR, LIMITES_MIDIA, PrestadorStatus } from "../shared/servicos.tipos";
 import { MSG_SERVICO_INVALIDO, PrestadoresRepository } from "./prestadores.repository";
 import { StorageInterface } from "src/@modules/shared/connections/connectionStorage.interface";
@@ -36,8 +35,6 @@ export class SalvarPerfilPrestadorUsecase {
   ) {}
 
   async execute(companyUuid: string, pessoa: PessoaServico, body: any) {
-    // Prestador sempre tem celular: quem entrou pelo Google confirma antes (o app abre a confirmação com este 409).
-    exigirCelular(pessoa);
     if (body?.tipo !== "PF" && body?.tipo !== "PJ") throw new ApiError("Tipo inválido", 400);
     const tipo = body.tipo as "PF" | "PJ";
 

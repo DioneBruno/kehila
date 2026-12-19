@@ -3,13 +3,43 @@
     <q-form
       v-if="!telefoneEnviado"
       class="column q-gutter-y-md"
-      @submit.prevent="pedirCodigo"
+      @submit.prevent="porCelular ? pedirCodigo() : entrarComSenha()"
     >
       <q-banner v-if="vindoDoPedido" rounded class="bg-blue-1 text-grey-9">
         <template #avatar><q-icon name="info" color="primary" /></template>
-        Para fazer seu pedido, entre com seu celular ou crie seu cadastro. É rápido.
+        Para fazer seu pedido, entre ou crie seu cadastro. É rápido.
       </q-banner>
-      <div class="text-subtitle1">Digite seu celular para entrar.</div>
+      <template v-if="!porCelular">
+        <div class="text-subtitle1">Entre com seu e-mail e senha.</div>
+        <q-input
+          v-model="email"
+          outlined
+          autofocus
+          label="Seu e-mail"
+          type="email"
+          inputmode="email"
+          autocomplete="username"
+          :rules="[(v: string) => !!v?.trim() || 'Informe o e-mail']"
+          lazy-rules
+        />
+        <q-input
+          v-model="senha"
+          outlined
+          label="Senha"
+          :type="verSenha ? 'text' : 'password'"
+          autocomplete="current-password"
+          :rules="[(v: string) => !!v || 'Informe a senha']"
+          lazy-rules
+        >
+          <template #append>
+            <q-icon :name="verSenha ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="verSenha = !verSenha" />
+          </template>
+        </q-input>
+        <q-btn type="submit" color="primary" label="Entrar" class="botao-grande" no-caps unelevated :loading="enviando" />
+        <q-btn flat no-caps color="primary" icon="sms" label="Entrar com código por SMS" @click="porCelular = true" />
+      </template>
+      <template v-else>
+        <div class="text-subtitle1">Digite seu celular para entrar.</div>
       <q-input
         v-model="telefone"
         outlined
@@ -35,6 +65,8 @@
         unelevated
         :loading="enviando"
       />
+        <q-btn flat no-caps color="primary" icon="mail" label="Entrar com e-mail e senha" @click="porCelular = false" />
+      </template>
       <q-btn
         flat
         no-caps
@@ -82,6 +114,10 @@ const router = useRouter();
 const entrandoGoogle = ref(false);
 const vindoDoPedido = destino.existe();
 
+const porCelular = ref(false);
+const email = ref("");
+const senha = ref("");
+const verSenha = ref(false);
 const telefone = ref("");
 const telefoneEnviado = ref("");
 const enviando = ref(false);
@@ -103,6 +139,22 @@ async function entrarComGoogle(credential: string) {
     }
   } finally {
     entrandoGoogle.value = false;
+  }
+}
+
+async function entrarComSenha() {
+  if (enviando.value) return;
+  enviando.value = true;
+  try {
+    await sessao.entrarComSenha(email.value.trim().toLowerCase(), senha.value);
+    await irDepoisDeEntrar(router);
+  } catch (error: any) {
+    // 401 "Credenciais inválidas" e demais erros do servidor já foram mostrados pelo interceptor.
+    if (!error?.isAxiosError) {
+      Notify.create({ type: "negative", message: error?.message || "Não foi possível entrar. Tente de novo.", position: "bottom" });
+    }
+  } finally {
+    enviando.value = false;
   }
 }
 

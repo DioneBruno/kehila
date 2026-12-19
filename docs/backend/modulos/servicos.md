@@ -137,7 +137,16 @@ com mensagem em português.
 - `POST /auth/random-code-authentication/validate` aceita **`trustDevice: true`** e, nesse caso, devolve
   `deviceToken` junto do `token`; o app guarda o `deviceToken` e reloga por ele sem pedir código novo
   (`TrustedDeviceUsecase`, validade `AUTH_TRUSTED_DEVICE_DAYS`).
-- Cadastro rápido: `POST /servicos/publico/cadastro` cria/acha o `auth_users`, o vínculo como **usuário
+- **Cadastro por e-mail e senha** (o que o app usa): `POST /servicos/publico/cadastro-email` com
+  `{ nome, email, senha, tipo?, trustDevice? }` cria `auth_users` (e-mail em minúsculas, senha com bcrypt, **sem
+  telefone**), o vínculo como usuário externo e a `servico_pessoas` cliente sem telefone, numa transação, e já
+  devolve **201 `{ token, deviceToken? }`** (como o login). O e-mail **não é confirmado**; por isso nunca reaproveita
+  conta: e-mail usado por qualquer `auth_users` ativo (sem diferenciar maiúsculas) → **409** "Este e-mail já tem
+  cadastro. Entre com ele." (dois cadastros simultâneos com o mesmo e-mail: um advisory lock por e-mail deixa só um
+  passar). Senha com **8 a 72** caracteres (400 "A senha deve ter pelo menos 8 caracteres"). Usa o mesmo limite do
+  cadastro público por IP e por empresa (429). O login depois é o `POST /token-generate` (`username` = e-mail,
+  `password`, `trustDevice: true`); conta sem senha (só SMS ou Google) recebe 401 "Credenciais inválidas" ali.
+- Cadastro rápido por celular (legado; o app não usa mais): `POST /servicos/publico/cadastro` cria/acha o `auth_users`, o vínculo como **usuário
   externo** (`usuario-externo`, sem `position`) e a `servico_pessoas`, e dispara o SMS com o código.
   A rota é pública e não prova posse de nada, por isso:
   - **não aceita e-mail** (campo ignorado; nada é gravado em `auth_users` nem em `servico_pessoas`). O e-mail
@@ -221,16 +230,12 @@ vínculo com a empresa como usuário externo, a `servico_pessoas` (cliente PF, *
 primeiros acessos simultâneos com o mesmo `sub` terminam na mesma conta. Acessos seguintes só garantem o vínculo e a
 pessoa na empresa (conta que veio de outra empresa/módulo ganha o vínculo aqui).
 
-### Celular só ao contratar ou oferecer
+### Celular opcional
 
-Quem entra pelo Google navega sem celular. Os portões, que respondem **409** com `data.codigo = "CELULAR_NECESSARIO"`
-e mensagem "Confirme seu celular para continuar" (`exigirCelular`), são só:
-
-- **contratar** um prestador (`POST /pedidos/:uuid/contratar`), depois da checagem de posse do pedido (quem não é
-  dono continua com 404);
-- **virar prestador** (`PUT /prestador`).
-
-Criar pedido, conversar etc. não exigem. O painel e as listagens aceitam `telefone` nulo (aparece vazio).
+Celular **nunca é exigido**: quem se cadastra por e-mail e senha ou entra pelo Google pede, contrata e vira prestador
+sem ele. O painel, as listagens, o contato e os trabalhos aceitam `telefone` nulo (aparece vazio); o contato liberado
+após a contratação traz também o `email`. Sem telefone, os avisos saem só por e-mail. Confirmar um celular pelo Perfil
+continua possível (abaixo) e passa a valer para SMS e para entrar com código.
 
 ### Confirmação do celular
 
@@ -322,8 +327,8 @@ de pedido aberto emite `pedido:liberado` para a pessoa, qualquer que seja o cana
 (o erro é logado).
 
 **Privacidade.** Antes da contratação o prestador vê só **bairro e cidade**. Depois, cliente e prestador
-contratado veem o telefone um do outro (`GET /servicos/app/pedidos/:uuid/contato`) e o prestador vê o endereço
-completo. Quem não foi contratado nunca recebe telefone nem endereço.
+contratado veem o contato um do outro — telefone (pode ser nulo) e e-mail (`GET /servicos/app/pedidos/:uuid/contato`) —
+e o prestador vê o endereço completo. Quem não foi contratado nunca recebe telefone, e-mail nem endereço.
 
 **Árvore (categoria › grupo › serviço).** Pedido e perfil do prestador apontam só para **serviço**; categoria e grupo organizam.
 - *Visível:* o serviço está ativo e não excluído, e o grupo e a categoria dele também. Só o visível aparece na vitrine, aceita pedido novo e gera aviso; categoria ou grupo sem nenhum serviço visível não aparece. Desativar não mexe em pedidos abertos nem em avisos já gerados.
@@ -368,7 +373,8 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /categorias` | **árvore** só com o visível, ordenada por `ordem, nome` em cada nível: `[{ uuid, nome, icone, imagemUrl, grupos: [{ uuid, nome, servicos: [{ uuid, nome }] }] }]` (`imagemUrl` assinada por 24 h; `null` sem imagem). Uma chamada serve a grade, a página da categoria e a busca do app |
 | `GET /layout` | `nomeApp`, `corPrimaria`, `iconeUrl`, `googleClientId` (ou `null`), `limites` de mídia |
 | `GET /manifest.webmanifest` | manifest PWA da empresa (`application/manifest+json`); com `Origin` (sem header `platform`) os ícones padrão, `start_url` e `scope` saem absolutos nessa origem (`https://app.exemplo/icons/icon-192x192.png`), senão relativos |
-| `POST /cadastro` | `{ nome, telefone, tipo? }` → 201; cria usuário externo e pessoa (e-mail não é aceito; 409/429, ver acima) |
+| `POST /cadastro-email` | `{ nome, email, senha, tipo?, trustDevice? }` → 201 `{ token, deviceToken? }`; cria usuário externo e pessoa sem telefone (400/409/429, ver acima) |
+| `POST /cadastro` | `{ nome, telefone, tipo? }` → 201; cria usuário externo e pessoa (e-mail não é aceito; 409/429, ver acima). Legado: o app usa `/cadastro-email` |
 | `POST /google` | `{ credential, trustDevice? }` → 200 `{ token, deviceToken? }` (ver [Login com Google](#login-com-google)) |
 
 ### App (`/servicos/app`, JWT)
@@ -385,11 +391,11 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `GET /pedidos/meus` | pedidos do cliente (traz `servicoUuid` e `servicoNome` planos, mais `categoriaNome`) |
 | `GET /pedidos/:uuid` | detalhe do cliente: pedido (com `servicoUuid`/`servicoNome` planos e `categoriaUuid`/`categoriaNome`), `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoUrl` (URL assinada ou `null`), `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
 | `POST /pedidos/:uuid/cancelar` | só `aberto` |
-| `POST /pedidos/:uuid/contratar` | `{ prestadorUuid }`; sem celular confirmado → 409 `CELULAR_NECESSARIO` |
+| `POST /pedidos/:uuid/contratar` | `{ prestadorUuid }` (não exige celular) |
 | `GET /pedidos/:uuid/contato` | telefone (e endereço, para o prestador) após a contratação |
 | `POST /pedidos/:uuid/avaliar` | `{ nota, comentario? }` |
 | `POST /pedidos/:uuid/nao-realizado` | `{ relato? }` |
-| `PUT /prestador` | (sem celular confirmado → 409 `CELULAR_NECESSARIO`) perfil de prestador: `tipo`, `documento`, `nome`, `nomeFantasia`, `descricao`, `servicosUuids` (1..300), `cidadesIbge`, `fotoArquivoUuid`, `portfolioUuids`; primeira vez → `pendente`; o perfil (`GET /eu`/prestador) devolve `servicos: [{ uuid, nome }]` |
+| `PUT /prestador` | (não exige celular) perfil de prestador: `tipo`, `documento`, `nome`, `nomeFantasia`, `descricao`, `servicosUuids` (1..300), `cidadesIbge`, `fotoArquivoUuid`, `portfolioUuids`; primeira vez → `pendente`; o perfil (`GET /eu`/prestador) devolve `servicos: [{ uuid, nome }]` |
 | `GET /prestador/pedidos` | pedidos liberados para o prestador (respeita `liberar_em`); `servico` é o nome (string) |
 | `GET /prestador/pedidos/:uuid` | detalhe (404 antes da onda); `servico` é o nome (string) |
 | `POST /prestador/pedidos/:uuid/interesse` | `{ texto }` (obrigatório; sem anexo) → 201; cria a conversa |

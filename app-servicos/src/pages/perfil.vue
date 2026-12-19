@@ -8,7 +8,7 @@
         outlined
         readonly
         label="Celular"
-        :hint="sessao.pessoa.telefone ? 'O celular não pode ser trocado por aqui' : 'Confirme um celular para contratar e oferecer serviços'"
+        :hint="sessao.pessoa.telefone ? 'O celular não pode ser trocado por aqui' : 'Opcional: confirme um celular para receber avisos por SMS e entrar com código'"
       >
         <template v-if="!sessao.pessoa.telefone" #append>
           <q-btn flat no-caps dense color="primary" label="Confirmar celular" @click="confirmarCelular" />

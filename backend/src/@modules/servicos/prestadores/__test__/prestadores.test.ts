@@ -5,7 +5,6 @@ import { PessoasRepository } from "../../pessoas/pessoas.repository";
 import { ServicosAvisosPessoa } from "../../avisos/avisarPessoa";
 import { PrestadoresRepository } from "../prestadores.repository";
 import { PainelPrestadoresUsecase, SalvarPerfilPrestadorUsecase } from "../prestadores.usecases";
-import { MSG_CELULAR_NECESSARIO } from "../../pessoas/confirmarCelular";
 import { criarArvore } from "../../__test__/arvore.fixture";
 
 const A = "b0d70000-0000-4000-8000-000000000881";
@@ -131,21 +130,15 @@ describe("prestadores", () => {
       expect(depois).toMatchObject({ ehPrestador: true, documento: CPF1, nome: "João Eletricista" });
     });
 
-    test("pessoa sem telefone (entrou pelo Google) → 409 CELULAR_NECESSARIO, nenhum servico_prestadores criado", async () => {
+    test("pessoa sem telefone (cadastro por e-mail ou Google) vira prestador normalmente", async () => {
       const p = await novaPessoa();
       await dataSource.query(`UPDATE servico_pessoas SET telefone = NULL WHERE uuid = $1`, [p.uuid]);
       const semTelefone = (await pessoas.porUsuario(A, p.userUuid))!;
       expect(semTelefone.telefone).toBeNull();
-      let capturado: any = null;
-      try {
-        await salvar.execute(A, semTelefone, corpo(await servico()));
-      } catch (e) {
-        capturado = e;
-      }
-      expect(capturado).toMatchObject({ statusCode: 409, message: MSG_CELULAR_NECESSARIO, data: { codigo: "CELULAR_NECESSARIO" } });
-      expect(await dataSource.query(`SELECT 1 FROM servico_prestadores WHERE pessoa_uuid = $1`, [p.uuid])).toHaveLength(0);
-      const [pe] = await dataSource.query(`SELECT eh_prestador, documento FROM servico_pessoas WHERE uuid = $1`, [p.uuid]);
-      expect(pe).toEqual({ eh_prestador: false, documento: null });
+      const { prestador } = await salvar.execute(A, semTelefone, corpo(await servico()));
+      expect(prestador).toMatchObject({ status: "pendente" });
+      const [pe] = await dataSource.query(`SELECT eh_prestador FROM servico_pessoas WHERE uuid = $1`, [p.uuid]);
+      expect(pe).toEqual({ eh_prestador: true });
     });
 
     test("valida tipo, documento, serviços, cidades", async () => {

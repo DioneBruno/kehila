@@ -59,7 +59,7 @@ envia `Tenant`.
 |---|---|---|
 | `vitrine` (`/servicos`) | `pages/vitrine.vue`, `layouts/VitrineLayout.vue` | espaço público: quem abre o app sem login cai aqui (o `inicio` sem sessão redireciona). Mostra as categorias ativas (árvore de `/servicos/publico/categorias`): **busca em destaque** (`BuscaServicos`, sem acento nem maiúscula, a partir de 2 letras; procura em serviço, grupo e categoria; cada resultado é um serviço com "Categoria › Grupo"), **grade de categorias** (imagem ou ícone), "Pedir um serviço" e "Quero trabalhar". Tocar num resultado da busca guarda o destino `pedidos/novo?servico=<uuid>` e vai para `entrar`; tocar numa categoria abre `vitrine-categoria`; "Quero trabalhar" guarda `prestador/perfil` e vai para `cadastro`. Sair do Perfil volta para cá |
 | `vitrine-categoria` (`/servicos/:categoriaUuid`) | `pages/vitrineCategoria.vue` | pública: voltar, nome/ícone da categoria, cada grupo como seção com os serviços em chips (da mesma árvore pública). Tocar num serviço guarda o destino `pedidos/novo?servico=<uuid>` e vai para `entrar` (mesmo mecanismo do `destino`) |
-| `entrar` / `cadastro` | `pages/entrar.vue`, `pages/cadastro.vue` | login por código SMS (celular) ou **Entrar com Google** (botão abaixo do "ou", só se a empresa tem Client ID); o aparelho fica sempre como dispositivo confiável (`trustDevice: true`, sem opção na tela); cadastro rápido só com nome, celular e tipo (o e-mail é informado depois, no Perfil) |
+| `entrar` / `cadastro` | `pages/entrar.vue`, `pages/cadastro.vue` | login por **e-mail e senha** (padrão; `POST /token-generate`), por código SMS (botão "Entrar com código por SMS") ou **Entrar com Google** (botão abaixo do "ou", só se a empresa tem Client ID); o aparelho fica sempre como dispositivo confiável (`trustDevice: true`, sem opção na tela); cadastro só com tipo, nome, e-mail e senha (mín. 8), sem celular, que já entra (`POST /servicos/publico/cadastro-email`) |
 | `inicio` | `pages/inicio.vue` | modo cliente: botão "Pedir um serviço" e os pedidos abertos; modo prestador: mostra `pages/prestador/pedidosParaMim.vue` |
 | (dentro de `inicio`) | `pages/prestador/pedidosParaMim.vue` | pedidos liberados para o prestador (sem rota própria; é o início no modo prestador) |
 | `pedidos`, `pedidos/novo` | `pages/cliente/meusPedidos.vue`, `novoPedido.vue` | meus pedidos; novo pedido em 3 passos (**serviço** — busca + categorias que abrem grupos e chips de serviço, com a imagem ou o ícone da categoria —, descrição com áudio/foto/vídeo, onde e quando); com `?servico=<uuid>` de serviço visível já começa no passo 2 (uuid inválido, oculto ou o antigo `?categoria=` fica no passo 1, sem erro). Pedidos e telas do prestador mostram o nome do serviço |
@@ -70,7 +70,7 @@ envia `Tenant`.
 | `prestador/pedidos/:uuid` | `pages/prestador/pedidoDisponivel.vue` | detalhe do pedido liberado e "Tenho interesse" |
 | `trabalhos` | `pages/prestador/trabalhos.vue` | trabalhos contratados e **finalizar** |
 | `prestador/avaliacoes` | `pages/prestador/minhasAvaliacoes.vue` | avaliações recebidas |
-| `perfil` | `pages/perfil.vue` | meus dados; **Celular** vazio com botão "Confirmar celular" para quem entrou pelo Google; seção "Entrar com Google" (botão de conectar) enquanto `temGoogle` é falso e a empresa tem Client ID |
+| `perfil` | `pages/perfil.vue` | meus dados; **Celular** opcional: vazio com botão "Confirmar celular" para quem não tem; seção "Entrar com Google" (botão de conectar) enquanto `temGoogle` é falso e a empresa tem Client ID |
 
 **Seletor de serviços** (`components/SeletorServicos.vue`, `v-model` com os uuids marcados): categorias expansíveis (uma aberta por vez) → grupos → serviços com caixa de marcar. A caixa da categoria e a do grupo marcam ou desmarcam tudo abaixo e ficam em estado **parcial** (tri-state) quando só parte está marcada; só o cabeçalho da categoria mostra a legenda "N de M escolhidos" (ou "M serviços" sem nenhum marcado). Contador "N serviços escolhidos" no topo. Limite de **300**: marcar tudo que passaria do limite não marca nada e mostra o aviso "Escolha no máximo 300 serviços"; sem nenhum, o envio mostra "Escolha ao menos um serviço". Só os serviços visíveis aparecem, e o app envia só esses (`servicosUuids`); marcações em serviços ocultos ficam guardadas no backend.
 
@@ -83,11 +83,12 @@ Componentes: `CapturaMidia` (câmera, reduz foto para ~1600 px), `GravadorAudio`
 login do Google." e some quando a empresa não tem Client ID (`marca.googleClientId`). Em `entrar`, o `credential` vai
 para `sessao.entrarComGoogle` (`POST /servicos/publico/google`, tratado como rota de login no `boot/axios.ts`, sem
 refresh de 401); com sucesso abre o `inicio`. `ConfirmarCelular` é um diálogo em dois passos (celular → código SMS de 6
-dígitos), aberto por `abrir()` que resolve `true` se confirmou. Ele abre sozinho quando uma ação recebe o **409
-`CELULAR_NECESSARIO`** (`celularNecessario(error)` em `boot/axios.ts`, que também suprime a notificação de erro): em
-`cliente/pedido.vue` (contratar) e `prestador/queroTrabalhar.vue` (enviar perfil), e a ação é repetida depois de
-confirmar. Quem não tem celular vê o campo vazio no perfil (`formatarTelefone` aceita nulo), com o hint "Confirme um
-celular para contratar e oferecer serviços".
+dígitos), aberto por `abrir()` que resolve `true` se confirmou; só o Perfil o usa (celular é opcional: contratar e
+enviar o perfil de prestador não pedem celular). Quem não tem celular vê o campo vazio no perfil (`formatarTelefone`
+aceita nulo), com o hint "Opcional: confirme um celular para receber avisos por SMS e entrar com código". No contato
+após a contratação (`cliente/pedido.vue`, `prestador/trabalhos.vue`), "Ligar" e "WhatsApp" só aparecem com telefone;
+o e-mail aparece como link `mailto:`. `/token-generate` e `/servicos/publico/cadastro-email` são rotas de login no
+`boot/axios.ts` (401 nelas não é sessão vencida).
 
 Sessão: `boot/axios.ts` trata o 401. Com `deviceToken` guardado, troca-o por um token novo **uma vez** (promessa
 única para as requisições simultâneas) e repete a requisição; só se falhar limpa a sessão e vai para `/entrar`.

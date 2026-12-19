@@ -39,6 +39,8 @@ export class UserEntity {
   }
 
   async checkPassword(password: string) {
+    // Conta sem senha (entra só por SMS ou Google): bcrypt lançaria erro com hash nulo; é credencial inválida.
+    if (!this.props.password) throw new ApiError("Credenciais inválidas", 401);
     const passwordMatch = await bcryptjs.compare(password, this.props.password);
     if (!passwordMatch) throw new ApiError("Credenciais inválidas", 401);
   }

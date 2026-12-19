@@ -1,14 +1,20 @@
+import * as bcryptjs from "bcryptjs";
 import { ApiError } from "src/@modules/shared/apiError";
 import { ApiValidate } from "src/@modules/shared/apiValidate";
 import { cidadePorIbge } from "../cidades/cidades";
 import { normalizarTelefone } from "../shared/telefone";
 import { PessoaTipo } from "../shared/servicos.tipos";
 import { LimiteCadastroServicos } from "./limiteCadastro";
-import { MSG_CELULAR_JA_CADASTRADO, MSG_CELULAR_NAO_CADASTRAVEL, PessoaAlteracao, PessoaServico, PessoasRepository } from "./pessoas.repository";
+import { MSG_CELULAR_JA_CADASTRADO, MSG_CELULAR_NAO_CADASTRAVEL, MSG_EMAIL_JA_CADASTRADO, PessoaAlteracao, PessoaServico, PessoasRepository } from "./pessoas.repository";
 
 export type EnviadorDeCodigo = { execute(input: { companyUuid: string; username: string }): Promise<unknown> };
 
 export type CadastroClienteInput = { companyUuid: string; nome?: unknown; telefone?: unknown; tipo?: unknown; ip?: string };
+
+export type CadastroClienteEmailInput = { companyUuid: string; nome?: unknown; email?: unknown; senha?: unknown; tipo?: unknown; ip?: string };
+
+export const SENHA_MINIMO = 8;
+export const MSG_SENHA_CURTA = `A senha deve ter pelo menos ${SENHA_MINIMO} caracteres`;
 
 const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const soDigitos = (v: string) => v.replace(/\D/g, "");
@@ -76,6 +82,33 @@ export class CadastrarClienteUsecase {
     await this.repository.cadastrarCliente({ companyUuid: input.companyUuid, nome, telefone, email: null, tipo }, usuario?.uuid ?? null);
     await this.enviarCodigo.execute({ companyUuid: input.companyUuid, username: telefone });
     return { telefone: mascararTelefone(telefone) };
+  }
+}
+
+export class CadastrarClienteEmailUsecase {
+  constructor(
+    private readonly repository: PessoasRepository,
+    private readonly limite?: LimiteCadastroServicos,
+  ) {}
+
+  /**
+   * Cadastro público por nome, e-mail e senha, sem celular. O e-mail não é confirmado; por isso nunca reaproveita
+   * conta existente: e-mail já usado em qualquer auth_users → 409. Grava o e-mail em minúsculas (o login compara exato).
+   */
+  async execute(input: CadastroClienteEmailInput): Promise<{ userUuid: string }> {
+    const nome = nomeValido(input.nome);
+    const email = emailValido(input.email)?.toLowerCase();
+    if (!email) throw new ApiError("Informe o e-mail", 400);
+    const senha = typeof input.senha === "string" ? input.senha : "";
+    if (senha.length < SENHA_MINIMO) throw new ApiError(MSG_SENHA_CURTA, 400);
+    if (senha.length > 72) throw new ApiError("Senha muito longa", 400);
+    const tipo = tipoValido(input.tipo);
+
+    if (await this.repository.emailEmUso(email)) throw new ApiError(MSG_EMAIL_JA_CADASTRADO, 409);
+    await this.limite?.consumir(input.companyUuid, input.ip);
+    const senhaHash = await bcryptjs.hash(senha, 10);
+    const userUuid = await this.repository.cadastrarClienteComSenha({ companyUuid: input.companyUuid, nome, email, senhaHash, tipo });
+    return { userUuid };
   }
 }
 

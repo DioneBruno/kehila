@@ -23,8 +23,9 @@
 
         <q-card-section v-if="t.status === 'contratado'" class="q-pt-none">
           <div class="text-subtitle2">{{ t.cliente.nome }}</div>
-          <div class="text-grey-8 q-mb-sm">{{ formatarTelefone(t.cliente.telefone) }}</div>
-          <div class="row q-gutter-x-sm q-mb-md">
+          <div v-if="t.cliente.telefone" class="text-grey-8 q-mb-sm">{{ formatarTelefone(t.cliente.telefone) }}</div>
+          <a v-if="t.cliente.email" :href="`mailto:${t.cliente.email}`" class="block text-primary q-mb-sm"><q-icon name="mail" class="q-mr-xs" />{{ t.cliente.email }}</a>
+          <div v-if="t.cliente.telefone" class="row q-gutter-x-sm q-mb-md">
             <q-btn color="primary" unelevated no-caps icon="call" label="Ligar" class="col botao-grande" :href="`tel:${soDigitos(t.cliente.telefone)}`" />
             <q-btn
               color="positive"

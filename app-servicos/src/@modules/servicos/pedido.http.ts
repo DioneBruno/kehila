@@ -70,8 +70,10 @@ export interface PedidoDetalhe {
 
 export interface Contato {
   nome: string;
-  telefone: string;
-  whatsappUrl?: string;
+  /** Celular é opcional: sem ele, o contato é o e-mail. */
+  telefone: string | null;
+  email: string | null;
+  whatsappUrl?: string | null;
 }
 
 export interface NovoPedidoInput {

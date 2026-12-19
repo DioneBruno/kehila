@@ -37,8 +37,9 @@
       <q-card v-if="contato" flat bordered class="q-mb-md bg-green-1">
         <q-card-section>
           <div class="text-subtitle1 text-weight-medium">{{ contato.nome }}</div>
-          <div class="text-grey-8 q-mb-sm">{{ formatarTelefone(contato.telefone) }}</div>
-          <div class="row q-gutter-x-sm">
+          <div v-if="contato.telefone" class="text-grey-8 q-mb-sm">{{ formatarTelefone(contato.telefone) }}</div>
+          <a v-if="contato.email" :href="`mailto:${contato.email}`" class="block text-primary q-mb-sm"><q-icon name="mail" class="q-mr-xs" />{{ contato.email }}</a>
+          <div v-if="contato.telefone" class="row q-gutter-x-sm">
             <q-btn color="primary" unelevated no-caps icon="call" label="Ligar" class="col botao-grande" :href="`tel:${soDigitos(contato.telefone)}`" />
             <q-btn color="positive" unelevated no-caps icon="chat" label="WhatsApp" class="col botao-grande" :href="linkWhatsapp(contato)" target="_blank" rel="noopener" />
           </div>
@@ -73,18 +74,15 @@
       />
     </template>
 
-    <confirmar-celular ref="celular" />
   </q-page>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { Notify } from "quasar";
-import ConfirmarCelular from "components/ConfirmarCelular.vue";
 import CartaoPrestador from "components/CartaoPrestador.vue";
 import MidiaArquivo from "components/MidiaArquivo.vue";
 import PlayerAudio from "components/PlayerAudio.vue";
-import { celularNecessario } from "src/boot/axios";
 import { useSessaoStore } from "src/stores/sessao";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import type { Contato, Interessado, PedidoDetalhe } from "src/@modules/servicos/pedido.http";
@@ -96,7 +94,6 @@ import { podeInformarNaoRealizado, statusPedido } from "src/@modules/servicos/st
 const props = defineProps<{ uuid: string }>();
 
 const sessao = useSessaoStore();
-const celular = ref<InstanceType<typeof ConfirmarCelular> | null>(null);
 const detalhe = ref<PedidoDetalhe | null>(null);
 const contato = ref<Contato | null>(null);
 const carregando = ref(true);
@@ -131,17 +128,10 @@ async function carregar() {
 }
 
 async function contratar(i: Interessado) {
-  if (!(await confirmar("Contratar este prestador?", `Você vai fechar com ${i.nome}. As outras conversas serão encerradas e vocês poderão ver o telefone um do outro.`, "Contratar"))) return;
-  // Quem entrou pelo Google ainda pode não ter celular: confirma antes de contratar.
-  if (!sessao.pessoa?.telefone && !(await celular.value?.abrir())) return;
+  if (!(await confirmar("Contratar este prestador?", `Você vai fechar com ${i.nome}. As outras conversas serão encerradas e vocês poderão ver o contato um do outro.`, "Contratar"))) return;
   contratando.value = i.prestadorUuid;
   try {
-    try {
-      await pedidoHttp.contratar(props.uuid, i.prestadorUuid);
-    } catch (error: any) {
-      if (!celularNecessario(error) || !(await celular.value?.abrir())) throw error;
-      await pedidoHttp.contratar(props.uuid, i.prestadorUuid);
-    }
+    await pedidoHttp.contratar(props.uuid, i.prestadorUuid);
     Notify.create({ type: "positive", message: "Prestador contratado!", position: "bottom" });
     await carregar();
   } catch {

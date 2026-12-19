@@ -13,7 +13,8 @@ import { criarServicosNasCategorias } from "src/@modules/servicos/__test__/arvor
 import { LIMITES_MIDIA } from "src/@modules/servicos/shared/servicos.tipos";
 import { GlobalErrorFilter } from "../../shared/globalErrorFilter";
 import { PublicoController } from "../publico.controller";
-import { CadastrarClienteUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
+import { CadastrarClienteEmailUsecase, CadastrarClienteUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
+import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
 import { ApiJwt } from "src/@modules/shared/apiJwt";
 import { GoogleRepository } from "src/@modules/servicos/google/google.repository";
 import { EntrarComGoogleUsecase } from "src/@modules/servicos/google/google.usecases";
@@ -39,6 +40,7 @@ const storage = {
 const CLIENT_ID = "123-teste.apps.googleusercontent.com";
 const SUB_GOOGLE = "teste-publico-google-sub";
 const EMAIL_GOOGLE = "teste-publico-google@teste.invalid";
+const EMAIL_CADASTRO = "teste-publico-cadastro-email@teste.invalid";
 const contasGoogle = new Map<string, ContaGoogle>();
 const verificadorGoogle = {
   verificar: async (idToken: string, clientId: string) => {
@@ -52,9 +54,10 @@ let app: any;
 
 async function limparGoogle() {
   const ids = (
-    await dataSource.query(`SELECT uuid FROM auth_users WHERE email = $1 OR uuid IN (SELECT user_uuid FROM auth_user_identidades WHERE sub = $2)`, [
+    await dataSource.query(`SELECT uuid FROM auth_users WHERE email IN ($1, $3) OR uuid IN (SELECT user_uuid FROM auth_user_identidades WHERE sub = $2)`, [
       EMAIL_GOOGLE,
       SUB_GOOGLE,
+      EMAIL_CADASTRO,
     ])
   ).map((l: any) => l.uuid);
   await dataSource.query(`DELETE FROM auth_user_identidades WHERE sub = $1`, [SUB_GOOGLE]);
@@ -100,6 +103,7 @@ describe("PublicoController /servicos/publico", () => {
       providers: [
         { provide: ConfigServicosRepository, useValue: repository },
         { provide: CadastrarClienteUsecase, useValue: {} },
+        { provide: CadastrarClienteEmailUsecase, useValue: new CadastrarClienteEmailUsecase(new PessoasRepository(hub)) },
         { provide: ConfigServicos, useValue: configServicos },
         { provide: EntrarComGoogleUsecase, useValue: new EntrarComGoogleUsecase(new GoogleRepository(hub), verificadorGoogle, configServicos) },
         { provide: GenerateTokenAuthenticationRandomCodeRepository, useValue: new GenerateTokenAuthenticationRandomCodeRepository(hub) },
@@ -263,6 +267,32 @@ describe("PublicoController /servicos/publico", () => {
       const userUuid = ApiJwt.tokenDecoding(res.body.token).user.uuid;
       const aparelhos = await dataSource.query(`SELECT company_uuid, device_name FROM auth_trusted_devices WHERE user_uuid = $1`, [userUuid]);
       expect(aparelhos).toEqual([{ company_uuid: EMPRESA, device_name: "teste-google" }]);
+    });
+  });
+
+  describe("POST /servicos/publico/cadastro-email", () => {
+    test("cria a conta sem celular e já entra: token da empresa e, com trustDevice, deviceToken", async () => {
+      const res = await http()
+        .post("/servicos/publico/cadastro-email", { nome: "Cliente Email", email: EMAIL_CADASTRO, senha: "segredo123", trustDevice: true }, { "user-agent": "teste-email" })
+        .expect(201);
+      expect(typeof res.body.token).toBe("string");
+      expect(typeof res.body.deviceToken).toBe("string");
+      const payload = ApiJwt.tokenDecoding(res.body.token);
+      expect(payload.company.uuid).toBe(EMPRESA);
+      const [pessoa] = await dataSource.query(`SELECT nome, telefone, email FROM servico_pessoas WHERE user_uuid = $1 AND company_uuid = $2`, [payload.user.uuid, EMPRESA]);
+      expect(pessoa).toEqual({ nome: "Cliente Email", telefone: null, email: EMAIL_CADASTRO });
+    });
+
+    test("sem trustDevice devolve só o token; e-mail repetido → 409", async () => {
+      const res = await http().post("/servicos/publico/cadastro-email", { nome: "Cliente Email", email: EMAIL_CADASTRO, senha: "segredo123" }).expect(201);
+      expect(res.body.deviceToken).toBeUndefined();
+      const repetido = await http().post("/servicos/publico/cadastro-email", { nome: "Outro", email: EMAIL_CADASTRO, senha: "segredo123" }).expect(409);
+      expect(repetido.body.message).toBe("Este e-mail já tem cadastro. Entre com ele.");
+    });
+
+    test("senha curta → 400", async () => {
+      const res = await http().post("/servicos/publico/cadastro-email", { nome: "Cliente Email", email: EMAIL_CADASTRO, senha: "123" }).expect(400);
+      expect(res.body.message).toBe("A senha deve ter pelo menos 8 caracteres");
     });
   });
 });

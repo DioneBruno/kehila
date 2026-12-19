@@ -6,7 +6,6 @@ import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
 import { gerarAvisos } from "./elegiveis";
 import { PedidoEntity } from "./pedido.entity";
 import { travarPedido } from "./travarPedido";
-import { exigirCelular } from "../pessoas/confirmarCelular";
 
 export const DIAS_PARA_EXPIRAR = 30;
 
@@ -49,13 +48,14 @@ export type Finalizacao = { titulo: string; status: PedidoStatus; clienteUuid: s
 
 export type ContatoPedido = {
   nome: string;
-  /** Nulo só em cadastro antigo sem celular (hoje contratar exige celular do cliente e o prestador o tem desde o perfil). */
+  /** Celular é opcional (cadastro por e-mail ou Google): nulo deixa só o e-mail como contato. */
   telefone: string | null;
+  email: string | null;
   whatsappUrl: string | null;
   endereco?: { cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string; cidade: string; uf: string };
 };
 
-export const MSG_CONTRATADO = "Prestador contratado! Agora vocês podem ver o telefone um do outro.";
+export const MSG_CONTRATADO = "Prestador contratado! Agora vocês podem ver o contato um do outro.";
 export const MSG_OUTRO_PRESTADOR = "O cliente fechou com outro prestador";
 export const MSG_ARQUIVO_INVALIDO = "Arquivo inválido";
 export const MSG_PEDIDO_SEM_CONTEUDO = "Conte o que precisa por texto, áudio ou foto";
@@ -301,7 +301,7 @@ export class PedidosRepository {
   async trabalhos(companyUuid: string, pessoaUuid: string) {
     const linhas = await this.hub.database!.query(
       `SELECT p.uuid, p.titulo, p.descricao, p.status, p.quando, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
-              p.created_at, p.contratado_em, p.finalizado_em, c.nome AS categoria_nome, s.nome AS servico_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone
+              p.created_at, p.contratado_em, p.finalizado_em, c.nome AS categoria_nome, s.nome AS servico_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email
          FROM servico_pedidos p
          JOIN servico_prestadores pr ON pr.uuid = p.prestador_contratado_uuid AND pr.company_uuid = p.company_uuid AND pr.deleted_at IS NULL
          JOIN servico_categorias c ON c.uuid = p.categoria_uuid
@@ -321,7 +321,7 @@ export class PedidosRepository {
       servico: l.servico_nome,
       quando: l.quando,
       endereco: { cep: l.cep, logradouro: l.logradouro, numero: l.numero, complemento: l.complemento, bairro: l.bairro, cidade: l.cidade, uf: l.uf },
-      cliente: { nome: l.cliente_nome, telefone: l.cliente_telefone },
+      cliente: { nome: l.cliente_nome, telefone: l.cliente_telefone, email: l.cliente_email },
       criadoEm: l.created_at,
       contratadoEm: l.contratado_em,
       finalizadoEm: l.finalizado_em,
@@ -368,9 +368,6 @@ export class PedidosRepository {
     return this.hub.database!.transaction(async (m) => {
       const pedido = await travarPedido(m, companyUuid, uuid, { cliente: clienteUuid });
       const novoStatus = pedido.entidade.transicionar("contratar", agora);
-      // Portão do celular depois da posse e do estado: contratação nunca sai sem o celular do cliente.
-      const [cliente] = await m.query(`SELECT telefone FROM servico_pessoas WHERE uuid = $1 AND company_uuid = $2 AND deleted_at IS NULL`, [clienteUuid, companyUuid]);
-      exigirCelular({ telefone: cliente?.telefone ?? null });
       const conversas = await m.query(
         `SELECT cv.uuid, cv.prestador_uuid, pr.pessoa_uuid, pr.status AS prestador_status
            FROM servico_conversas cv JOIN servico_prestadores pr ON pr.uuid = cv.prestador_uuid AND pr.company_uuid = cv.company_uuid
@@ -427,7 +424,8 @@ export class PedidosRepository {
     const [p] = await this.hub.database!.query(
       `SELECT p.cliente_uuid, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
               pr.pessoa_uuid AS prestador_pessoa_uuid,
-              cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, pp.nome AS prestador_nome, pp.telefone AS prestador_telefone
+              cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email,
+              pp.nome AS prestador_nome, pp.telefone AS prestador_telefone, pp.email AS prestador_email
          FROM servico_pedidos p
          JOIN servico_prestadores pr ON pr.uuid = p.prestador_contratado_uuid AND pr.company_uuid = p.company_uuid
          JOIN servico_pessoas cl ON cl.uuid = p.cliente_uuid
@@ -439,12 +437,13 @@ export class PedidosRepository {
     if (!p) return null;
     const whatsapp = (telefone: string | null) => (telefone ? `https://wa.me/55${telefone}` : null);
     if (p.cliente_uuid === pessoaUuid) {
-      return { nome: p.prestador_nome, telefone: p.prestador_telefone, whatsappUrl: whatsapp(p.prestador_telefone) };
+      return { nome: p.prestador_nome, telefone: p.prestador_telefone, email: p.prestador_email, whatsappUrl: whatsapp(p.prestador_telefone) };
     }
     if (p.prestador_pessoa_uuid === pessoaUuid) {
       return {
         nome: p.cliente_nome,
         telefone: p.cliente_telefone,
+        email: p.cliente_email,
         whatsappUrl: whatsapp(p.cliente_telefone),
         endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf },
       };
