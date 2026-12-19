@@ -16,21 +16,45 @@
 
     <div class="row items-center q-mb-sm">
       <div class="text-subtitle1 col">Pedidos abertos</div>
-      <q-btn flat no-caps color="primary" label="Ver todos" :to="{ name: 'pedidos' }" />
+      <q-btn
+        flat
+        no-caps
+        color="primary"
+        label="Ver todos"
+        :to="{ name: 'pedidos' }"
+      />
     </div>
 
-    <div v-if="carregando" class="text-center q-pa-md"><q-spinner color="primary" size="28px" /></div>
-    <div v-else-if="!abertos.length" class="text-grey-7">Nenhum pedido aberto no momento.</div>
+    <div v-if="carregando" class="text-center q-pa-md">
+      <q-spinner color="primary" size="28px" />
+    </div>
+    <div v-else-if="!abertos.length" class="text-grey-7">
+      Nenhum pedido aberto no momento.
+    </div>
     <q-list v-else separator bordered class="bg-white rounded-borders">
-      <q-item v-for="p in abertos" :key="p.uuid" clickable :to="{ name: 'pedido', params: { uuid: p.uuid } }">
+      <q-item
+        v-for="p in abertos"
+        :key="p.uuid"
+        clickable
+        :to="{ name: 'pedido', params: { uuid: p.uuid } }"
+      >
         <q-item-section>
           <q-item-label class="text-weight-medium">{{ p.titulo }}</q-item-label>
           <q-item-label caption>
-            {{ p.conversasQtd ? `${p.conversasQtd} ${p.conversasQtd === 1 ? "interessado" : "interessados"}` : "Aguardando interessados" }}
+            {{
+              p.conversasQtd
+                ? `${p.conversasQtd} ${p.conversasQtd === 1 ? "interessado" : "interessados"}`
+                : "Aguardando interessados"
+            }}
           </q-item-label>
         </q-item-section>
         <q-item-section side>
-          <q-badge v-if="p.naoLidas" color="negative" rounded :label="p.naoLidas" />
+          <q-badge
+            v-if="p.naoLidas"
+            color="negative"
+            rounded
+            :label="p.naoLidas"
+          />
           <q-icon v-else name="chevron_right" />
         </q-item-section>
       </q-item>
@@ -51,7 +75,9 @@ const pedidos = ref<PedidoResumo[]>([]);
 const carregando = ref(true);
 
 const primeiroNome = computed(() => sessao.pessoa?.nome.split(" ")[0] ?? "");
-const abertos = computed(() => pedidos.value.filter((p) => p.status === "aberto").slice(0, 5));
+const abertos = computed(() =>
+  pedidos.value.filter((p) => p.status === "aberto").slice(0, 5),
+);
 
 async function carregar() {
   try {
@@ -64,5 +90,8 @@ async function carregar() {
 }
 
 onMounted(carregar);
-aoVivo(["pedido:atualizado", "conversa:atualizada", "mensagem:nova"], () => void carregar());
+aoVivo(
+  ["pedido:atualizado", "conversa:atualizada", "mensagem:nova"],
+  () => void carregar(),
+);
 </script>
