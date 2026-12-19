@@ -67,6 +67,7 @@ Google (`1793000001700..1793000001900`), 1 da imagem de categoria (`179300000200
 | `1793000002000-servico_categorias-imagem` | dono de arquivo `categoria` e coluna `servico_categorias.imagem_arquivo_uuid` |
 | `1793000002100-servico-arvore` | `servico_grupos`, `servico_servicos`, `servico_prestador_servicos`, coluna `servico_pedidos.servico_uuid` (NOT NULL); remove `servico_prestador_categorias`. **Falha de propósito** ("mapeie para serviços antes de migrar") se houver qualquer linha em `servico_pedidos` ou `servico_prestador_categorias` ativa: num banco com dados reais, mapeie as categorias antigas para serviços antes. `down` recria a tabela antiga vazia |
 | `1793000002200-servico_pedidos-latitude-longitude` | colunas `servico_pedidos.latitude` e `longitude` (`numeric(9,6)`, opcionais) com CHECK: as duas ou nenhuma, dentro de ±90 / ±180 |
+| `1793000002300-create-servico_cidades` | `servico_cidades` (cidades atendidas com `poligonos` jsonb); única por empresa e `cidade_ibge` entre as ativas |
 
 Observações de release:
 
@@ -276,6 +277,7 @@ Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), 
 | Tabela | Observações |
 |---|---|
 | `servico_categorias` | `nome` (único por empresa, sem diferenciar maiúsculas, entre ativas), `icone` (nome de ícone material), `imagem_arquivo_uuid` (arquivo `categoria`, opcional), `ordem`, `ativa` |
+| `servico_cidades` | cidades atendidas: `cidade_ibge`, `cidade`, `uf` (do IBGE) e `poligonos` (jsonb: lista de polígonos, cada um lista de `{ latitude, longitude }` com 3+ pontos, sem repetir o primeiro no fim; até 50 polígonos de até 1000 pontos) |
 | `servico_planos` | `nome`, `prioridade` (1 = mais alta; única entre ativos), `atraso_aviso_minutos`, `valor_mensal` e `dias_gratis` (usados só na etapa 2), `ativo` |
 | `servico_pessoas` | `user_uuid` (único por empresa), `tipo` PF/PJ, `documento` (só dígitos; nulo para cliente, obrigatório para prestador; único), `nome`, `nome_fantasia`, `telefone` (**nulo** para quem entrou pelo Google e ainda não confirmou o celular), `email`, `endereco_*`, `cidade_ibge`, `eh_cliente`, `eh_prestador`, `foto_arquivo_uuid` |
 | `servico_prestadores` | 1:1 com a pessoa: `descricao`, `status` (`pendente/aprovado/recusado/suspenso`), `motivo_status`, `plano_uuid`, `aprovado_em/por`, `nota_media`, `avaliacoes_qtd` |
@@ -294,6 +296,13 @@ Todas com `uuid` PK, `company_uuid` (FK `auth_companies`, `ON DELETE CASCADE`), 
 | `servico_email_envios` | último e-mail de "mensagem nova" por `(conversa, destinatário)` |
 
 ## Regras de domínio
+
+**Cidade pelo perímetro.** Pedido com `latitude`/`longitude` **não** usa a cidade nem exige o bairro enviados: a
+cidade é a de `servico_cidades` (da empresa) cujo algum polígono contém o ponto (`LocalizarCidadeUsecase`, ray casting
+em `cidades/perimetro.ts`; se mais de uma contiver, vale a primeira por UF e nome). O pedido grava cidade, UF e IBGE
+dessa cidade e vai para os prestadores que atendem nela, como qualquer pedido. Ponto fora de todos os perímetros (ou
+empresa sem nenhum) → **400** "O local marcado fica fora da área atendida". Sem coordenadas, cidade e bairro continuam
+obrigatórios. Sem bairro, os avisos dizem "em <cidade>".
 
 **Ciclo do pedido** (`pedidos/pedido.entity.ts`)
 
@@ -390,7 +399,8 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 | `POST /arquivos/solicitar` | `{ donoTipo, donoUuid?, midia, mime, tamanhoBytes, duracaoSegundos? }` → 201 `{ uuid, uploadUrl }`; nunca aceita `icone_app` nem `categoria` |
 | `POST /arquivos/:uuid/confirmar` | confirma o upload |
 | `GET /arquivos/:uuid/url` | URL assinada de leitura (checa quem pode ver) |
-| `POST /pedidos` | cliente cria: `{ servicoUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge, bairro, cep?, ..., latitude?, longitude? }, arquivosUuids? }` → 201 `{ uuid }`. Latitude e longitude são opcionais, as duas ou nenhuma (número ou texto com ponto/vírgula), dentro de ±90 / ±180 e gravadas com 6 casas; senão 400 "Localização inválida" |
+| `POST /pedidos` | cliente cria: `{ servicoUuid, titulo?, descricao?, quando?, endereco: { cidadeIbge?, bairro?, cep?, ..., latitude?, longitude? }, arquivosUuids? }` → 201 `{ uuid }`. Latitude e longitude são opcionais, as duas ou nenhuma (número ou texto com ponto/vírgula), dentro de ±90 / ±180 e gravadas com 6 casas; senão 400 "Localização inválida". Com elas, a cidade vem do perímetro e o bairro é opcional (ver "Cidade pelo perímetro"); sem elas, `cidadeIbge` e `bairro` são obrigatórios |
+| `GET /pedidos/cidade-do-local?latitude=&longitude=` | `{ cidade: { ibge, nome, uf } \| null }`: a cidade atendida cujo perímetro contém o ponto (o app mostra antes de enviar) |
 | `GET /pedidos/meus` | pedidos do cliente (traz `servicoUuid` e `servicoNome` planos, mais `categoriaNome`) |
 | `GET /pedidos/:uuid` | detalhe do cliente: pedido (com `servicoUuid`/`servicoNome` planos e `categoriaUuid`/`categoriaNome`), `arquivos` e `interessados`; cada interessado traz `prestadorUuid`, `nome`, **`descricao`**, `fotoUrl` (URL assinada ou `null`), `notaMedia`, `avaliacoesQtd`, `conversaUuid`, **`portfolioUuids`** (fotos do portfólio) e **`comentarios`** (até 3 últimos não ocultos: `nota`, `comentario`, `criadaEm`) |
 | `POST /pedidos/:uuid/cancelar` | só `aberto` |
@@ -414,6 +424,8 @@ devolvem o objeto/lista direto. `:uuid` malformado → 404.
 
 | Método e rota | Notas |
 |---|---|
+| `GET /cidades`, `POST /cidades`, `PATCH /cidades/:uuid`, `DELETE /cidades/:uuid` | cidades atendidas e perímetros. Corpo: `cidadeIbge` (município do IBGE; nome e UF vêm dele), `poligonos` (lista; cada polígono com 3+ pontos `{ latitude, longitude }`; vazio vale). Mesma cidade duas vezes → 409 "Esta cidade já está cadastrada"; perímetro com menos de 3 pontos → 400; exclusão só admin |
+| `GET /municipios?busca=&uf=` | busca de municípios do IBGE por nome (sem acento), até 20, para o cadastro de cidades |
 | `GET /categorias` | **árvore completa** (inclusive inativos e ramos vazios): categoria (com `imagemUrl`) → `grupos` → `servicos` |
 | `POST /categorias`, `PATCH /categorias/:uuid`, `DELETE /categorias/:uuid` | exclusão só admin (409 se tem grupo ou pedido). Corpo: `nome`, `icone`, `ordem`, `ativa`, `imagemArquivoUuid` (ausente mantém; `null`/vazio remove; uuid de arquivo `categoria` confirmado da empresa, senão 400 "Imagem inválida"). |
 | `POST /grupos`, `PATCH /grupos/:uuid`, `DELETE /grupos/:uuid` | corpo: `categoriaUuid` (só no POST), `nome` (1..80), `ordem`, `ativo`; nome repetido na categoria → 409; exclusão só admin, 409 se tem serviço |

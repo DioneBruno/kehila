@@ -13,7 +13,7 @@
           <div class="text-subtitle1 text-weight-bold">{{ pedido.titulo }}</div>
           <div class="text-caption text-grey-7">{{ pedido.categoria }} › {{ pedido.servico }} · pedido em {{ formatarData(pedido.criadoEm) }}</div>
           <div v-if="pedido.quando" class="q-mt-sm"><q-icon name="schedule" class="q-mr-xs" />{{ pedido.quando }}</div>
-          <div class="q-mt-xs"><q-icon name="place" class="q-mr-xs" />{{ pedido.bairro }}, {{ pedido.cidade }} - {{ pedido.uf }}</div>
+          <div class="q-mt-xs"><q-icon name="place" class="q-mr-xs" />{{ [pedido.bairro, `${pedido.cidade} - ${pedido.uf}`].filter(Boolean).join(", ") }}</div>
           <div v-if="pedido.descricao" class="q-mt-md" style="white-space: pre-wrap">{{ pedido.descricao }}</div>
         </q-card-section>
 

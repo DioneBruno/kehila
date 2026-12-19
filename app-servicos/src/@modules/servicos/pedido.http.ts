@@ -1,5 +1,6 @@
 import AxiosAdapter from "../http/axiosAdapter";
 import type { Midia } from "./arquivo.http";
+import type { Cidade } from "./cidade.http";
 
 const http = new AxiosAdapter();
 
@@ -10,7 +11,7 @@ export interface EnderecoPedido {
   logradouro: string | null;
   numero: string | null;
   complemento: string | null;
-  bairro: string;
+  bairro: string | null;
   cidade: string;
   uf: string;
   cidadeIbge: string;
@@ -27,7 +28,7 @@ export interface PedidoResumo {
   categoriaNome: string;
   servicoUuid: string;
   servicoNome: string;
-  bairro: string;
+  bairro: string | null;
   cidade: string;
   uf: string;
   criadoEm: string;
@@ -88,8 +89,9 @@ export interface NovoPedidoInput {
     logradouro?: string;
     numero?: string;
     complemento?: string;
-    bairro: string;
-    cidadeIbge: number;
+    /** Obrigatórios sem o local marcado; com ele, a cidade vem do perímetro e o bairro é opcional. */
+    bairro?: string;
+    cidadeIbge?: number;
     latitude?: number;
     longitude?: number;
   };
@@ -100,6 +102,8 @@ const base = "/servicos/app/pedidos";
 
 export const pedidoHttp = {
   criar: (input: NovoPedidoInput): Promise<{ uuid: string }> => http.post(base, input),
+  cidadeDoLocal: (c: { latitude: number; longitude: number }): Promise<{ cidade: Cidade | null }> =>
+    http.get(`${base}/cidade-do-local?latitude=${c.latitude}&longitude=${c.longitude}`, { silencioso: true }),
   meus: (silencioso = false): Promise<PedidoResumo[]> => http.get(`${base}/meus`, { silencioso }),
   detalhe: (uuid: string, silencioso = false): Promise<PedidoDetalhe> => http.get(`${base}/${uuid}`, { silencioso }),
   cancelar: (uuid: string) => http.post(`${base}/${uuid}/cancelar`, {}),

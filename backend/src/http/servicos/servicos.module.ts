@@ -62,6 +62,14 @@ import { ServicosGateway } from "./servicos.gateway";
 import { ServicosNotificador } from "src/@modules/servicos/eventos/servicosEventos";
 import { PedidosRepository } from "src/@modules/servicos/pedidos/pedidos.repository";
 import { CriarPedidoUsecase } from "src/@modules/servicos/pedidos/criarPedido.usecase";
+import { CidadesAtendidasRepository } from "src/@modules/servicos/cidades/cidadesAtendidas.repository";
+import {
+  AlterarCidadeAtendidaUsecase,
+  DeletarCidadeAtendidaUsecase,
+  IncluirCidadeAtendidaUsecase,
+  ListarCidadesAtendidasUsecase,
+  LocalizarCidadeUsecase,
+} from "src/@modules/servicos/cidades/cidadesAtendidas.usecases";
 import { CancelarPedidoUsecase, ContratarPrestadorUsecase, ExpirarPedidosUsecase, FinalizarServicoUsecase } from "src/@modules/servicos/pedidos/acoesPedido.usecases";
 import { AvisosRepository } from "src/@modules/servicos/avisos/avisos.repository";
 import { EnviarAvisosUsecase } from "src/@modules/servicos/avisos/enviarAvisos.usecase";
@@ -139,7 +147,19 @@ import {
         new EnviarAvisosUsecase(r, new EnviarSmsUsecase(new EnviarSmsRepository(hub)), new EnviarEmailUsecase(new EnviarEmailRepository(hub)), config, n),
       inject: [AvisosRepository, ConnectionHub, ConfigServicos, "ServicosNotificador"],
     },
-    { provide: CriarPedidoUsecase, useFactory: (r: PedidosRepository) => new CriarPedidoUsecase(r), inject: [PedidosRepository] },
+    { provide: CidadesAtendidasRepository, useFactory: (hub: ConnectionHub) => new CidadesAtendidasRepository(hub), inject: [ConnectionHub] },
+    ...[ListarCidadesAtendidasUsecase, IncluirCidadeAtendidaUsecase, AlterarCidadeAtendidaUsecase, DeletarCidadeAtendidaUsecase, LocalizarCidadeUsecase].map(
+      (Usecase) => ({
+        provide: Usecase,
+        useFactory: (repository: CidadesAtendidasRepository) => new Usecase(repository),
+        inject: [CidadesAtendidasRepository],
+      }),
+    ),
+    {
+      provide: CriarPedidoUsecase,
+      useFactory: (r: PedidosRepository, localizar: LocalizarCidadeUsecase) => new CriarPedidoUsecase(r, localizar),
+      inject: [PedidosRepository, LocalizarCidadeUsecase],
+    },
     { provide: ListarMeusPedidosUsecase, useFactory: (r: PedidosRepository) => new ListarMeusPedidosUsecase(r), inject: [PedidosRepository] },
     {
       provide: DetalharPedidoClienteUsecase,

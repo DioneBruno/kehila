@@ -9,6 +9,7 @@ export type AvisoPendente = {
   telefone: string | null;
   email: string | null;
   servico: string;
+  /** Bairro do pedido ou, sem bairro (local marcado no mapa), a cidade. */
   bairro: string;
 };
 
@@ -33,7 +34,7 @@ export class AvisosRepository {
     return this.hub.database!.transaction(async (m) => {
       const linhas = await m.query(
         `SELECT a.uuid, a.company_uuid, a.pedido_uuid, p.status AS pedido_status, pe.uuid AS pessoa_uuid, pe.telefone, pe.email,
-                s.nome AS servico, p.bairro
+                s.nome AS servico, COALESCE(NULLIF(btrim(p.bairro), ''), p.cidade) AS bairro
            FROM servico_avisos a
            JOIN servico_pedidos p ON p.uuid = a.pedido_uuid AND p.company_uuid = a.company_uuid
            JOIN servico_servicos s ON s.uuid = p.servico_uuid

@@ -169,6 +169,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import("pages/servicos/categoriaListar.vue"),
       },
       {
+        path: "servicos/cidades",
+        name: "servicos.cidades",
+        component: () => import("pages/servicos/cidadeListar.vue"),
+      },
+      {
         path: "servicos/planos",
         name: "servicos.planos",
         component: () => import("pages/servicos/planoListar.vue"),

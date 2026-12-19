@@ -35,6 +35,7 @@ topo dela limpa o destino; na tela de entrar, com destino guardado, aparece o av
 | `servicos.ocorrencias` / `.detalhe` | `ocorrenciaListar.vue` / `ocorrenciaDetalhe.vue` | "serviço não realizado"; conversa do pedido com os anexos visíveis (foto ampliável, vídeo, player de áudio); resolver com observação |
 | `servicos.avaliacoes` | `avaliacaoListar.vue` | lista; ocultar/reexibir comentário (a nota continua contando) |
 | `servicos.categorias` | `categoriaListar.vue` | **árvore** categoria → grupos → serviços (`GET /categorias` do painel, com inativos); em cada nível incluir, editar (nome, ordem, ativo), ativar/desativar e excluir (só admin; 409 "em uso" vira aviso); a categoria mantém ícone material e imagem (JPG/PNG/WebP, prévia, remover; sobe ao salvar) com miniatura; grupo e serviço só têm nome, ordem e ativo; "Novo grupo" na categoria, "Novo serviço" no grupo; inativos aparecem esmaecidos com a etiqueta Inativo; botão **Cadastrar Serviços Base** (só admin) pede confirmação, chama `POST /catalogo-base`, avisa "Importados: X categorias, Y grupos, Z serviços (N já existiam)" (ou "Nada novo…") e recarrega a árvore |
+| `servicos.cidades` | `cidadeListar.vue` | cidades atendidas (cidade, UF, quantidade de perímetros; "Sem perímetro" em destaque). Diálogo em tela cheia: busca do município (`GET /municipios`) e `components/servicos/EditorPerimetros.vue` (Leaflet + OpenStreetMap): "Novo perímetro" → clicar no mapa marca os pontos do contorno (tracejado), "Desfazer ponto", "Concluir perímetro" (mínimo 3) ou "Cancelar"; clicar num perímetro (ou no chip dele) seleciona e permite excluir; vários perímetros por cidade. Sem perímetros, o mapa tenta centralizar na cidade escolhida (busca do Nominatim/OpenStreetMap). Excluir só admin |
 | `servicos.planos` | `planoListar.vue` | CRUD (nome, prioridade, atraso do aviso em minutos; valor e dias grátis para a etapa 2); excluir só admin |
 | `servicos.aparencia` | `aparencia.vue` | nome do app, cor primária (`#RRGGBB`), ícone PNG (envio por URL pré-assinada) e **Client ID do Google** (opcional; vazio usa o do ambiente; ver [Google Cloud](../../backend/modulos/servicos.md#google-cloud-passo-a-passo)) |
 
@@ -78,7 +79,11 @@ Componentes: `CapturaMidia` (câmera, reduz foto para ~1600 px), `GravadorAudio`
 `PlayerAudio`, `MidiaArquivo`, `CartaoPrestador`, `CodigoSms`, `SeletorCidade`, `SeletorServicos`, `BuscaServicos`, `StatusPrestador`, `BotaoGoogle`,
 `ConfirmarCelular`, `MapaLocal`.
 
-**Local exato do pedido.** No passo "Onde e quando" do novo pedido há o bloco opcional "Local exato": campos
+**Local exato do pedido.** No passo "Onde e quando" do novo pedido, o primeiro bloco é o opcional "Local do serviço
+no mapa". Com o local marcado, **some a cidade** e o **bairro fica opcional**: o app consulta
+`GET /pedidos/cidade-do-local` e mostra "Cidade: X - UF" (vinda do perímetro cadastrado no painel) ou o aviso "O local
+marcado fica fora da área atendida" (que bloqueia o envio); sem o local, cidade e bairro voltam a ser obrigatórios.
+Campos
 Latitude e Longitude (aceitam vírgula; os dois juntos ou nenhum, dentro de ±90 / ±180), "Usar minha localização"
 (geolocalização do aparelho) e "Mostrar no mapa", que abre `MapaLocal`: diálogo com Leaflet e mapas do
 OpenStreetMap (sem chave), aberto no ponto já informado ou no Brasil inteiro, com um **pino fixo no centro** (a

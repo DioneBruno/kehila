@@ -20,7 +20,8 @@ export type EnderecoPedido = {
   logradouro: string | null;
   numero: string | null;
   complemento: string | null;
-  bairro: string;
+  /** Opcional quando o local foi marcado no mapa. */
+  bairro: string | null;
   cidade: string;
   uf: string;
   cidadeIbge: string;
@@ -66,7 +67,7 @@ export type ContatoPedido = {
     logradouro: string | null;
     numero: string | null;
     complemento: string | null;
-    bairro: string;
+    bairro: string | null;
     cidade: string;
     uf: string;
     latitude: number | null;

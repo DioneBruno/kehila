@@ -8,6 +8,7 @@ import type {
   ItemInput,
   ResultadoCatalogo,
 } from "src/@modules/servicos/categoria.http";
+import type { CidadeAtendidaInput, CidadeHttp } from "src/@modules/servicos/cidade.http";
 import type { OcorrenciaHttp, OcorrenciaStatus } from "src/@modules/servicos/ocorrencia.http";
 import type { ListarPedidosFiltro, PedidoHttp, PedidoStatus } from "src/@modules/servicos/pedido.http";
 import type { PlanoHttp, PlanoInput } from "src/@modules/servicos/plano.http";
@@ -126,6 +127,7 @@ export function normalizarBusca(texto: string) {
 export class ServicosService {
   private $categoriaHttp = inject("servicoCategoriaHttp") as CategoriaHttp;
   private $planoHttp = inject("servicoPlanoHttp") as PlanoHttp;
+  private $cidadeHttp = inject("servicoCidadeHttp") as CidadeHttp;
   private $prestadorHttp = inject("servicoPrestadorHttp") as PrestadorHttp;
   private $pedidoHttp = inject("servicoPedidoHttp") as PedidoHttp;
   private $ocorrenciaHttp = inject("servicoOcorrenciaHttp") as OcorrenciaHttp;
@@ -251,6 +253,33 @@ export class ServicosService {
     if (!(await this.$confirmacao.execute("Excluir este plano? Esta ação não pode ser desfeita.")))
       return false;
     return (await this.executar(() => this.$planoHttp.deletar(uuid), "Plano excluído")) !== null;
+  }
+
+  // Cidades atendidas e perímetros
+  async listarCidades() {
+    return this.executar(async () => (await this.$cidadeHttp.listar()).data);
+  }
+
+  async salvarCidade(uuid: string | null, input: CidadeAtendidaInput) {
+    const r = await this.executar(
+      () => (uuid ? this.$cidadeHttp.alterar(uuid, input) : this.$cidadeHttp.incluir(input)),
+      "Cidade salva",
+    );
+    return r !== null;
+  }
+
+  async excluirCidade(uuid: string) {
+    if (!(await this.$confirmacao.execute("Excluir esta cidade e seus perímetros? Pedidos com local marcado nela deixam de ser aceitos.")))
+      return false;
+    return (await this.executar(() => this.$cidadeHttp.deletar(uuid), "Cidade excluída")) !== null;
+  }
+
+  async buscarMunicipios(busca: string) {
+    try {
+      return (await this.$cidadeHttp.buscarMunicipios(busca)).data;
+    } catch {
+      return [];
+    }
   }
 
   // Prestadores

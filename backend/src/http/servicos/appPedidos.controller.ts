@@ -1,11 +1,12 @@
-import { Body, Controller, Get, Param, Post, Req, Res } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query, Req, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
 import { AvaliarPedidoUsecase } from "src/@modules/servicos/avaliacoes/avaliacoes.usecases";
 import { RegistrarNaoRealizadoUsecase } from "src/@modules/servicos/ocorrencias/ocorrencias.usecases";
 import { CancelarPedidoUsecase, ContratarPrestadorUsecase } from "src/@modules/servicos/pedidos/acoesPedido.usecases";
 import { ContatoPedidoUsecase, DetalharPedidoClienteUsecase, ListarMeusPedidosUsecase } from "src/@modules/servicos/pedidos/consultasPedido.usecases";
-import { CriarPedidoUsecase } from "src/@modules/servicos/pedidos/criarPedido.usecase";
+import { coordenadasValidas, CriarPedidoUsecase } from "src/@modules/servicos/pedidos/criarPedido.usecase";
+import { LocalizarCidadeUsecase } from "src/@modules/servicos/cidades/cidadesAtendidas.usecases";
 import { garantirUuid } from "src/@modules/servicos/shared/garantirUuid";
 import { pessoaDoReq } from "./pessoaDoReq";
 
@@ -21,7 +22,17 @@ export class AppPedidosController {
     readonly contato: ContatoPedidoUsecase,
     readonly avaliar: AvaliarPedidoUsecase,
     readonly naoRealizado: RegistrarNaoRealizadoUsecase,
+    readonly localizarCidade: LocalizarCidadeUsecase,
   ) {}
+
+  /** Cidade atendida cujo perímetro contém o ponto (o app mostra antes de enviar); `cidade: null` se fica fora. */
+  @Get("cidade-do-local")
+  async cidadeDoLocal(@Req() req: any, @Query("latitude") latitude: string, @Query("longitude") longitude: string, @Res() res: Response) {
+    const ponto = coordenadasValidas(latitude, longitude);
+    if (ponto.latitude === null || ponto.longitude === null) return res.status(200).json({ cidade: null });
+    const cidade = await this.localizarCidade.execute(req.companyUuid, { latitude: ponto.latitude, longitude: ponto.longitude });
+    return res.status(200).json({ cidade });
+  }
 
   @Post()
   async criarPedido(@Req() req: any, @Body() body: any, @Res() res: Response) {

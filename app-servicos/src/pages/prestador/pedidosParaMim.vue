@@ -24,7 +24,7 @@
         <q-item v-for="p in pedidos" :key="p.uuid" clickable :to="{ name: 'prestador-pedido', params: { uuid: p.uuid } }">
           <q-item-section>
             <q-item-label class="text-weight-medium">{{ p.titulo }}</q-item-label>
-            <q-item-label caption>{{ p.categoria }} › {{ p.servico }} · {{ p.bairro }}, {{ p.cidade }}</q-item-label>
+            <q-item-label caption>{{ p.categoria }} › {{ p.servico }} · {{ [p.bairro, p.cidade].filter(Boolean).join(", ") }}</q-item-label>
             <q-item-label caption>
               <span v-if="p.quando">{{ p.quando }} · </span>{{ formatarDataHora(p.criadoEm) }}
               <q-icon v-if="p.midias.fotos" name="photo_camera" class="q-ml-sm" /><span v-if="p.midias.fotos"> {{ p.midias.fotos }}</span>

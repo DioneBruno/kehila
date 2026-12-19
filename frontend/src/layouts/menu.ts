@@ -50,6 +50,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { label: "Ocorrências", icon: "report", route: "servicos.ocorrencias", modulo: "servicos" },
   { label: "Avaliações", icon: "star", route: "servicos.avaliacoes", modulo: "servicos" },
   { label: "Categorias", icon: "category", route: "servicos.categorias", modulo: "servicos" },
+  { label: "Cidades", icon: "location_city", route: "servicos.cidades", modulo: "servicos" },
   { label: "Planos", icon: "workspace_premium", route: "servicos.planos", modulo: "servicos" },
   { label: "Aparência do app", icon: "palette", route: "servicos.aparencia", modulo: "servicos" },
   { label: "ADMIN", type: "section", modulo: "admin" },

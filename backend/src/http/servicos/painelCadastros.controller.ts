@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import type { Request, Response } from "express";
 import {
   AlterarCategoriaUsecase,
@@ -17,6 +17,13 @@ import {
 import { ImportarCatalogoBaseUsecase } from "src/@modules/servicos/catalogo/catalogoBase.usecase";
 import { CategoriaImagemUsecase } from "src/@modules/servicos/categorias/categoriaImagem.usecase";
 import { AlterarPlanoUsecase, DeletarPlanoUsecase, IncluirPlanoUsecase, ListarPlanosUsecase } from "src/@modules/servicos/planos/planos.usecases";
+import {
+  AlterarCidadeAtendidaUsecase,
+  DeletarCidadeAtendidaUsecase,
+  IncluirCidadeAtendidaUsecase,
+  ListarCidadesAtendidasUsecase,
+} from "src/@modules/servicos/cidades/cidadesAtendidas.usecases";
+import { buscarCidades } from "src/@modules/servicos/cidades/cidades";
 import { exigirAdmin } from "../middleware/perfil.middleware";
 import { ImagemGrandeInterceptor, UPLOAD_IMAGEM } from "./uploadImagem";
 
@@ -58,6 +65,10 @@ export class PainelCadastrosController {
     readonly incluirPlano: IncluirPlanoUsecase,
     readonly alterarPlano: AlterarPlanoUsecase,
     readonly deletarPlano: DeletarPlanoUsecase,
+    readonly listarCidades: ListarCidadesAtendidasUsecase,
+    readonly incluirCidade: IncluirCidadeAtendidaUsecase,
+    readonly alterarCidade: AlterarCidadeAtendidaUsecase,
+    readonly deletarCidade: DeletarCidadeAtendidaUsecase,
   ) {}
 
   @Get("categorias")
@@ -157,6 +168,37 @@ export class PainelCadastrosController {
   async excluirPlano(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
     exigirAdmin(req);
     await this.deletarPlano.execute({ companyUuid: req.companyUuid, uuid });
+    return res.status(200).json({ success: true });
+  }
+
+  /** Municípios do IBGE para escolher a cidade no cadastro (busca por nome, sem acento; UF opcional). */
+  @Get("municipios")
+  async municipios(@Query("busca") busca: string, @Query("uf") uf: string, @Res() res: Response) {
+    const texto = (v: unknown) => (typeof v === "string" ? v : "");
+    return res.status(200).json({ success: true, data: buscarCidades(texto(busca), texto(uf) || undefined) });
+  }
+
+  @Get("cidades")
+  async cidades(@Req() req: Request | any, @Res() res: Response) {
+    return res.status(200).json({ success: true, data: await this.listarCidades.execute(req.companyUuid) });
+  }
+
+  @Post("cidades")
+  async novaCidade(@Req() req: Request | any, @Body() body: any, @Res() res: Response) {
+    const data = await this.incluirCidade.execute({ companyUuid: req.companyUuid, cidadeIbge: body?.cidadeIbge, poligonos: body?.poligonos });
+    return res.status(201).json({ success: true, data });
+  }
+
+  @Patch("cidades/:uuid")
+  async editarCidade(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
+    await this.alterarCidade.execute({ companyUuid: req.companyUuid, uuid, cidadeIbge: body?.cidadeIbge, poligonos: body?.poligonos });
+    return res.status(200).json({ success: true });
+  }
+
+  @Delete("cidades/:uuid")
+  async excluirCidade(@Req() req: Request | any, @Param("uuid") uuid: string, @Res() res: Response) {
+    exigirAdmin(req);
+    await this.deletarCidade.execute({ companyUuid: req.companyUuid, uuid });
     return res.status(200).json({ success: true });
   }
 }

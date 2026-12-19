@@ -122,18 +122,9 @@
 
       <q-step :name="3" title="Onde e quando" icon="place">
         <q-form class="column q-gutter-y-md" @submit.prevent="enviar">
-          <seletor-cidade v-model="cidade" :rules="[(v: unknown) => !!v || 'Escolha a cidade']" />
-          <q-input v-model="endereco.bairro" outlined label="Bairro" :rules="[(v: string) => !!v?.trim() || 'Informe o bairro']" lazy-rules />
-          <q-input v-model="endereco.logradouro" outlined label="Rua (opcional)" />
-          <div class="row q-col-gutter-sm">
-            <div class="col-5"><q-input v-model="endereco.numero" outlined label="Número" /></div>
-            <div class="col-7"><q-input v-model="endereco.complemento" outlined label="Complemento" /></div>
-          </div>
-          <q-input v-model="endereco.cep" outlined label="CEP (opcional)" inputmode="numeric" mask="#####-###" unmasked-value />
-
           <div>
-            <div class="text-subtitle2">Local exato (opcional)</div>
-            <div class="text-caption text-grey-7 q-mb-sm">Ajuda o prestador a chegar. Só quem você contratar vê.</div>
+            <div class="text-subtitle2">Local do serviço no mapa (opcional)</div>
+            <div class="text-caption text-grey-7 q-mb-sm">Marcando o local, não precisa informar cidade nem bairro. Só quem você contratar vê o ponto exato.</div>
             <div class="row q-col-gutter-sm">
               <div class="col-6">
                 <q-input
@@ -163,7 +154,31 @@
               <q-btn flat no-caps color="primary" icon="my_location" label="Usar minha localização" :loading="localizando" @click="usarMinhaLocalizacao" />
               <q-btn v-if="local.latitude || local.longitude" flat no-caps color="grey-8" icon="close" label="Limpar" @click="limparLocal" />
             </div>
+            <div v-if="coordenadas" class="q-mt-sm">
+              <q-spinner v-if="buscandoCidade" size="16px" color="primary" class="q-mr-xs" />
+              <template v-else-if="cidadeDoLocal">
+                <q-icon name="location_city" color="positive" class="q-mr-xs" />Cidade: {{ cidadeDoLocal.nome }} - {{ cidadeDoLocal.uf }}
+              </template>
+              <div v-else-if="cidadeDoLocal === null" class="text-negative">
+                <q-icon name="error_outline" class="q-mr-xs" />O local marcado fica fora da área atendida. Ajuste o ponto ou limpe e informe a cidade.
+              </div>
+            </div>
           </div>
+
+          <seletor-cidade v-if="!coordenadas" v-model="cidade" :rules="[(v: unknown) => !!v || 'Escolha a cidade']" />
+          <q-input
+            v-model="endereco.bairro"
+            outlined
+            :label="coordenadas ? 'Bairro (opcional)' : 'Bairro'"
+            :rules="[(v: string) => !!coordenadas || !!v?.trim() || 'Informe o bairro']"
+            lazy-rules
+          />
+          <q-input v-model="endereco.logradouro" outlined label="Rua (opcional)" />
+          <div class="row q-col-gutter-sm">
+            <div class="col-5"><q-input v-model="endereco.numero" outlined label="Número" /></div>
+            <div class="col-7"><q-input v-model="endereco.complemento" outlined label="Complemento" /></div>
+          </div>
+          <q-input v-model="endereco.cep" outlined label="CEP (opcional)" inputmode="numeric" mask="#####-###" unmasked-value />
 
           <div>
             <div class="text-subtitle2 q-mb-xs">Quando você precisa?</div>
@@ -192,7 +207,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { Notify } from "quasar";
 import { useRoute, useRouter } from "vue-router";
 import BuscaServicos from "components/BuscaServicos.vue";
@@ -225,6 +240,25 @@ const mapa = ref<InstanceType<typeof MapaLocal> | null>(null);
 // Texto dos campos (aceita vírgula); só vira número no envio.
 const local = reactive({ latitude: "", longitude: "" });
 const localizando = ref(false);
+// Cidade atendida cujo perímetro contém o ponto: undefined = ainda não consultado; null = fora da área.
+const cidadeDoLocal = ref<Cidade | null | undefined>(undefined);
+const buscandoCidade = ref(false);
+const coordenadas = computed(() => coordenadasDoForm());
+let consulta = 0;
+watch(coordenadas, async (c) => {
+  const minha = ++consulta;
+  cidadeDoLocal.value = undefined;
+  if (!c) return;
+  buscandoCidade.value = true;
+  try {
+    const { cidade: achada } = await pedidoHttp.cidadeDoLocal(c);
+    if (minha === consulta) cidadeDoLocal.value = achada;
+  } catch {
+    // Sem resposta, o envio confere de novo no backend.
+  } finally {
+    if (minha === consulta) buscandoCidade.value = false;
+  }
+});
 const categorias = ref<CategoriaPublica[]>([]);
 const carregandoCategorias = ref(true);
 const carregandoLimites = ref(false);
@@ -377,8 +411,12 @@ async function usarMinhaLocalizacao() {
 }
 
 async function enviar() {
-  if (!cidade.value || !servicoUuid.value) return;
-  const coordenadas = coordenadasDoForm();
+  const local = coordenadasDoForm();
+  if (!servicoUuid.value || (!local && !cidade.value)) return;
+  if (local && cidadeDoLocal.value === null) {
+    Notify.create({ type: "negative", message: "O local marcado fica fora da área atendida.", position: "bottom" });
+    return;
+  }
   // Confere antes de subir qualquer mídia, para não enviar arquivos de um pedido que o backend vai recusar.
   if (!temConteudo()) {
     passo.value = 2;
@@ -405,13 +443,13 @@ async function enviar() {
       ...(descricao.value.trim() ? { descricao: descricao.value.trim() } : {}),
       ...(quando.value.trim() ? { quando: quando.value.trim() } : {}),
       endereco: {
-        bairro: endereco.bairro.trim(),
-        cidadeIbge: cidade.value.ibge,
+        // Com o local marcado, a cidade vem do perímetro no backend; sem ele, vai a cidade escolhida.
+        ...(local ? local : { cidadeIbge: cidade.value!.ibge }),
+        ...(endereco.bairro.trim() ? { bairro: endereco.bairro.trim() } : {}),
         ...(endereco.cep ? { cep: endereco.cep } : {}),
         ...(endereco.logradouro.trim() ? { logradouro: endereco.logradouro.trim() } : {}),
         ...(endereco.numero.trim() ? { numero: endereco.numero.trim() } : {}),
         ...(endereco.complemento.trim() ? { complemento: endereco.complemento.trim() } : {}),
-        ...(coordenadas ?? {}),
       },
       arquivosUuids: midias.value.map((m) => m.uuid as string),
     });

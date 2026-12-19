@@ -8,6 +8,8 @@ import { CriarPedidoUsecase } from "../criarPedido.usecase";
 import { PainelPedidosRepository } from "../painelPedidos.repository";
 import { PainelPedidosUsecase } from "../painelPedidos.usecases";
 import { PedidosRepository } from "../pedidos.repository";
+import { CidadesAtendidasRepository } from "../../cidades/cidadesAtendidas.repository";
+import { LocalizarCidadeUsecase } from "../../cidades/cidadesAtendidas.usecases";
 
 const id = (n: number) => `b0d90000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const A = id(1);
@@ -38,7 +40,7 @@ async function erro(fn: () => Promise<unknown>): Promise<{ status: number; messa
 async function limpar() {
   const ids = [A, B];
   await dataSource.query(`UPDATE servico_pessoas SET foto_arquivo_uuid = NULL WHERE company_uuid = ANY($1)`, [ids]);
-  for (const t of ["servico_avaliacoes", "servico_mensagens", "servico_arquivos", "servico_conversas", "servico_avisos", "servico_pedidos", "servico_prestador_cidades", "servico_prestador_servicos", "servico_prestadores", "servico_planos", "servico_servicos", "servico_grupos", "servico_categorias", "servico_pessoas"]) {
+  for (const t of ["servico_avaliacoes", "servico_mensagens", "servico_arquivos", "servico_conversas", "servico_avisos", "servico_pedidos", "servico_cidades", "servico_prestador_cidades", "servico_prestador_servicos", "servico_prestadores", "servico_planos", "servico_servicos", "servico_grupos", "servico_categorias", "servico_pessoas"]) {
     await dataSource.query(`DELETE FROM ${t} WHERE company_uuid = ANY($1)`, [ids]);
   }
 }
@@ -224,27 +226,65 @@ describe("pedidos do cliente", () => {
     });
   });
 
-  describe("latitude e longitude", () => {
-    test("opcionais: gravadas com 6 casas e devolvidas como número no detalhe do cliente; sem elas, nulas", async () => {
-      const { uuid } = await criar.execute(A, cliente(), {
+  describe("latitude e longitude (cidade pelo perímetro)", () => {
+    const criarComMapa = new CriarPedidoUsecase(repo, new LocalizarCidadeUsecase(new CidadesAtendidasRepository(new ConnectionHub({ database: dataSource }))));
+    // Quadrado em volta do ponto (-15.6, -56.1), cadastrado como Cuiabá na empresa A.
+    const perimetroCuiaba = [
+      { latitude: -15.5, longitude: -56.2 },
+      { latitude: -15.5, longitude: -56.0 },
+      { latitude: -15.7, longitude: -56.0 },
+      { latitude: -15.7, longitude: -56.2 },
+    ];
+    const cadastrarCuiaba = () =>
+      dataSource.query(`INSERT INTO servico_cidades (uuid, company_uuid, cidade_ibge, cidade, uf, poligonos) VALUES ($1, $2, $3, 'Cuiabá', 'MT', $4::jsonb)`, [
+        id(81),
+        A,
+        String(CUIABA),
+        JSON.stringify([perimetroCuiaba]),
+      ]);
+
+    test("dentro do perímetro: cidade vem do cadastro (ignora a enviada), bairro opcional, coordenadas com 6 casas; avisa quem atende a cidade", async () => {
+      await cadastrarCuiaba();
+      const { uuid } = await criarComMapa.execute(A, cliente(), {
         servicoUuid: SERVICO[CAT],
         descricao: "x",
-        endereco: endereco({ latitude: -15.6014109, longitude: "-56,0978912" }),
+        endereco: { cidadeIbge: SP, latitude: -15.6014109, longitude: "-56,0978912" },
       });
-      expect((await detalhar.execute(A, P.cliente, uuid)).pedido.endereco).toMatchObject({ latitude: -15.601411, longitude: -56.097891 });
-      const { uuid: semLocal } = await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco() });
-      expect((await detalhar.execute(A, P.cliente, semLocal)).pedido.endereco).toMatchObject({ latitude: null, longitude: null });
+      const [p] = await dataSource.query(`SELECT cidade, uf, cidade_ibge, bairro FROM servico_pedidos WHERE uuid = $1`, [uuid]);
+      expect(p).toEqual({ cidade: "Cuiabá", uf: "MT", cidade_ibge: String(CUIABA), bairro: null });
+      expect((await detalhar.execute(A, P.cliente, uuid)).pedido.endereco).toMatchObject({ latitude: -15.601411, longitude: -56.097891, bairro: null });
+      const avisados = (await avisos(uuid)).map((l: any) => l.prestador_uuid);
+      expect(avisados).toEqual([PR.outraCidade]);
     });
 
-    test("só uma das duas, texto inválido ou fora dos limites → 400, sem gravar", async () => {
-      const antes = (await dataSource.query(`SELECT count(*)::int AS n FROM servico_pedidos WHERE company_uuid = $1`, [A]))[0].n;
+    test("fora de todos os perímetros (ou sem nenhum cadastrado) → 400, sem gravar", async () => {
+      const corpo = { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco({ latitude: -10, longitude: -50 }) };
+      expect(await erro(() => criarComMapa.execute(A, cliente(), corpo))).toEqual({ status: 400, message: "O local marcado fica fora da área atendida" });
+      await cadastrarCuiaba();
+      expect(await erro(() => criarComMapa.execute(A, cliente(), corpo))).toEqual({ status: 400, message: "O local marcado fica fora da área atendida" });
+      expect(await dataSource.query(`SELECT 1 FROM servico_pedidos WHERE company_uuid = $1`, [A])).toHaveLength(0);
+    });
+
+    test("sem coordenadas: cidade e bairro continuam obrigatórios; coordenadas nulas no detalhe", async () => {
+      expect(await erro(() => criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: { cidadeIbge: SP } }))).toEqual({
+        status: 400,
+        message: "Informe o bairro",
+      });
+      expect(await erro(() => criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: { bairro: "Centro" } }))).toEqual({
+        status: 400,
+        message: "Cidade inválida",
+      });
+      const { uuid } = await criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco() });
+      expect((await detalhar.execute(A, P.cliente, uuid)).pedido.endereco).toMatchObject({ latitude: null, longitude: null, bairro: "Centro" });
+    });
+
+    test("só uma das duas, texto inválido ou fora dos limites → 400 Localização inválida", async () => {
       for (const coords of [{ latitude: -15.6 }, { longitude: -56.1 }, { latitude: "abc", longitude: 1 }, { latitude: 91, longitude: 0 }, { latitude: 0, longitude: -181 }]) {
-        expect(await erro(() => criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco(coords) }))).toEqual({
+        expect(await erro(() => criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco(coords) }))).toEqual({
           status: 400,
           message: "Localização inválida",
         });
       }
-      expect((await dataSource.query(`SELECT count(*)::int AS n FROM servico_pedidos WHERE company_uuid = $1`, [A]))[0].n).toBe(antes);
     });
   });
 

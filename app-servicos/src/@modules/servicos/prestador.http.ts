@@ -26,7 +26,7 @@ export interface PedidoParaMim {
   titulo: string;
   categoria: string;
   servico: string;
-  bairro: string;
+  bairro: string | null;
   cidade: string;
   quando: string | null;
   criadoEm: string;
@@ -41,7 +41,7 @@ export interface PedidoParaMimDetalhe {
   categoria: string;
   servico: string;
   quando: string | null;
-  bairro: string;
+  bairro: string | null;
   cidade: string;
   uf: string;
   criadoEm: string;

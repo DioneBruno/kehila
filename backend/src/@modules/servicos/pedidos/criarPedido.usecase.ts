@@ -1,5 +1,6 @@
 import { ApiError } from "src/@modules/shared/apiError";
-import { cidadePorIbge } from "../cidades/cidades";
+import { Cidade, cidadePorIbge } from "../cidades/cidades";
+import { Ponto } from "../cidades/perimetro";
 import { PessoaServico } from "../pessoas/pessoas.repository";
 import { PedidosRepository } from "./pedidos.repository";
 
@@ -11,8 +12,16 @@ const opcional = (v: unknown, max: number, mensagem: string): string | null => {
   return t || null;
 };
 
+export const MSG_FORA_DA_AREA = "O local marcado fica fora da área atendida";
+
+export type LocalizadorDeCidade = { execute(companyUuid: string, ponto: Ponto): Promise<Cidade | null> };
+
 export class CriarPedidoUsecase {
-  constructor(private readonly repository: PedidosRepository) {}
+  constructor(
+    private readonly repository: PedidosRepository,
+    /** Acha a cidade atendida cujo perímetro contém o ponto; sem ele, pedido com coordenadas fica fora da área. */
+    private readonly localizarCidade?: LocalizadorDeCidade,
+  ) {}
 
   async execute(companyUuid: string, cliente: PessoaServico, body: any): Promise<{ uuid: string }> {
     const servicoUuid = texto(body?.servicoUuid).toLowerCase();
@@ -24,14 +33,23 @@ export class CriarPedidoUsecase {
     const quando = opcional(body.quando, 60, "Informe o quando em até 60 caracteres");
 
     const e = body.endereco ?? {};
-    const cidade = Number.isInteger(Number(e.cidadeIbge)) && String(e.cidadeIbge).trim() !== "" ? cidadePorIbge(Number(e.cidadeIbge)) : null;
-    if (!cidade) throw new ApiError("Cidade inválida", 400);
-    const bairro = texto(e.bairro);
-    if (!bairro) throw new ApiError("Informe o bairro", 400);
-    if (bairro.length > 80) throw new ApiError("Bairro muito longo", 400);
+    const { latitude, longitude } = coordenadasValidas(e.latitude, e.longitude);
+    // Com o local marcado, a cidade vem do perímetro cadastrado no painel e o bairro é opcional;
+    // sem ele, cidade e bairro são obrigatórios.
+    const comLocal = latitude !== null && longitude !== null;
+    let cidade: Cidade | null;
+    if (comLocal) {
+      cidade = (await this.localizarCidade?.execute(companyUuid, { latitude, longitude })) ?? null;
+      if (!cidade) throw new ApiError(MSG_FORA_DA_AREA, 400);
+    } else {
+      cidade = Number.isInteger(Number(e.cidadeIbge)) && String(e.cidadeIbge).trim() !== "" ? cidadePorIbge(Number(e.cidadeIbge)) : null;
+      if (!cidade) throw new ApiError("Cidade inválida", 400);
+    }
+    const bairro = texto(e.bairro) || null;
+    if (!bairro && !comLocal) throw new ApiError("Informe o bairro", 400);
+    if (bairro && bairro.length > 80) throw new ApiError("Bairro muito longo", 400);
     const cep = texto(e.cep).replace(/\D/g, "");
     if (cep && cep.length !== 8) throw new ApiError("CEP inválido", 400);
-    const { latitude, longitude } = coordenadasValidas(e.latitude, e.longitude);
 
     if (body.arquivosUuids !== undefined && !Array.isArray(body.arquivosUuids)) throw new ApiError(MSG_ARQUIVO, 400);
     const ids: unknown[] = body.arquivosUuids ?? [];
