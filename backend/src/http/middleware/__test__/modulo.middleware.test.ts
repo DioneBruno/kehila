@@ -142,7 +142,7 @@ describe("middlewares de módulo", () => {
     expect(next).toHaveBeenCalledTimes(1);
   });
 
-  test.each([[["igreja"]], [["imoveis"]], [["admin"]], [["igreja", "imoveis"]]])("BI: libera empresa com %j", async (modulos) => {
+  test.each([[["igreja"]], [["imoveis"]], [["servicos"]], [["admin"]], [["igreja", "imoveis"]]])("BI: libera empresa com %j", async (modulos) => {
     const next = jest.fn();
     await new ModuloBiMiddleware(hubCom(modulos)).use({ companyUuid: "c1" }, {}, next);
     expect(next).toHaveBeenCalledTimes(1);

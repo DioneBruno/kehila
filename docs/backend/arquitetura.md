@@ -99,7 +99,7 @@ Mapa de proteção atual:
 
 Todas as rotas de **igreja** (incluindo o portal público de eventos, `/pedidos`, `/cartao-credito` e
 o financeiro) exigem também `ModuloIgrejaMiddleware`; as de imóveis, `ModuloImoveisMiddleware`.
-`/bi` é compartilhado: `ModuloBiMiddleware` aceita empresa com `igreja`, `imoveis` ou `admin`.
+`/bi` é compartilhado: `ModuloBiMiddleware` aceita empresa com `igreja`, `imoveis`, `servicos` ou `admin`.
 Rotas de auth, usuários, empresa e notificações não dependem de módulo; `/admin/empresas` exige `ModuloAdminMiddleware`. `ModuloChave` = `igreja | imoveis | admin` ([módulo admin](modulos/admin.md)).
 
 ### Módulos por empresa
