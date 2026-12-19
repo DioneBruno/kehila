@@ -5,10 +5,12 @@
         <div class="text-h6 col">Local do serviço</div>
         <q-btn flat round dense icon="close" @click="cancelar" />
       </q-card-section>
-      <q-card-section class="q-pt-none text-body2 text-grey-8">Toque no mapa para marcar o local. Você pode arrastar o marcador para ajustar.</q-card-section>
+      <q-card-section class="q-pt-none text-body2 text-grey-8">Arraste o mapa até o pino ficar sobre o local do serviço.</q-card-section>
 
       <div class="col relative-position mapa-area">
         <div ref="elemento" class="absolute-full" />
+        <!-- Pino fixo: a ponta fica exatamente no centro do mapa; o mapa se move por baixo dele. -->
+        <img :src="iconRetinaUrl" alt="" class="mapa-pino" />
         <q-btn
           round
           color="white"
@@ -23,9 +25,9 @@
       </div>
 
       <q-card-section class="row items-center q-gutter-sm">
-        <div class="col text-caption text-grey-8">{{ ponto ? formatarCoordenadas(ponto) : "Nenhum local marcado" }}</div>
+        <div class="col text-caption text-grey-8">{{ centro ? formatarCoordenadas(centro) : "" }}</div>
         <q-btn flat no-caps color="primary" label="Cancelar" @click="cancelar" />
-        <q-btn unelevated no-caps color="primary" label="Confirmar local" :disable="!ponto" @click="confirmar" />
+        <q-btn unelevated no-caps color="primary" label="Confirmar local" :disable="!mapa" @click="confirmar" />
       </q-card-section>
     </q-card>
   </q-dialog>
@@ -36,9 +38,7 @@ import { ref, shallowRef } from "vue";
 import { Notify, useQuasar } from "quasar";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import iconUrl from "leaflet/dist/images/marker-icon.png";
 import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
-import shadowUrl from "leaflet/dist/images/marker-shadow.png";
 import { arredondar, formatarCoordenadas, localizacaoDoAparelho, type Coordenadas } from "src/@modules/servicos/localizacao";
 
 const $q = useQuasar();
@@ -48,56 +48,51 @@ const CENTRO_BRASIL: L.LatLngTuple = [-14.235, -51.9253];
 const ZOOM_BRASIL = 4;
 const ZOOM_PONTO = 17;
 
-const icone = L.icon({ iconUrl, iconRetinaUrl, shadowUrl, iconSize: [25, 41], iconAnchor: [12, 41], shadowSize: [41, 41] });
-
 const aberto = ref(false);
 const localizando = ref(false);
 const elemento = ref<HTMLElement | null>(null);
-const ponto = ref<Coordenadas | null>(null);
+const inicial = ref<Coordenadas | null>(null);
+/** Centro atual do mapa (onde está a ponta do pino), atualizado enquanto o mapa se move. */
+const centro = ref<Coordenadas | null>(null);
 const mapa = shallowRef<L.Map | null>(null);
-const marcador = shallowRef<L.Marker | null>(null);
 let resolver: ((c: Coordenadas | null) => void) | null = null;
 
-/** Abre o mapa no ponto informado (se houver); resolve com o local confirmado ou null se a pessoa desistiu. */
-function abrir(inicial: Coordenadas | null): Promise<Coordenadas | null> {
-  ponto.value = inicial;
+/** Abre o mapa no ponto informado (se houver); resolve com o centro do mapa ao confirmar ou null se a pessoa desistiu. */
+function abrir(ponto: Coordenadas | null): Promise<Coordenadas | null> {
+  inicial.value = ponto;
   aberto.value = true;
   return new Promise((resolve) => {
     resolver = resolve;
   });
 }
 
-function marcar(latlng: L.LatLng) {
-  ponto.value = { latitude: arredondar(latlng.lat), longitude: arredondar(latlng.lng) };
-  if (marcador.value) {
-    marcador.value.setLatLng(latlng);
-    return;
-  }
-  if (!mapa.value) return;
-  const m = L.marker(latlng, { icon: icone, draggable: true }).addTo(mapa.value);
-  m.on("dragend", () => marcar(m.getLatLng()));
-  marcador.value = m;
+function centroDoMapa(m: L.Map): Coordenadas {
+  const c = m.getCenter().wrap();
+  return { latitude: arredondar(c.lat), longitude: arredondar(c.lng) };
 }
 
 function montar() {
   if (!elemento.value) return;
-  const inicial = ponto.value;
-  const m = L.map(elemento.value, { zoomControl: true }).setView(inicial ? [inicial.latitude, inicial.longitude] : CENTRO_BRASIL, inicial ? ZOOM_PONTO : ZOOM_BRASIL);
+  const p = inicial.value;
+  const m = L.map(elemento.value, { zoomControl: true }).setView(p ? [p.latitude, p.longitude] : CENTRO_BRASIL, p ? ZOOM_PONTO : ZOOM_BRASIL);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
   }).addTo(m);
-  m.on("click", (e: L.LeafletMouseEvent) => marcar(e.latlng));
+  m.on("move", () => (centro.value = centroDoMapa(m)));
   mapa.value = m;
-  if (inicial) marcar(L.latLng(inicial.latitude, inicial.longitude));
-  // O diálogo anima a abertura: recalcula o tamanho depois que ele assenta.
-  setTimeout(() => m.invalidateSize(), 50);
+  // O diálogo anima a abertura: recalcula o tamanho depois que ele assenta, mantendo o centro pedido.
+  setTimeout(() => {
+    m.invalidateSize();
+    if (p) m.setView([p.latitude, p.longitude], m.getZoom(), { animate: false });
+    centro.value = centroDoMapa(m);
+  }, 50);
 }
 
 function desmontar() {
   mapa.value?.remove();
   mapa.value = null;
-  marcador.value = null;
+  centro.value = null;
   // Fechou sem confirmar (esc, toque fora): conta como desistência.
   resolver?.(null);
   resolver = null;
@@ -107,9 +102,7 @@ async function irParaMinhaLocalizacao() {
   localizando.value = true;
   try {
     const c = await localizacaoDoAparelho();
-    const latlng = L.latLng(c.latitude, c.longitude);
-    mapa.value?.setView(latlng, ZOOM_PONTO);
-    marcar(latlng);
+    mapa.value?.setView([c.latitude, c.longitude], ZOOM_PONTO);
   } catch (e: any) {
     Notify.create({ type: "negative", message: e?.message || "Não foi possível obter sua localização.", position: "bottom" });
   } finally {
@@ -118,7 +111,8 @@ async function irParaMinhaLocalizacao() {
 }
 
 function confirmar() {
-  resolver?.(ponto.value);
+  if (!mapa.value) return;
+  resolver?.(centroDoMapa(mapa.value));
   resolver = null;
   aberto.value = false;
 }
@@ -143,5 +137,18 @@ defineExpose({ abrir });
 }
 .mapa-botao {
   z-index: 1000;
+}
+/* 25x41 com a ponta no meio da base: a base fica no centro do mapa. */
+.mapa-pino {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 25px;
+  height: 41px;
+  margin-left: -12.5px;
+  margin-top: -41px;
+  z-index: 1000;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
 }
 </style>
