@@ -107,6 +107,7 @@
       </q-step>
 
       <q-step
+        v-if="!pulaDetalhes"
         :name="2"
         :title="pedeTrajeto ? 'Detalhes do pedido' : 'Conte o que você precisa'"
         :icon="aceitaMidia ? 'mic' : 'edit_note'"
@@ -447,6 +448,19 @@
             />
           </template>
 
+          <!-- Sem mídia não há a etapa de detalhes: o texto vem aqui. -->
+          <q-input
+            v-if="pulaDetalhes"
+            v-model="descricao"
+            outlined
+            autogrow
+            stack-label
+            lines="2"
+            type="textarea"
+            :label="rotuloDescricao"
+            maxlength="5000"
+          />
+
           <div>
             <div class="text-subtitle2 q-mb-xs">Quando você precisa?</div>
             <div class="row q-gutter-xs q-mb-sm">
@@ -484,7 +498,7 @@
             color="primary"
             label="Voltar"
             :disable="enviando"
-            @click="passo = 2"
+            @click="passo = passoAntesDoLocal"
           />
         </q-form>
       </q-step>
@@ -615,6 +629,10 @@ watch(pedeTrajeto, (sim) => {
   if (sim) abaLocal.value = "mapa";
 });
 
+/** Serviço sem mídia: a etapa de detalhes some e o pedido vai direto para o local (o texto fica nessa etapa). */
+const pulaDetalhes = computed(() => !aceitaMidia.value);
+const passoAntesDoLocal = computed(() => (pulaDetalhes.value ? 1 : 2));
+
 const rotuloDescricao = computed(() => {
   if (pedeTrajeto.value)
     return "Detalhes (opcional): o que levar, quantas pessoas, observações";
@@ -647,7 +665,7 @@ onMounted(async () => {
   void carregarLimites();
   try {
     categorias.value = await categoriaHttp.listar();
-    // Vindo da vitrine com um serviço escolhido: já começa no passo 2. Uuid oculto/inválido (ou o antigo
+    // Vindo da vitrine com um serviço escolhido: já começa no passo 2 (no 3, se o serviço não aceita mídia). Uuid oculto/inválido (ou o antigo
     // `?categoria=`) fica no passo 1, sem erro.
     const escolhido = route.query.servico;
     if (typeof escolhido === "string") {
@@ -667,7 +685,7 @@ onBeforeUnmount(() => midias.value.forEach(liberarMidia));
 function escolherServico(uuid: string) {
   servicoUuid.value = uuid;
   categoriaAbertaUuid.value = servicoEscolhido.value?.categoriaUuid ?? "";
-  passo.value = 2;
+  passo.value = pulaDetalhes.value ? 3 : 2;
 }
 
 function quantidade(tipo: MidiaPendente["midia"]) {
@@ -714,7 +732,8 @@ function irParaPasso3() {
 }
 
 function voltar() {
-  if (passo.value > 1) passo.value -= 1;
+  if (passo.value === 3) passo.value = passoAntesDoLocal.value;
+  else if (passo.value > 1) passo.value -= 1;
   else void router.back();
 }
 
@@ -829,7 +848,8 @@ async function enviar() {
   }
   // Confere antes de subir qualquer mídia, para não enviar arquivos de um pedido que o backend vai recusar.
   if (!temConteudo()) {
-    passo.value = 2;
+    // Sem a etapa de detalhes, o campo de texto já está nesta etapa.
+    if (!pulaDetalhes.value) passo.value = 2;
     return avisarSemConteudo();
   }
   enviando.value = true;
