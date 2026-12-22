@@ -197,12 +197,12 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
             uuid: t.hidraulica,
             nome: "Hidráulica",
             servicos: [
-              { uuid: t.primeiro, nome: "Zelador" },
-              { uuid: t.caixa, nome: "Caixa d'água" },
-              { uuid: t.vazamento, nome: "Vazamento" },
+              { uuid: t.primeiro, nome: "Zelador", pedeTrajeto: false, aceitaMidia: true },
+              { uuid: t.caixa, nome: "Caixa d'água", pedeTrajeto: false, aceitaMidia: true },
+              { uuid: t.vazamento, nome: "Vazamento", pedeTrajeto: false, aceitaMidia: true },
             ],
           },
-          { uuid: t.eletrica, nome: "Elétrica", servicos: [{ uuid: t.tomada, nome: "Tomada" }] },
+          { uuid: t.eletrica, nome: "Elétrica", servicos: [{ uuid: t.tomada, nome: "Tomada", pedeTrajeto: false, aceitaMidia: true }] },
         ],
       },
     ]);
@@ -225,10 +225,10 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
       ["Elétrica", 1, true],
     ]);
     expect(casa.grupos[0].servicos).toEqual([
-      { uuid: t.primeiro, nome: "Zelador", ordem: -5, ativo: true },
-      { uuid: t.caixa, nome: "Caixa d'água", ordem: 0, ativo: true },
-      { uuid: t.desligado, nome: "Desligado", ordem: 0, ativo: false },
-      { uuid: t.vazamento, nome: "Vazamento", ordem: 0, ativo: true },
+      { uuid: t.primeiro, nome: "Zelador", ordem: -5, ativo: true, pedeTrajeto: false, aceitaMidia: true },
+      { uuid: t.caixa, nome: "Caixa d'água", ordem: 0, ativo: true, pedeTrajeto: false, aceitaMidia: true },
+      { uuid: t.desligado, nome: "Desligado", ordem: 0, ativo: false, pedeTrajeto: false, aceitaMidia: true },
+      { uuid: t.vazamento, nome: "Vazamento", ordem: 0, ativo: true, pedeTrajeto: false, aceitaMidia: true },
     ]);
     expect(await painel.execute(B)).toEqual([expect.objectContaining({ nome: "Da B", grupos: [] })]);
   });
@@ -289,6 +289,8 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
       nome: "Tomada",
       ordem: 2,
       ativo: true,
+      pedeTrajeto: false,
+      aceitaMidia: true,
       ligados: 0,
     });
     expect(await erro(() => incluirServico.execute({ companyUuid: A, grupoUuid, nome: "tomada" }))).toEqual({
@@ -314,6 +316,33 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
       message: "Já existe um serviço com este nome",
     });
     expect(await erro(() => alterarServico.execute({ companyUuid: B, uuid, nome: "X" }))).toEqual({ status: 404, message: "Serviço não encontrado" });
+  });
+
+  test("serviço: parâmetros de trajeto e mídia ao incluir, alterar (parcial) e na árvore pública", async () => {
+    const { grupoUuid } = await criarArvore(A, { servicos: 0 });
+    const mudanca = await incluirServico.execute({ companyUuid: A, grupoUuid, nome: "Mudança", pedeTrajeto: true });
+    expect(mudanca).toMatchObject({ pedeTrajeto: true, aceitaMidia: true });
+    const passageiro = (await incluirServico.execute({ companyUuid: A, grupoUuid, nome: "Passageiro", pedeTrajeto: true, aceitaMidia: false })).uuid;
+    for (const corpo of [{ pedeTrajeto: "sim" }, { aceitaMidia: 1 }]) {
+      expect(await erro(() => incluirServico.execute({ companyUuid: A, grupoUuid, nome: "X", ...corpo }))).toEqual({
+        status: 400,
+        message: expect.stringMatching(/deve ser verdadeiro ou falso/),
+      });
+      expect(await erro(() => alterarServico.execute({ companyUuid: A, uuid: passageiro, ...corpo }))).toMatchObject({ status: 400 });
+    }
+    // Alterar só o nome mantém os parâmetros; alterar um parâmetro mantém o outro.
+    await alterarServico.execute({ companyUuid: A, uuid: passageiro, nome: "Transporte de passageiro" });
+    await alterarServico.execute({ companyUuid: A, uuid: mudanca.uuid, aceitaMidia: false });
+    const linhas = await dataSource.query(`SELECT nome, pede_trajeto, aceita_midia FROM servico_servicos WHERE grupo_uuid = $1 ORDER BY nome`, [
+      grupoUuid,
+    ]);
+    expect(linhas).toEqual([
+      { nome: "Mudança", pede_trajeto: true, aceita_midia: false },
+      { nome: "Transporte de passageiro", pede_trajeto: true, aceita_midia: false },
+    ]);
+    const servicos = (await publica.execute(A)).flatMap((c) => c.grupos.flatMap((g) => g.servicos));
+    expect(servicos).toContainEqual({ uuid: passageiro, nome: "Transporte de passageiro", pedeTrajeto: true, aceitaMidia: false });
+    expect(await repo.servicoVisivel(A, passageiro)).toMatchObject({ pedeTrajeto: true, aceitaMidia: false });
   });
 
   test("exclusões: categoria com grupo e grupo com serviço são recusados; vazios são excluídos", async () => {
@@ -405,7 +434,7 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
   describe("consultas de visibilidade", () => {
     test("servicoVisivel e contarVisiveis só consideram serviço, grupo e categoria ativos da empresa", async () => {
       const t = await montarArvore();
-      expect(await repo.servicoVisivel(A, t.vazamento)).toEqual({ nome: "Vazamento", categoriaUuid: t.casa });
+      expect(await repo.servicoVisivel(A, t.vazamento)).toEqual({ nome: "Vazamento", categoriaUuid: t.casa, pedeTrajeto: false, aceitaMidia: true });
       for (const uuid of [t.desligado, t.noOculto, t.daInativa, randomUUID()]) expect(await repo.servicoVisivel(A, uuid)).toBeNull();
       expect(await repo.servicoVisivel(B, t.vazamento)).toBeNull();
       expect(await repo.contarVisiveis(A, [t.vazamento, t.vazamento, t.tomada, t.desligado, t.noOculto, t.daInativa])).toBe(2);

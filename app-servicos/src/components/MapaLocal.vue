@@ -2,10 +2,10 @@
   <q-dialog v-model="aberto" :maximized="$q.screen.lt.sm" @show="montar" @hide="desmontar">
     <q-card class="column no-wrap mapa-card">
       <q-card-section class="row items-center q-pb-sm">
-        <div class="text-h6 col">Local do serviço</div>
+        <div class="text-h6 col">{{ titulo }}</div>
         <q-btn flat round dense icon="close" @click="cancelar" />
       </q-card-section>
-      <q-card-section class="q-pt-none text-body2 text-grey-8">Arraste o mapa até o pino ficar sobre o local do serviço.</q-card-section>
+      <q-card-section class="q-pt-none text-body2 text-grey-8">Arraste o mapa até o pino ficar sobre o {{ titulo.toLowerCase() }}.</q-card-section>
 
       <div class="col relative-position mapa-area">
         <div ref="elemento" class="absolute-full" />
@@ -49,6 +49,7 @@ const ZOOM_BRASIL = 4;
 const ZOOM_PONTO = 17;
 
 const aberto = ref(false);
+const titulo = ref("Local do serviço");
 const localizando = ref(false);
 const elemento = ref<HTMLElement | null>(null);
 const inicial = ref<Coordenadas | null>(null);
@@ -58,8 +59,9 @@ const mapa = shallowRef<L.Map | null>(null);
 let resolver: ((c: Coordenadas | null) => void) | null = null;
 
 /** Abre o mapa no ponto informado (se houver); resolve com o centro do mapa ao confirmar ou null se a pessoa desistiu. */
-function abrir(ponto: Coordenadas | null): Promise<Coordenadas | null> {
+function abrir(ponto: Coordenadas | null, rotulo = "Local do serviço"): Promise<Coordenadas | null> {
   inicial.value = ponto;
+  titulo.value = rotulo;
   aberto.value = true;
   return new Promise((resolve) => {
     resolver = resolve;

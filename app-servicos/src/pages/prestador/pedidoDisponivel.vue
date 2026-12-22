@@ -13,7 +13,8 @@
           <div class="text-subtitle1 text-weight-bold">{{ pedido.titulo }}</div>
           <div class="text-caption text-grey-7">{{ pedido.categoria }} › {{ pedido.servico }} · pedido em {{ formatarData(pedido.criadoEm) }}</div>
           <div v-if="pedido.quando" class="q-mt-sm"><q-icon name="schedule" class="q-mr-xs" />{{ pedido.quando }}</div>
-          <div class="q-mt-xs"><q-icon name="place" class="q-mr-xs" />{{ [pedido.bairro, `${pedido.cidade} - ${pedido.uf}`].filter(Boolean).join(", ") }}</div>
+          <div class="q-mt-xs"><q-icon name="place" class="q-mr-xs" />{{ pedido.trajeto ? "Partida: " : "" }}{{ [pedido.bairro, `${pedido.cidade} - ${pedido.uf}`].filter(Boolean).join(", ") }}</div>
+          <trajeto-pedido v-if="pedido.trajeto" :trajeto="pedido.trajeto" class="q-mt-xs" />
           <div v-if="pedido.descricao" class="q-mt-md" style="white-space: pre-wrap">{{ pedido.descricao }}</div>
         </q-card-section>
 
@@ -43,6 +44,7 @@ import { Notify } from "quasar";
 import { useRouter } from "vue-router";
 import MidiaArquivo from "components/MidiaArquivo.vue";
 import PlayerAudio from "components/PlayerAudio.vue";
+import TrajetoPedido from "components/TrajetoPedido.vue";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { formatarData } from "src/@modules/servicos/formatar";
 import { mensagemDoErro, prestadorHttp } from "src/@modules/servicos/prestador.http";

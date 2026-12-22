@@ -2,7 +2,8 @@ import { ApiError } from "src/@modules/shared/apiError";
 import { Cidade, cidadePorIbge } from "../cidades/cidades";
 import { Ponto } from "../cidades/perimetro";
 import { PessoaServico } from "../pessoas/pessoas.repository";
-import { PedidosRepository } from "./pedidos.repository";
+import { distanciaKm } from "../shared/distancia";
+import { PedidosRepository, TrajetoPedido } from "./pedidos.repository";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -13,6 +14,11 @@ const opcional = (v: unknown, max: number, mensagem: string): string | null => {
 };
 
 export const MSG_FORA_DA_AREA = "O local marcado fica fora da área atendida";
+export const MSG_FORA_DA_AREA_PARTIDA = "O local de partida fica fora da área atendida";
+export const MSG_SEM_PARTIDA = "Marque o local de partida no mapa";
+export const MSG_SEM_CHEGADA = "Marque o local de chegada no mapa";
+export const MSG_SEM_MIDIA = "Este serviço não aceita áudio, fotos ou vídeos";
+export const MSG_SEM_DESCRICAO = "Descreva o que você precisa";
 
 export type LocalizadorDeCidade = { execute(companyUuid: string, ponto: Ponto): Promise<Cidade | null> };
 
@@ -37,10 +43,12 @@ export class CriarPedidoUsecase {
     // Com o local marcado, a cidade vem do perímetro cadastrado no painel e o bairro é opcional;
     // sem ele, cidade e bairro são obrigatórios.
     const comLocal = latitude !== null && longitude !== null;
+    // Com trajeto, o local do pedido é a partida: marcado no mapa, dentro da área (a cidade dele decide quem é avisado).
+    if (servico.pedeTrajeto && !comLocal) throw new ApiError(MSG_SEM_PARTIDA, 400);
     let cidade: Cidade | null;
     if (comLocal) {
       cidade = (await this.localizarCidade?.execute(companyUuid, { latitude, longitude })) ?? null;
-      if (!cidade) throw new ApiError(MSG_FORA_DA_AREA, 400);
+      if (!cidade) throw new ApiError(servico.pedeTrajeto ? MSG_FORA_DA_AREA_PARTIDA : MSG_FORA_DA_AREA, 400);
     } else {
       cidade = Number.isInteger(Number(e.cidadeIbge)) && String(e.cidadeIbge).trim() !== "" ? cidadePorIbge(Number(e.cidadeIbge)) : null;
       if (!cidade) throw new ApiError("Cidade inválida", 400);
@@ -55,8 +63,27 @@ export class CriarPedidoUsecase {
     const ids: unknown[] = body.arquivosUuids ?? [];
     if (ids.some((id) => typeof id !== "string" || !UUID.test(id))) throw new ApiError(MSG_ARQUIVO, 400);
     const arquivosUuids = [...new Set((ids as string[]).map((id) => id.toLowerCase()))];
+    if (!servico.aceitaMidia && arquivosUuids.length) throw new ApiError(MSG_SEM_MIDIA, 400);
 
-    if (!descricao && !arquivosUuids.length) throw new ApiError("Conte o que precisa por texto, áudio ou foto", 400);
+    // Chegada só em serviço com trajeto (num serviço sem trajeto, o que vier é ignorado); pode ficar fora da área.
+    let trajeto: TrajetoPedido | null = null;
+    if (servico.pedeTrajeto) {
+      const d = body.destino ?? {};
+      const destino = coordenadasValidas(d.latitude, d.longitude);
+      if (destino.latitude === null || destino.longitude === null) throw new ApiError(MSG_SEM_CHEGADA, 400);
+      const ponto = { latitude: destino.latitude, longitude: destino.longitude };
+      const cidadeDestino = (await this.localizarCidade?.execute(companyUuid, ponto)) ?? null;
+      trajeto = {
+        destino: { ...ponto, cidade: cidadeDestino?.nome ?? null, uf: cidadeDestino?.uf ?? null },
+        distanciaKm: distanciaKm({ latitude: latitude!, longitude: longitude! }, ponto),
+      };
+    }
+
+    // O trajeto já diz o que é o pedido; sem ele, precisa de texto (ou de mídia, se o serviço aceita).
+    if (!trajeto && !descricao) {
+      if (!servico.aceitaMidia) throw new ApiError(MSG_SEM_DESCRICAO, 400);
+      if (!arquivosUuids.length) throw new ApiError("Conte o que precisa por texto, áudio ou foto", 400);
+    }
 
     const uuid = await this.repository.criar({
       companyUuid,
@@ -79,6 +106,7 @@ export class CriarPedidoUsecase {
         longitude,
       },
       arquivosUuids,
+      trajeto,
     });
     return { uuid };
   }

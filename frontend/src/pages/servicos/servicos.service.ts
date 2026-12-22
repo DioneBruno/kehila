@@ -7,6 +7,7 @@ import type {
   CategoriaNo,
   ItemInput,
   ResultadoCatalogo,
+  ServicoInput,
 } from "src/@modules/servicos/categoria.http";
 import type { CidadeAtendidaInput, CidadeHttp } from "src/@modules/servicos/cidade.http";
 import type { OcorrenciaHttp, OcorrenciaStatus } from "src/@modules/servicos/ocorrencia.http";
@@ -203,7 +204,7 @@ export class ServicosService {
   }
 
   // Serviços (dentro do grupo)
-  async salvarServico(uuid: string | null, grupoUuid: string, input: ItemInput) {
+  async salvarServico(uuid: string | null, grupoUuid: string, input: ServicoInput) {
     if (uuid) return (await this.executar(() => this.$categoriaHttp.alterarServico(uuid, input), "Serviço salvo")) !== null;
     const r = await this.executar(() => this.$categoriaHttp.incluirServico(grupoUuid, input));
     if (!r) return false;

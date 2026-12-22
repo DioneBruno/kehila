@@ -35,6 +35,10 @@ function camposItem(body: any) {
   return { nome: body?.nome, ordem: body?.ordem, ativo: body?.ativo };
 }
 
+function camposServico(body: any) {
+  return { ...camposItem(body), pedeTrajeto: body?.pedeTrajeto, aceitaMidia: body?.aceitaMidia };
+}
+
 function camposPlano(body: any) {
   return {
     nome: body?.nome,
@@ -123,13 +127,13 @@ export class PainelCadastrosController {
 
   @Post("servicos")
   async novoServico(@Req() req: Request | any, @Body() body: any, @Res() res: Response) {
-    const data = await this.incluirServico.execute({ companyUuid: req.companyUuid, grupoUuid: body?.grupoUuid, ...camposItem(body) });
+    const data = await this.incluirServico.execute({ companyUuid: req.companyUuid, grupoUuid: body?.grupoUuid, ...camposServico(body) });
     return res.status(201).json({ success: true, data });
   }
 
   @Patch("servicos/:uuid")
   async editarServico(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
-    await this.alterarServico.execute({ companyUuid: req.companyUuid, uuid, ...camposItem(body) });
+    await this.alterarServico.execute({ companyUuid: req.companyUuid, uuid, ...camposServico(body) });
     return res.status(200).json({ success: true });
   }
 

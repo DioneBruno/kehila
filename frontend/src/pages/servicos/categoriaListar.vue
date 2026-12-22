@@ -166,6 +166,12 @@
                     <q-item-label :class="{ 'text-grey-6': !s.ativo }">
                       {{ s.nome }}
                       <q-badge v-if="!s.ativo" color="grey-6" label="Inativo" class="q-ml-xs" />
+                      <q-badge v-if="s.pedeTrajeto" color="indigo-5" label="Trajeto" class="q-ml-xs">
+                        <q-tooltip>Pede partida, chegada e calcula os km</q-tooltip>
+                      </q-badge>
+                      <q-badge v-if="!s.aceitaMidia" color="orange-7" label="Sem mídia" class="q-ml-xs">
+                        <q-tooltip>O pedido não aceita áudio, fotos ou vídeos</q-tooltip>
+                      </q-badge>
                     </q-item-label>
                   </q-item-section>
                   <q-item-section side>
@@ -285,6 +291,21 @@
             />
             <q-input v-model.number="item.ordem" label="Ordem" type="number" filled />
             <q-toggle v-model="item.ativo" label="Ativo" />
+            <template v-if="item.tipo === 'servico'">
+              <q-separator />
+              <div class="text-subtitle2">No pedido do cliente</div>
+              <div>
+                <q-toggle v-model="item.pedeTrajeto" label="Pede trajeto (partida e chegada)" />
+                <div class="text-caption text-grey-7 q-pl-xl">
+                  O cliente marca no mapa os locais de partida e de chegada e o pedido mostra a distância em km (linha reta).
+                  Use em transportes de passageiro, mudança ou mercadoria.
+                </div>
+              </div>
+              <div>
+                <q-toggle v-model="item.aceitaMidia" label="Aceita áudio, fotos e vídeos" />
+                <div class="text-caption text-grey-7 q-pl-xl">Desligado, o cliente só descreve por texto.</div>
+              </div>
+            </template>
           </q-card-section>
           <q-card-actions align="right">
             <q-btn flat no-caps label="Cancelar" color="grey-7" @click="item.aberto = false" />
@@ -313,6 +334,9 @@ type ItemForm = {
   nome: string;
   ordem: number;
   ativo: boolean;
+  /** Só para serviço. */
+  pedeTrajeto: boolean;
+  aceitaMidia: boolean;
 };
 
 function plural(n: number, um: string, varios: string) {
@@ -358,6 +382,8 @@ export default defineComponent({
       nome: "",
       ordem: 0,
       ativo: true,
+      pedeTrajeto: false,
+      aceitaMidia: true,
     });
 
     async function carregar() {
@@ -461,6 +487,8 @@ export default defineComponent({
         nome: atual?.nome ?? "",
         ordem: atual?.ordem ?? irmaos(tipo, pai),
         ativo: atual?.ativo ?? true,
+        pedeTrajeto: atual && "pedeTrajeto" in atual ? atual.pedeTrajeto : false,
+        aceitaMidia: atual && "aceitaMidia" in atual ? atual.aceitaMidia : true,
       } satisfies ItemForm);
     }
 
@@ -486,7 +514,7 @@ export default defineComponent({
       const ok =
         tipo === "grupo"
           ? await $service.salvarGrupo(editando, pai, input)
-          : await $service.salvarServico(editando, pai, input);
+          : await $service.salvarServico(editando, pai, { ...input, pedeTrajeto: item.pedeTrajeto, aceitaMidia: item.aceitaMidia });
       if (!ok) return;
       item.aberto = false;
       // Mostra o que acabou de ser incluído: abre a categoria do grupo/serviço.

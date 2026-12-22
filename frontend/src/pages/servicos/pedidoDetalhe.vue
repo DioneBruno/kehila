@@ -22,11 +22,23 @@
             <div class="q-mb-sm" style="white-space: pre-wrap">{{ pedido.descricao ?? "-" }}</div>
             <div class="text-caption text-grey-7">Quando</div>
             <div class="q-mb-sm">{{ pedido.quando ?? "-" }}</div>
-            <div class="text-caption text-grey-7">Endereço</div>
+            <div class="text-caption text-grey-7">{{ pedido.trajeto ? "Partida" : "Endereço" }}</div>
             <div>{{ enderecoEmLinha }}</div>
             <a v-if="linkMapa" :href="linkMapa" target="_blank" rel="noopener" class="text-primary">
               <q-icon name="map" class="q-mr-xs" />{{ pedido.endereco.latitude }}, {{ pedido.endereco.longitude }} (ver no mapa)
             </a>
+            <template v-if="pedido.trajeto">
+              <div class="text-caption text-grey-7 q-mt-sm">Chegada</div>
+              <div>{{ pedido.trajeto.destino.cidade ? `${pedido.trajeto.destino.cidade}/${pedido.trajeto.destino.uf}` : "Fora das cidades atendidas" }}</div>
+              <a v-if="linkChegada" :href="linkChegada" target="_blank" rel="noopener" class="text-primary">
+                <q-icon name="map" class="q-mr-xs" />{{ pedido.trajeto.destino.latitude }}, {{ pedido.trajeto.destino.longitude }} (ver no mapa)
+              </a>
+              <div class="text-caption text-grey-7 q-mt-sm">Distância (linha reta)</div>
+              <div>{{ formatarKm(pedido.trajeto.distanciaKm) }}</div>
+              <a v-if="linkRota" :href="linkRota" target="_blank" rel="noopener" class="text-primary">
+                <q-icon name="directions" class="q-mr-xs" />Ver rota no mapa
+              </a>
+            </template>
           </q-card-section>
         </q-card>
       </div>
@@ -122,13 +134,28 @@ export default defineComponent({
       return `https://www.google.com/maps/search/?api=1&query=${e.latitude},${e.longitude}`;
     });
 
+    const linkChegada = computed(() => {
+      const d = pedido.value?.trajeto?.destino;
+      if (!d || d.latitude === null || d.longitude === null) return null;
+      return `https://www.google.com/maps/search/?api=1&query=${d.latitude},${d.longitude}`;
+    });
+
+    const linkRota = computed(() => {
+      const e = pedido.value?.endereco;
+      const d = pedido.value?.trajeto?.destino;
+      if (!e || !d || e.latitude === null || d.latitude === null) return null;
+      return `https://www.google.com/maps/dir/?api=1&origin=${e.latitude},${e.longitude}&destination=${d.latitude},${d.longitude}`;
+    });
+
+    const formatarKm = (km: number) => `${km.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
+
     onMounted(async () => {
       pedido.value = await $service.buscarPedido($route.params.uuid as string);
       const lista = await $service.urlsDeArquivos((pedido.value?.arquivos ?? []).map((a) => a.uuid));
       urls.value = Object.fromEntries(lista.map((u) => [u.uuid, u.url]));
     });
 
-    return { pedido, midias, enderecoEmLinha, linkMapa, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
+    return { pedido, midias, enderecoEmLinha, linkMapa, linkChegada, linkRota, formatarKm, PEDIDO_STATUS, corDe, labelDe, formatarDataHora, formatarTelefone };
   },
 });
 </script>

@@ -108,8 +108,8 @@
 
       <q-step
         :name="2"
-        title="Conte o que você precisa"
-        icon="mic"
+        :title="pedeTrajeto ? 'Detalhes do pedido' : 'Conte o que você precisa'"
+        :icon="aceitaMidia ? 'mic' : 'edit_note'"
         :done="passo > 2"
       >
         <div class="column q-gutter-y-md">
@@ -120,11 +120,11 @@
             stack-label
             lines="3"
             type="textarea"
-            label="Descreva o serviço (opcional se enviar áudio ou foto)"
+            :label="rotuloDescricao"
             maxlength="5000"
           />
 
-          <div>
+          <div v-if="aceitaMidia">
             <div class="text-subtitle2 q-mb-xs">Áudio</div>
             <gravador-audio
               v-if="limites"
@@ -141,7 +141,7 @@
             </div>
           </div>
 
-          <div>
+          <div v-if="aceitaMidia">
             <div class="text-subtitle2 q-mb-xs">Fotos e vídeos</div>
             <captura-midia
               :limites="limites"
@@ -161,7 +161,7 @@
           </div>
 
           <div
-            v-if="!limites && !carregandoLimites"
+            v-if="aceitaMidia && !limites && !carregandoLimites"
             class="text-negative text-caption"
           >
             Não foi possível carregar as regras de envio de arquivos.
@@ -176,7 +176,7 @@
           </div>
 
           <q-list
-            v-if="midias.length"
+            v-if="aceitaMidia && midias.length"
             bordered
             separator
             class="bg-white rounded-borders"
@@ -246,9 +246,14 @@
         </q-stepper-navigation>
       </q-step>
 
-      <q-step :name="3" title="Onde e quando" icon="place">
+      <q-step
+        :name="3"
+        :title="pedeTrajeto ? 'Trajeto e quando' : 'Onde e quando'"
+        :icon="pedeTrajeto ? 'route' : 'place'"
+      >
         <q-form class="column q-gutter-y-md" @submit.prevent="enviar">
           <q-tabs
+            v-if="!pedeTrajeto"
             v-model="abaLocal"
             no-caps
             inline-label
@@ -261,7 +266,11 @@
             <q-tab name="endereco" icon="home" label="Endereço" />
           </q-tabs>
 
-          <div v-if="abaLocal === 'mapa'">
+          <div v-if="abaLocal === 'mapa' || pedeTrajeto">
+            <div v-if="pedeTrajeto" class="text-subtitle2 q-mb-xs">
+              <q-icon name="trip_origin" color="primary" class="q-mr-xs" />Local
+              de partida
+            </div>
             <div class="text-caption text-grey-7 q-mb-sm">
               Use sua localização ou marque o ponto no mapa. Só quem você
               contratar vê o ponto exato.
@@ -336,11 +345,67 @@
                 />Cidade: {{ cidadeDoLocal.nome }} - {{ cidadeDoLocal.uf }}
               </template>
               <div v-else-if="cidadeDoLocal === null" class="text-negative">
-                <q-icon name="error_outline" class="q-mr-xs" />O local marcado
-                fica fora da área atendida. Ajuste o ponto ou use a aba
-                Endereço.
+                <q-icon name="error_outline" class="q-mr-xs" />
+                <template v-if="pedeTrajeto"
+                  >O local de partida fica fora da área atendida. Ajuste o
+                  ponto.</template
+                >
+                <template v-else
+                  >O local marcado fica fora da área atendida. Ajuste o ponto
+                  ou use a aba Endereço.</template
+                >
               </div>
             </div>
+          </div>
+
+          <div v-if="pedeTrajeto">
+            <div class="text-subtitle2 q-mb-xs">
+              <q-icon name="flag" color="primary" class="q-mr-xs" />Local de
+              chegada
+            </div>
+            <div class="column q-gutter-y-sm q-mb-sm">
+              <q-btn
+                unelevated
+                no-caps
+                color="primary"
+                icon="map"
+                :label="destino ? 'Ajustar no mapa' : 'Informar no mapa'"
+                class="botao-grande"
+                @click="abrirMapaChegada"
+              />
+              <q-btn
+                outline
+                no-caps
+                color="primary"
+                icon="my_location"
+                label="Minha localização"
+                class="botao-grande"
+                :loading="localizandoChegada"
+                @click="usarMinhaLocalizacaoNaChegada"
+              />
+            </div>
+            <div v-if="destino" class="row items-center">
+              <q-icon name="check_circle" color="positive" class="q-mr-xs" />
+              <span class="col">Chegada marcada</span>
+              <q-btn
+                flat
+                dense
+                no-caps
+                color="grey-8"
+                icon="close"
+                label="Limpar"
+                @click="destino = null"
+              />
+            </div>
+            <q-banner
+              v-if="distancia !== null"
+              dense
+              rounded
+              class="bg-blue-1 text-primary q-mt-sm"
+            >
+              <template #avatar><q-icon name="route" /></template>
+              Distância: <b>{{ formatarKm(distancia) }}</b> (em linha reta)
+            </q-banner>
           </div>
 
           <template v-else>
@@ -452,6 +517,8 @@ import type { Cidade } from "src/@modules/servicos/cidade.http";
 import { formatarSegundos, liberarMidia } from "src/@modules/servicos/midia";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import {
+  distanciaKm,
+  formatarKm,
   latitudeValida,
   lerCoordenada,
   localizacaoDoAparelho,
@@ -521,10 +588,38 @@ const servicoEscolhido = computed(() => {
     for (const g of c.grupos) {
       const sv = g.servicos.find((x) => x.uuid === servicoUuid.value);
       if (sv)
-        return { categoriaUuid: c.uuid, caminho: `${c.nome} › ${sv.nome}` };
+        return {
+          categoriaUuid: c.uuid,
+          caminho: `${c.nome} › ${sv.nome}`,
+          pedeTrajeto: sv.pedeTrajeto,
+          aceitaMidia: sv.aceitaMidia,
+        };
     }
   }
   return null;
+});
+
+/** Parâmetros do serviço escolhido (cadastrados no painel). */
+const pedeTrajeto = computed(() => !!servicoEscolhido.value?.pedeTrajeto);
+const aceitaMidia = computed(() => servicoEscolhido.value?.aceitaMidia ?? true);
+/** Chegada (só em serviço com trajeto); a partida é o local marcado no mapa. */
+const destino = ref<Coordenadas | null>(null);
+const localizandoChegada = ref(false);
+const distancia = computed(() =>
+  coordenadas.value && destino.value
+    ? distanciaKm(coordenadas.value, destino.value)
+    : null,
+);
+// Trajeto só se marca no mapa: sem a aba Endereço.
+watch(pedeTrajeto, (sim) => {
+  if (sim) abaLocal.value = "mapa";
+});
+
+const rotuloDescricao = computed(() => {
+  if (pedeTrajeto.value)
+    return "Detalhes (opcional): o que levar, quantas pessoas, observações";
+  if (!aceitaMidia.value) return "Descreva o serviço";
+  return "Descreva o serviço (opcional se enviar áudio ou foto)";
 });
 
 // Endereço pré-preenchido com o do perfil.
@@ -594,17 +689,21 @@ function rotuloMidia(m: MidiaPendente) {
   return `${m.midia === "video" ? "Vídeo" : "Áudio"}${duracao}`;
 }
 
+/** Mídias que vão no pedido: nenhuma se o serviço não aceita (podem ter ficado de outro serviço escolhido antes). */
+function midiasDoPedido() {
+  return aceitaMidia.value ? midias.value : [];
+}
+
+// Mesmas regras do backend: o trajeto basta; sem mídia, só o texto conta.
 function temConteudo() {
-  return (
-    !!descricao.value.trim() ||
-    midias.value.some((m) => m.midia === "foto" || m.midia === "audio")
-  );
+  if (pedeTrajeto.value || descricao.value.trim()) return true;
+  return midiasDoPedido().some((m) => m.midia === "foto" || m.midia === "audio");
 }
 
 function avisarSemConteudo() {
   Notify.create({
     type: "warning",
-    message: MSG_SEM_CONTEUDO,
+    message: aceitaMidia.value ? MSG_SEM_CONTEUDO : "Descreva o que você precisa",
     position: "bottom",
   });
 }
@@ -649,8 +748,35 @@ function limparLocal() {
 }
 
 async function abrirMapa() {
-  const escolhido = await mapa.value?.abrir(coordenadasDoForm());
+  const escolhido = await mapa.value?.abrir(
+    coordenadasDoForm(),
+    pedeTrajeto.value ? "Local de partida" : "Local do serviço",
+  );
   if (escolhido) aplicarLocal(escolhido);
+}
+
+async function abrirMapaChegada() {
+  // Sem chegada ainda, o mapa abre na partida (costuma ficar perto).
+  const escolhido = await mapa.value?.abrir(
+    destino.value ?? coordenadasDoForm(),
+    "Local de chegada",
+  );
+  if (escolhido) destino.value = escolhido;
+}
+
+async function usarMinhaLocalizacaoNaChegada() {
+  localizandoChegada.value = true;
+  try {
+    destino.value = await localizacaoDoAparelho();
+  } catch (e: any) {
+    Notify.create({
+      type: "negative",
+      message: e?.message || "Não foi possível obter sua localização.",
+      position: "bottom",
+    });
+  } finally {
+    localizandoChegada.value = false;
+  }
 }
 
 async function usarMinhaLocalizacao() {
@@ -670,11 +796,22 @@ async function usarMinhaLocalizacao() {
 
 async function enviar() {
   if (!servicoUuid.value) return;
-  const local = abaLocal.value === "mapa" ? coordenadasDoForm() : null;
-  if (abaLocal.value === "mapa" && !local) {
+  const noMapa = abaLocal.value === "mapa" || pedeTrajeto.value;
+  const local = noMapa ? coordenadasDoForm() : null;
+  if (noMapa && !local) {
     Notify.create({
       type: "warning",
-      message: "Use sua localização, marque no mapa ou informe o endereço.",
+      message: pedeTrajeto.value
+        ? "Marque o local de partida."
+        : "Use sua localização, marque no mapa ou informe o endereço.",
+      position: "bottom",
+    });
+    return;
+  }
+  if (pedeTrajeto.value && !destino.value) {
+    Notify.create({
+      type: "warning",
+      message: "Marque o local de chegada.",
       position: "bottom",
     });
     return;
@@ -683,7 +820,9 @@ async function enviar() {
   if (local && cidadeDoLocal.value === null) {
     Notify.create({
       type: "negative",
-      message: "O local marcado fica fora da área atendida.",
+      message: pedeTrajeto.value
+        ? "O local de partida fica fora da área atendida."
+        : "O local marcado fica fora da área atendida.",
       position: "bottom",
     });
     return;
@@ -696,7 +835,8 @@ async function enviar() {
   enviando.value = true;
   try {
     // Os arquivos vão antes: o pedido leva só os uuids já confirmados. Quem já foi enviado não é reenviado numa nova tentativa.
-    for (const m of midias.value) {
+    const paraEnviar = midiasDoPedido();
+    for (const m of paraEnviar) {
       if (m.estado === "enviado") continue;
       m.estado = "enviando";
       m.erro = undefined;
@@ -730,7 +870,10 @@ async function enviar() {
           ? { complemento: endereco.complemento.trim() }
           : {}),
       },
-      arquivosUuids: midias.value.map((m) => m.uuid as string),
+      ...(pedeTrajeto.value && destino.value
+        ? { destino: destino.value }
+        : {}),
+      arquivosUuids: paraEnviar.map((m) => m.uuid as string),
     });
     Notify.create({
       type: "positive",

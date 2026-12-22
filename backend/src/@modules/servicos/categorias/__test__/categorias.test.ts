@@ -264,7 +264,11 @@ describe("categorias (painel)", () => {
       await incluir.execute({ companyUuid: A, nome: "Sem serviço" });
       const servicos = await criarServicosNasCategorias([publica.uuid, oculta.uuid, soIcone.uuid]);
       const ramo = (categoriaUuid: string) => [
-        { uuid: expect.any(String), nome: "Grupo", servicos: [{ uuid: servicos[categoriaUuid], nome: "Servico" }] },
+        {
+          uuid: expect.any(String),
+          nome: "Grupo",
+          servicos: [{ uuid: servicos[categoriaUuid], nome: "Servico", pedeTrajeto: false, aceitaMidia: true }],
+        },
       ];
       expect(await config.categoriasPublicas(A)).toEqual([
         {

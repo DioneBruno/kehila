@@ -9,13 +9,18 @@ import {
   CategoriaPublicaNo,
   ItemDados,
   MSG_GRUPO_NAO_ENCONTRADO,
+  PARAMETROS_PADRAO,
+  ParametrosServico,
+  ServicoDados,
   MSG_SERVICO_NAO_ENCONTRADO,
 } from "./arvore.repository";
 
 export type ItemInput = { companyUuid: string; nome?: unknown; ordem?: unknown; ativo?: unknown };
 export type IncluirGrupoInput = ItemInput & { categoriaUuid?: unknown };
-export type IncluirServicoInput = ItemInput & { grupoUuid?: unknown };
+export type ParametrosInput = { pedeTrajeto?: unknown; aceitaMidia?: unknown };
+export type IncluirServicoInput = ItemInput & ParametrosInput & { grupoUuid?: unknown };
 export type AlterarItemInput = ItemInput & { uuid?: unknown };
+export type AlterarServicoInput = AlterarItemInput & ParametrosInput;
 export type DeletarItemInput = { companyUuid: string; uuid?: unknown };
 export type ItemCriado = ItemDados & { uuid: string };
 
@@ -43,6 +48,19 @@ function validarOrdem(valor: unknown): number {
 function validarAtivo(valor: unknown): boolean {
   if (typeof valor !== "boolean") throw new ApiError("Campo ativo deve ser verdadeiro ou falso");
   return valor;
+}
+
+function validarBooleano(valor: unknown, campo: string): boolean {
+  if (typeof valor !== "boolean") throw new ApiError(`Campo ${campo} deve ser verdadeiro ou falso`);
+  return valor;
+}
+
+/** Campo ausente mantém o valor `atual` (o padrão, ao incluir). */
+function parametros(input: ParametrosInput, atual: ParametrosServico): ParametrosServico {
+  return {
+    pedeTrajeto: input.pedeTrajeto === undefined ? atual.pedeTrajeto : validarBooleano(input.pedeTrajeto, "pedeTrajeto"),
+    aceitaMidia: input.aceitaMidia === undefined ? atual.aceitaMidia : validarBooleano(input.aceitaMidia, "aceitaMidia"),
+  };
 }
 
 function dadosNovos(input: ItemInput, mensagemNome: string): ItemDados {
@@ -89,7 +107,11 @@ export class ArvorePublicaUsecase {
         nome: categoria.nome,
         icone: categoria.icone,
         imagemUrl: (await comImagemUrl(this.storage, categoria)).imagemUrl,
-        grupos: categoria.grupos.map((g) => ({ uuid: g.uuid, nome: g.nome, servicos: g.servicos.map((s) => ({ uuid: s.uuid, nome: s.nome })) })),
+        grupos: categoria.grupos.map((g) => ({
+          uuid: g.uuid,
+          nome: g.nome,
+          servicos: g.servicos.map((s) => ({ uuid: s.uuid, nome: s.nome, pedeTrajeto: s.pedeTrajeto, aceitaMidia: s.aceitaMidia })),
+        })),
       })),
     );
   }
@@ -128,10 +150,10 @@ export class DeletarGrupoUsecase {
 /** `ligados`: quantos prestadores receberam o serviço novo por já terem o grupo inteiro marcado. */
 export class IncluirServicoUsecase {
   constructor(readonly repo: ArvoreRepository) {}
-  async execute(input: IncluirServicoInput): Promise<ItemCriado & { ligados: number }> {
+  async execute(input: IncluirServicoInput): Promise<ServicoDados & { uuid: string; ligados: number }> {
     exigirEmpresa(input.companyUuid);
     const grupoUuid = garantirUuid(input.grupoUuid, MSG_GRUPO_NAO_ENCONTRADO);
-    const dados = dadosNovos(input, MSG_NOME_SERVICO);
+    const dados: ServicoDados = { ...dadosNovos(input, MSG_NOME_SERVICO), ...parametros(input, PARAMETROS_PADRAO) };
     const { uuid, ligados } = await this.repo.incluirServico(input.companyUuid, grupoUuid, dados);
     return { uuid, ...dados, ligados };
   }
@@ -139,12 +161,12 @@ export class IncluirServicoUsecase {
 
 export class AlterarServicoUsecase {
   constructor(readonly repo: ArvoreRepository) {}
-  async execute(input: AlterarItemInput): Promise<void> {
+  async execute(input: AlterarServicoInput): Promise<void> {
     exigirEmpresa(input.companyUuid);
     const uuid = garantirUuid(input.uuid, MSG_SERVICO_NAO_ENCONTRADO);
     const atual = await this.repo.buscarServico(input.companyUuid, uuid);
     if (!atual) throw new ApiError(MSG_SERVICO_NAO_ENCONTRADO, 404);
-    await this.repo.alterarServico(input.companyUuid, uuid, dadosAlterados(input, atual, MSG_NOME_SERVICO));
+    await this.repo.alterarServico(input.companyUuid, uuid, { ...dadosAlterados(input, atual, MSG_NOME_SERVICO), ...parametros(input, atual) });
   }
 }
 

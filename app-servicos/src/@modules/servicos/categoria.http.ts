@@ -5,6 +5,10 @@ const http = new AxiosAdapter();
 export interface ServicoPublico {
   uuid: string;
   nome: string;
+  /** O pedido informa partida e chegada (transporte) e mostra a distância em km. */
+  pedeTrajeto: boolean;
+  /** O pedido aceita áudio, fotos e vídeos. */
+  aceitaMidia: boolean;
 }
 
 export interface GrupoPublico {
