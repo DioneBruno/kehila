@@ -254,199 +254,268 @@
         :done="passo > 3"
       >
         <q-form class="column q-gutter-y-md" @submit.prevent="irParaQuando">
-          <q-tabs
-            v-if="!pedeTrajeto"
-            v-model="abaLocal"
-            no-caps
-            inline-label
-            align="justify"
-            active-color="primary"
-            indicator-color="primary"
-            class="text-grey-7"
-          >
-            <q-tab name="mapa" icon="map" label="No mapa" />
-            <q-tab name="endereco" icon="home" label="Endereço" />
-          </q-tabs>
+          <!-- Trajeto: dois cartões (A partida, B chegada) ligados pela distância. -->
+          <template v-if="pedeTrajeto">
+            <div class="text-body2 text-grey-8">
+              Informe os <b>dois locais</b> do trajeto. Só quem você contratar
+              vê os pontos exatos.
+            </div>
 
-          <div v-if="abaLocal === 'mapa' || pedeTrajeto">
-            <div v-if="pedeTrajeto" class="text-subtitle2 q-mb-xs">
-              <q-icon name="trip_origin" color="primary" class="q-mr-xs" />Local
-              de partida
-            </div>
-            <div class="text-caption text-grey-7 q-mb-sm">
-              Use sua localização ou marque o ponto no mapa. Só quem você
-              contratar vê o ponto exato.
-            </div>
-            <div class="column q-gutter-y-sm q-mb-md">
-              <q-btn
-                unelevated
-                no-caps
-                color="primary"
-                icon="my_location"
-                label="Minha localização"
-                class="botao-grande"
-                :loading="localizando"
-                @click="usarMinhaLocalizacao"
-              />
-              <q-btn
-                outline
-                no-caps
-                color="primary"
-                icon="map"
-                label="Informar no mapa"
-                class="botao-grande"
-                @click="abrirMapa"
-              />
-            </div>
-            <!-- <div class="row q-col-gutter-sm">
-              <div class="col-6">
-                <q-input
-                  v-model="local.latitude"
-                  outlined
-                  dense
-                  label="Latitude"
-                  inputmode="decimal"
-                  :rules="[regraLatitude]"
-                  lazy-rules
-                />
-              </div>
-              <div class="col-6">
-                <q-input
-                  v-model="local.longitude"
-                  outlined
-                  dense
-                  label="Longitude"
-                  inputmode="decimal"
-                  :rules="[regraLongitude]"
-                  lazy-rules
-                />
-              </div>
-            </div> -->
-            <q-btn
-              v-if="local.latitude || local.longitude"
-              flat
-              dense
-              no-caps
-              color="grey-8"
-              icon="close"
-              label="Limpar"
-              @click="limparLocal"
-            />
-            <div v-if="coordenadas" class="q-mt-sm">
-              <q-spinner
-                v-if="buscandoCidade"
-                size="16px"
-                color="primary"
-                class="q-mr-xs"
-              />
-              <template v-else-if="cidadeDoLocal">
-                <q-icon
-                  name="location_city"
+            <q-card flat bordered :class="['ponto', `ponto--${estadoPartida}`]">
+              <q-card-section class="row items-center no-wrap q-pb-sm">
+                <q-avatar
+                  size="40px"
                   color="positive"
-                  class="q-mr-xs"
-                />Cidade: {{ cidadeDoLocal.nome }} - {{ cidadeDoLocal.uf }}
-              </template>
-              <div v-else-if="cidadeDoLocal === null" class="text-negative">
-                <q-icon name="error_outline" class="q-mr-xs" />
-                <template v-if="pedeTrajeto"
-                  >O local de partida fica fora da área atendida. Ajuste o
-                  ponto.</template
+                  text-color="white"
+                  class="text-weight-bold"
+                  >A</q-avatar
                 >
-                <template v-else
-                  >O local marcado fica fora da área atendida. Ajuste o ponto
-                  ou use a aba Endereço.</template
-                >
+                <div class="col q-ml-md">
+                  <div class="text-subtitle1 text-weight-bold">
+                    Local de partida
+                  </div>
+                  <div class="text-caption text-grey-7">De onde vai sair</div>
+                </div>
+                <q-chip
+                  dense
+                  v-bind="CHIP_ESTADO[estadoPartida]"
+                  class="q-mr-none"
+                />
+              </q-card-section>
+              <q-card-section v-if="coordenadas" class="q-py-none text-body2">
+                <q-spinner v-if="buscandoCidade" size="16px" color="primary" />
+                <template v-else-if="cidadeDoLocal">
+                  <q-icon name="location_city" class="q-mr-xs" />{{
+                    cidadeDoLocal.nome
+                  }}
+                  - {{ cidadeDoLocal.uf }}
+                </template>
+                <div v-else-if="cidadeDoLocal === null" class="text-negative">
+                  <q-icon name="error_outline" class="q-mr-xs" />Fica fora da
+                  área atendida. Ajuste o ponto.
+                </div>
+              </q-card-section>
+              <q-card-section class="row q-col-gutter-sm">
+                <div class="col-6">
+                  <q-btn
+                    unelevated
+                    no-caps
+                    color="primary"
+                    icon="my_location"
+                    label="Onde estou"
+                    class="full-width botao-grande"
+                    :loading="localizando"
+                    @click="usarMinhaLocalizacao"
+                  />
+                </div>
+                <div class="col-6">
+                  <q-btn
+                    outline
+                    no-caps
+                    color="primary"
+                    icon="map"
+                    :label="coordenadas ? 'Ajustar' : 'No mapa'"
+                    class="full-width botao-grande"
+                    @click="abrirMapa"
+                  />
+                </div>
+              </q-card-section>
+            </q-card>
+
+            <div class="conector row items-center no-wrap">
+              <div class="conector-linha" />
+              <div
+                class="q-ml-md text-body2"
+                :class="
+                  distancia !== null
+                    ? 'text-primary text-weight-bold'
+                    : 'text-grey-6'
+                "
+              >
+                <q-icon name="south" class="q-mr-xs" />{{
+                  distancia !== null
+                    ? `${formatarKm(distancia)} em linha reta`
+                    : "Marque os dois locais para ver a distância"
+                }}
               </div>
             </div>
-          </div>
 
-          <div v-if="pedeTrajeto">
-            <div class="text-subtitle2 q-mb-xs">
-              <q-icon name="flag" color="primary" class="q-mr-xs" />Local de
-              chegada
-            </div>
-            <div class="column q-gutter-y-sm q-mb-sm">
+            <q-card flat bordered :class="['ponto', `ponto--${estadoChegada}`]">
+              <q-card-section class="row items-center no-wrap q-pb-sm">
+                <q-avatar
+                  size="40px"
+                  color="negative"
+                  text-color="white"
+                  class="text-weight-bold"
+                  >B</q-avatar
+                >
+                <div class="col q-ml-md">
+                  <div class="text-subtitle1 text-weight-bold">
+                    Local de chegada
+                  </div>
+                  <div class="text-caption text-grey-7">Para onde vai</div>
+                </div>
+                <q-chip
+                  dense
+                  v-bind="CHIP_ESTADO[estadoChegada]"
+                  class="q-mr-none"
+                />
+              </q-card-section>
+              <q-card-section v-if="destino" class="q-py-none text-body2">
+                <q-spinner
+                  v-if="buscandoCidadeDestino"
+                  size="16px"
+                  color="primary"
+                />
+                <template v-else-if="cidadeDoDestino">
+                  <q-icon name="location_city" class="q-mr-xs" />{{
+                    cidadeDoDestino.nome
+                  }}
+                  - {{ cidadeDoDestino.uf }}
+                </template>
+                <template v-else-if="cidadeDoDestino === null">
+                  <q-icon name="location_city" class="q-mr-xs" />Fora das
+                  cidades atendidas (pode)
+                </template>
+              </q-card-section>
+              <q-card-section class="row q-col-gutter-sm">
+                <div class="col-6">
+                  <q-btn
+                    unelevated
+                    no-caps
+                    color="primary"
+                    icon="map"
+                    :label="destino ? 'Ajustar' : 'No mapa'"
+                    class="full-width botao-grande"
+                    @click="abrirMapaChegada"
+                  />
+                </div>
+                <div class="col-6">
+                  <q-btn
+                    outline
+                    no-caps
+                    color="primary"
+                    icon="my_location"
+                    label="Onde estou"
+                    class="full-width botao-grande"
+                    :loading="localizandoChegada"
+                    @click="usarMinhaLocalizacaoNaChegada"
+                  />
+                </div>
+              </q-card-section>
+            </q-card>
+          </template>
+
+          <template v-else>
+            <q-tabs
+              v-model="abaLocal"
+              no-caps
+              inline-label
+              align="justify"
+              active-color="primary"
+              indicator-color="primary"
+              class="text-grey-7"
+            >
+              <q-tab name="mapa" icon="map" label="No mapa" />
+              <q-tab name="endereco" icon="home" label="Endereço" />
+            </q-tabs>
+
+            <div v-if="abaLocal === 'mapa'">
+              <div class="text-caption text-grey-7 q-mb-sm">
+                Use sua localização ou marque o ponto no mapa. Só quem você
+                contratar vê o ponto exato.
+              </div>
+              <div class="column q-gutter-y-sm q-mb-md">
+                <q-btn
+                  unelevated
+                  no-caps
+                  color="primary"
+                  icon="my_location"
+                  label="Minha localização"
+                  class="botao-grande"
+                  :loading="localizando"
+                  @click="usarMinhaLocalizacao"
+                />
+                <q-btn
+                  outline
+                  no-caps
+                  color="primary"
+                  icon="map"
+                  label="Informar no mapa"
+                  class="botao-grande"
+                  @click="abrirMapa"
+                />
+              </div>
               <q-btn
-                unelevated
-                no-caps
-                color="primary"
-                icon="map"
-                :label="destino ? 'Ajustar no mapa' : 'Informar no mapa'"
-                class="botao-grande"
-                @click="abrirMapaChegada"
-              />
-              <q-btn
-                outline
-                no-caps
-                color="primary"
-                icon="my_location"
-                label="Minha localização"
-                class="botao-grande"
-                :loading="localizandoChegada"
-                @click="usarMinhaLocalizacaoNaChegada"
-              />
-            </div>
-            <div v-if="destino" class="row items-center">
-              <q-icon name="check_circle" color="positive" class="q-mr-xs" />
-              <span class="col">Chegada marcada</span>
-              <q-btn
+                v-if="local.latitude || local.longitude"
                 flat
                 dense
                 no-caps
                 color="grey-8"
                 icon="close"
                 label="Limpar"
-                @click="destino = null"
+                @click="limparLocal"
               />
-            </div>
-            <q-banner
-              v-if="distancia !== null"
-              dense
-              rounded
-              class="bg-blue-1 text-primary q-mt-sm"
-            >
-              <template #avatar><q-icon name="route" /></template>
-              Distância: <b>{{ formatarKm(distancia) }}</b> (em linha reta)
-            </q-banner>
-          </div>
-
-          <template v-else>
-            <seletor-cidade
-              v-model="cidade"
-              :rules="[(v: unknown) => !!v || 'Escolha a cidade']"
-            />
-            <q-input
-              v-model="endereco.bairro"
-              outlined
-              label="Bairro"
-              :rules="[(v: string) => !!v?.trim() || 'Informe o bairro']"
-              lazy-rules
-            />
-            <q-input
-              v-model="endereco.logradouro"
-              outlined
-              label="Rua (opcional)"
-            />
-            <div class="row q-col-gutter-sm">
-              <div class="col-5">
-                <q-input v-model="endereco.numero" outlined label="Número" />
-              </div>
-              <div class="col-7">
-                <q-input
-                  v-model="endereco.complemento"
-                  outlined
-                  label="Complemento"
+              <div v-if="coordenadas" class="q-mt-sm">
+                <q-spinner
+                  v-if="buscandoCidade"
+                  size="16px"
+                  color="primary"
+                  class="q-mr-xs"
                 />
+                <template v-else-if="cidadeDoLocal">
+                  <q-icon
+                    name="location_city"
+                    color="positive"
+                    class="q-mr-xs"
+                  />Cidade: {{ cidadeDoLocal.nome }} - {{ cidadeDoLocal.uf }}
+                </template>
+                <div v-else-if="cidadeDoLocal === null" class="text-negative">
+                  <q-icon name="error_outline" class="q-mr-xs" />O local marcado
+                  fica fora da área atendida. Ajuste o ponto ou use a aba
+                  Endereço.
+                </div>
               </div>
             </div>
-            <q-input
-              v-model="endereco.cep"
-              outlined
-              label="CEP (opcional)"
-              inputmode="numeric"
-              mask="#####-###"
-              unmasked-value
-            />
+
+            <template v-else>
+              <seletor-cidade
+                v-model="cidade"
+                :rules="[(v: unknown) => !!v || 'Escolha a cidade']"
+              />
+              <q-input
+                v-model="endereco.bairro"
+                outlined
+                label="Bairro"
+                :rules="[(v: string) => !!v?.trim() || 'Informe o bairro']"
+                lazy-rules
+              />
+              <q-input
+                v-model="endereco.logradouro"
+                outlined
+                label="Rua (opcional)"
+              />
+              <div class="row q-col-gutter-sm">
+                <div class="col-5">
+                  <q-input v-model="endereco.numero" outlined label="Número" />
+                </div>
+                <div class="col-7">
+                  <q-input
+                    v-model="endereco.complemento"
+                    outlined
+                    label="Complemento"
+                  />
+                </div>
+              </div>
+              <q-input
+                v-model="endereco.cep"
+                outlined
+                label="CEP (opcional)"
+                inputmode="numeric"
+                mask="#####-###"
+                unmasked-value
+              />
+            </template>
           </template>
 
           <!-- Sem mídia não há a etapa de detalhes: o texto vem aqui. -->
@@ -654,6 +723,65 @@ watch(pedeTrajeto, (sim) => {
 const pulaDetalhes = computed(() => !aceitaMidia.value);
 const passoAntesDoLocal = computed(() => (pulaDetalhes.value ? 1 : 2));
 
+type EstadoPonto = "pendente" | "buscando" | "fora" | "ok";
+const CHIP_ESTADO: Record<
+  EstadoPonto,
+  { label: string; icon: string; color: string; textColor: string }
+> = {
+  pendente: {
+    label: "Falta marcar",
+    icon: "priority_high",
+    color: "orange-2",
+    textColor: "orange-10",
+  },
+  buscando: {
+    label: "Conferindo",
+    icon: "hourglass_empty",
+    color: "grey-3",
+    textColor: "grey-8",
+  },
+  fora: {
+    label: "Fora da área",
+    icon: "error_outline",
+    color: "red-1",
+    textColor: "negative",
+  },
+  ok: {
+    label: "Marcado",
+    icon: "check",
+    color: "positive",
+    textColor: "white",
+  },
+};
+const estadoPartida = computed<EstadoPonto>(() => {
+  if (!coordenadas.value) return "pendente";
+  if (buscandoCidade.value) return "buscando";
+  return cidadeDoLocal.value === null ? "fora" : "ok";
+});
+// A chegada pode ficar fora da área: marcada já basta.
+const estadoChegada = computed<EstadoPonto>(() =>
+  destino.value ? "ok" : "pendente",
+);
+
+// Cidade da chegada, só para mostrar (undefined = não consultado; null = fora das cidades atendidas).
+const cidadeDoDestino = ref<Cidade | null | undefined>(undefined);
+const buscandoCidadeDestino = ref(false);
+let consultaDestino = 0;
+watch(destino, async (c) => {
+  const minha = ++consultaDestino;
+  cidadeDoDestino.value = undefined;
+  if (!c) return;
+  buscandoCidadeDestino.value = true;
+  try {
+    const { cidade: achada } = await pedidoHttp.cidadeDoLocal(c);
+    if (minha === consultaDestino) cidadeDoDestino.value = achada;
+  } catch {
+    // Só informativo: sem resposta, não mostra a cidade.
+  } finally {
+    if (minha === consultaDestino) buscandoCidadeDestino.value = false;
+  }
+});
+
 const rotuloDescricao = computed(() => {
   if (pedeTrajeto.value)
     return "Detalhes (opcional): o que levar, quantas pessoas, observações";
@@ -736,13 +864,17 @@ function midiasDoPedido() {
 // Mesmas regras do backend: o trajeto basta; sem mídia, só o texto conta.
 function temConteudo() {
   if (pedeTrajeto.value || descricao.value.trim()) return true;
-  return midiasDoPedido().some((m) => m.midia === "foto" || m.midia === "audio");
+  return midiasDoPedido().some(
+    (m) => m.midia === "foto" || m.midia === "audio",
+  );
 }
 
 function avisarSemConteudo() {
   Notify.create({
     type: "warning",
-    message: aceitaMidia.value ? MSG_SEM_CONTEUDO : "Descreva o que você precisa",
+    message: aceitaMidia.value
+      ? MSG_SEM_CONTEUDO
+      : "Descreva o que você precisa",
     position: "bottom",
   });
 }
@@ -929,9 +1061,7 @@ async function enviar() {
           ? { complemento: endereco.complemento.trim() }
           : {}),
       },
-      ...(pedeTrajeto.value && destino.value
-        ? { destino: destino.value }
-        : {}),
+      ...(pedeTrajeto.value && destino.value ? { destino: destino.value } : {}),
       arquivosUuids: paraEnviar.map((m) => m.uuid as string),
     });
     Notify.create({
@@ -983,6 +1113,33 @@ async function enviar() {
   font-size: 15px;
   padding: 16px 12px;
   border-radius: 20px;
+}
+/* Cartões do trajeto: a borda da esquerda mostra se o ponto já foi marcado. */
+.ponto {
+  border-left-width: 5px;
+  transition: border-color 0.2s;
+}
+.ponto--pendente {
+  border-left-color: var(--q-warning);
+}
+.ponto--buscando {
+  border-left-color: #bdbdbd;
+}
+.ponto--fora {
+  border-left-color: var(--q-negative);
+}
+.ponto--ok {
+  border-left-color: var(--q-positive);
+}
+/* Liga A e B: linha tracejada alinhada ao centro dos avatares (16px de padding + metade de 40px). */
+.conector {
+  margin: -8px 0;
+  min-height: 40px;
+}
+.conector-linha {
+  align-self: stretch;
+  margin-left: 35px;
+  border-left: 3px dashed #bdbdbd;
 }
 .imagem-categoria {
   width: 56px;
