@@ -334,7 +334,7 @@
               >
                 <q-icon name="south" class="q-mr-xs" />{{
                   distancia !== null
-                    ? `${formatarKm(distancia)} em linha reta`
+                    ? `Aproximadamente ${formatarKm(distancia)}`
                     : "Marque os dois locais para ver a distância"
                 }}
               </div>
@@ -384,10 +384,11 @@
                     unelevated
                     no-caps
                     color="primary"
-                    icon="map"
-                    :label="destino ? 'Ajustar' : 'No mapa'"
+                    icon="my_location"
+                    label="Onde estou"
                     class="full-width botao-grande"
-                    @click="abrirMapaChegada"
+                    :loading="localizandoChegada"
+                    @click="usarMinhaLocalizacaoNaChegada"
                   />
                 </div>
                 <div class="col-6">
@@ -395,11 +396,10 @@
                     outline
                     no-caps
                     color="primary"
-                    icon="my_location"
-                    label="Onde estou"
+                    icon="map"
+                    :label="destino ? 'Ajustar' : 'No mapa'"
                     class="full-width botao-grande"
-                    :loading="localizandoChegada"
-                    @click="usarMinhaLocalizacaoNaChegada"
+                    @click="abrirMapaChegada"
                   />
                 </div>
               </q-card-section>
@@ -426,7 +426,7 @@
                 contratar vê o ponto exato.
               </div>
               <div class="column q-gutter-y-sm q-mb-md">
-                <q-btn
+                <!-- <q-btn
                   unelevated
                   no-caps
                   color="primary"
@@ -435,7 +435,7 @@
                   class="botao-grande"
                   :loading="localizando"
                   @click="usarMinhaLocalizacao"
-                />
+                /> -->
                 <q-btn
                   outline
                   no-caps
