@@ -632,7 +632,7 @@ import {
 import { useMarcaStore } from "src/stores/marca";
 import { useSessaoStore } from "src/stores/sessao";
 
-const OPCOES_QUANDO = ["Hoje", "Esta semana", "Sem pressa"];
+const OPCOES_QUANDO = ["Agora", "Hoje", "Esta semana", "Sem pressa"];
 // Mesma regra e mensagem do backend: vídeo sozinho não explica o pedido.
 const MSG_SEM_CONTEUDO = "Conte o que precisa por texto, áudio ou foto";
 
