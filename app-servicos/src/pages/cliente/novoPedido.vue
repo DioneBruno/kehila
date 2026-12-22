@@ -249,10 +249,11 @@
 
       <q-step
         :name="3"
-        :title="pedeTrajeto ? 'Trajeto e quando' : 'Onde e quando'"
+        :title="pedeTrajeto ? 'Trajeto' : 'Onde'"
         :icon="pedeTrajeto ? 'route' : 'place'"
+        :done="passo > 3"
       >
-        <q-form class="column q-gutter-y-md" @submit.prevent="enviar">
+        <q-form class="column q-gutter-y-md" @submit.prevent="irParaQuando">
           <q-tabs
             v-if="!pedeTrajeto"
             v-model="abaLocal"
@@ -461,6 +462,26 @@
             maxlength="5000"
           />
 
+          <q-btn
+            type="submit"
+            color="primary"
+            unelevated
+            no-caps
+            label="Continuar"
+            class="botao-grande"
+          />
+          <q-btn
+            flat
+            no-caps
+            color="primary"
+            label="Voltar"
+            @click="passo = passoAntesDoLocal"
+          />
+        </q-form>
+      </q-step>
+
+      <q-step :name="4" title="Quando" icon="schedule">
+        <q-form class="column q-gutter-y-md" @submit.prevent="enviar">
           <div>
             <div class="text-subtitle2 q-mb-xs">Quando você precisa?</div>
             <div class="row q-gutter-xs q-mb-sm">
@@ -498,7 +519,7 @@
             color="primary"
             label="Voltar"
             :disable="enviando"
-            @click="passo = passoAntesDoLocal"
+            @click="passo = 3"
           />
         </q-form>
       </q-step>
@@ -813,8 +834,12 @@ async function usarMinhaLocalizacao() {
   }
 }
 
-async function enviar() {
-  if (!servicoUuid.value) return;
+/**
+ * Confere o local (ou o trajeto) da etapa 3: avisa o que falta e devolve se dá para seguir, com o ponto marcado
+ * (null quando o local veio pela aba Endereço).
+ */
+function conferirLocal(): { ok: boolean; local: Coordenadas | null } {
+  const recusa = { ok: false, local: null };
   const noMapa = abaLocal.value === "mapa" || pedeTrajeto.value;
   const local = noMapa ? coordenadasDoForm() : null;
   if (noMapa && !local) {
@@ -825,7 +850,7 @@ async function enviar() {
         : "Use sua localização, marque no mapa ou informe o endereço.",
       position: "bottom",
     });
-    return;
+    return recusa;
   }
   if (pedeTrajeto.value && !destino.value) {
     Notify.create({
@@ -833,9 +858,9 @@ async function enviar() {
       message: "Marque o local de chegada.",
       position: "bottom",
     });
-    return;
+    return recusa;
   }
-  if (!local && !cidade.value) return;
+  if (!local && !cidade.value) return recusa;
   if (local && cidadeDoLocal.value === null) {
     Notify.create({
       type: "negative",
@@ -844,12 +869,29 @@ async function enviar() {
         : "O local marcado fica fora da área atendida.",
       position: "bottom",
     });
+    return recusa;
+  }
+  return { ok: true, local };
+}
+
+function irParaQuando() {
+  if (!conferirLocal().ok) return;
+  // Sem a etapa de detalhes, o texto fica na etapa 3: confere aqui.
+  if (!temConteudo()) return avisarSemConteudo();
+  passo.value = 4;
+}
+
+async function enviar() {
+  if (!servicoUuid.value) return;
+  const { ok, local } = conferirLocal();
+  if (!ok) {
+    passo.value = 3;
     return;
   }
   // Confere antes de subir qualquer mídia, para não enviar arquivos de um pedido que o backend vai recusar.
   if (!temConteudo()) {
-    // Sem a etapa de detalhes, o campo de texto já está nesta etapa.
-    if (!pulaDetalhes.value) passo.value = 2;
+    // Sem a etapa de detalhes, o campo de texto está na etapa 3.
+    passo.value = pulaDetalhes.value ? 3 : 2;
     return avisarSemConteudo();
   }
   enviando.value = true;
