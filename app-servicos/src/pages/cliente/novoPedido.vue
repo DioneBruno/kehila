@@ -11,7 +11,7 @@
       flat
       animated
       color="primary"
-      class="bg-transparent"
+      class="passos bg-transparent"
     >
       <q-step
         :name="1"
@@ -727,6 +727,21 @@ async function enviar() {
 </script>
 
 <style scoped>
+/* O stepper vertical do Quasar recua o conteúdo (60px + 24px); aqui ele usa a largura toda da página. */
+.passos {
+  padding: 0;
+}
+.passos :deep(.q-stepper__tab) {
+  padding: 8px 0;
+}
+.passos :deep(.q-stepper__step-inner) {
+  padding: 8px 0 16px;
+}
+/* Sem o recuo, a linha que liga os passos passaria por cima do conteúdo. */
+.passos :deep(.q-stepper__dot)::before,
+.passos :deep(.q-stepper__dot)::after {
+  display: none;
+}
 .categoria {
   min-height: 72px;
 }
