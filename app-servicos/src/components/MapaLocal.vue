@@ -56,9 +56,11 @@ const inicial = ref<Coordenadas | null>(null);
 /** Centro atual do mapa (onde está a ponta do pino), atualizado enquanto o mapa se move. */
 const centro = ref<Coordenadas | null>(null);
 const mapa = shallowRef<L.Map | null>(null);
+/** Bolinha azul de "você está aqui", separada do pino (que marca o local escolhido). */
+let voceEstaAqui: L.CircleMarker | null = null;
 let resolver: ((c: Coordenadas | null) => void) | null = null;
 
-/** Abre o mapa no ponto informado (se houver); resolve com o centro do mapa ao confirmar ou null se a pessoa desistiu. */
+/** Abre o mapa no ponto informado ou, sem ele, na localização atual do aparelho; resolve com o centro do mapa ao confirmar ou null se a pessoa desistiu. */
 function abrir(ponto: Coordenadas | null, rotulo = "Local do serviço"): Promise<Coordenadas | null> {
   inicial.value = ponto;
   titulo.value = rotulo;
@@ -89,11 +91,27 @@ function montar() {
     if (p) m.setView([p.latitude, p.longitude], m.getZoom(), { animate: false });
     centro.value = centroDoMapa(m);
   }, 50);
+  // Sem ponto marcado, já abre onde a pessoa está (sem precisar tocar no botão).
+  if (!p) void irParaMinhaLocalizacao();
+}
+
+function marcarVoceEstaAqui(m: L.Map, c: Coordenadas) {
+  voceEstaAqui?.remove();
+  voceEstaAqui = L.circleMarker([c.latitude, c.longitude], {
+    radius: 8,
+    color: "#ffffff",
+    weight: 3,
+    fillColor: "#1976d2",
+    fillOpacity: 1,
+  })
+    .bindTooltip("Você está aqui")
+    .addTo(m);
 }
 
 function desmontar() {
   mapa.value?.remove();
   mapa.value = null;
+  voceEstaAqui = null;
   centro.value = null;
   // Fechou sem confirmar (esc, toque fora): conta como desistência.
   resolver?.(null);
@@ -103,8 +121,12 @@ function desmontar() {
 async function irParaMinhaLocalizacao() {
   localizando.value = true;
   try {
+    const m = mapa.value;
     const c = await localizacaoDoAparelho();
-    mapa.value?.setView([c.latitude, c.longitude], ZOOM_PONTO);
+    // O mapa pode ter sido fechado enquanto o aparelho respondia.
+    if (!m || m !== mapa.value) return;
+    m.setView([c.latitude, c.longitude], ZOOM_PONTO);
+    marcarVoceEstaAqui(m, c);
   } catch (e: any) {
     Notify.create({ type: "negative", message: e?.message || "Não foi possível obter sua localização.", position: "bottom" });
   } finally {

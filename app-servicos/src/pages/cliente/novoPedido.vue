@@ -796,11 +796,8 @@ async function abrirMapa() {
 }
 
 async function abrirMapaChegada() {
-  // Sem chegada ainda, o mapa abre na partida (costuma ficar perto).
-  const escolhido = await mapa.value?.abrir(
-    destino.value ?? coordenadasDoForm(),
-    "Local de chegada",
-  );
+  // Sem chegada ainda, o mapa abre na localização atual da pessoa.
+  const escolhido = await mapa.value?.abrir(destino.value, "Local de chegada");
   if (escolhido) destino.value = escolhido;
 }
 
