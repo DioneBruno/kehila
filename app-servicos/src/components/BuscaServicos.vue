@@ -12,6 +12,7 @@
       aria-label="Buscar serviço"
       autocomplete="off"
       enterkeyhint="search"
+      hint="Descreva o que precisa ser feito"
     >
       <template #prepend><q-icon name="search" color="primary" /></template>
     </q-input>
@@ -19,23 +20,38 @@
     <template v-if="buscando">
       <q-card v-if="resultados.length" flat bordered class="resultados q-mt-sm">
         <q-list separator>
-          <q-item v-for="r in resultados" :key="r.servicoUuid" clickable v-ripple @click="emit('escolher', r.servicoUuid)">
+          <q-item
+            v-for="r in resultados"
+            :key="r.servicoUuid"
+            clickable
+            v-ripple
+            @click="emit('escolher', r.servicoUuid)"
+          >
             <q-item-section>
-              <q-item-label class="text-body1 text-weight-medium">{{ r.servicoNome }}</q-item-label>
+              <q-item-label class="text-body1 text-weight-medium">{{
+                r.servicoNome
+              }}</q-item-label>
               <q-item-label caption>{{ r.caminho }}</q-item-label>
             </q-item-section>
-            <q-item-section side><q-icon name="chevron_right" color="primary" /></q-item-section>
+            <q-item-section side
+              ><q-icon name="chevron_right" color="primary"
+            /></q-item-section>
           </q-item>
         </q-list>
       </q-card>
-      <div v-else class="text-grey-7 q-pa-md">Nenhum serviço encontrado para "{{ termo?.trim() }}".</div>
+      <div v-else class="text-grey-7 q-pa-md">
+        Nenhum serviço encontrado para "{{ termo?.trim() }}".
+      </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { buscarServicos, normalizarBusca } from "src/@modules/servicos/buscaServicos";
+import {
+  buscarServicos,
+  normalizarBusca,
+} from "src/@modules/servicos/buscaServicos";
 import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 
 const props = defineProps<{ arvore: CategoriaPublica[] }>();
@@ -49,7 +65,9 @@ const termo = ref<string | null>("");
 
 /** A busca só começa com 2 letras; antes disso a tela mostra o que estiver embaixo do campo. */
 const buscando = computed(() => normalizarBusca(termo.value ?? "").length >= 2);
-const resultados = computed(() => buscarServicos(props.arvore, termo.value ?? ""));
+const resultados = computed(() =>
+  buscarServicos(props.arvore, termo.value ?? ""),
+);
 
 watch(buscando, (ativo) => emit("buscando", ativo));
 </script>

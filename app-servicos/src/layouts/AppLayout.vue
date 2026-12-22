@@ -1,6 +1,10 @@
 <template>
   <q-layout view="hHh lpR fFf">
-    <q-header v-if="sessao.podeAlternar && !$route.meta.semAbas" class="bg-white text-grey-8" bordered>
+    <q-header
+      v-if="sessao.podeAlternar && !$route.meta.semAbas"
+      class="bg-white text-grey-8"
+      bordered
+    >
       <div class="row justify-center q-pa-xs">
         <q-btn-toggle
           :model-value="sessao.modo"
@@ -23,7 +27,7 @@
       <router-view />
     </q-page-container>
 
-    <q-footer v-if="!$route.meta.semAbas" elevated class="bg-white text-grey-8">
+    <q-footer v-if="!$route.meta.semAbas" class="bg-white text-grey-8">
       <q-tabs
         no-caps
         dense
@@ -32,7 +36,14 @@
         indicator-color="primary"
         class="text-grey-7"
       >
-        <q-route-tab v-for="aba in abas" :key="aba.nome" :to="{ name: aba.nome }" :icon="aba.icone" :label="aba.rotulo" :exact="aba.nome === 'inicio'" />
+        <q-route-tab
+          v-for="aba in abas"
+          :key="aba.nome"
+          :to="{ name: aba.nome }"
+          :icon="aba.icone"
+          :label="aba.rotulo"
+          :exact="aba.nome === 'inicio'"
+        />
       </q-tabs>
     </q-footer>
   </q-layout>
@@ -61,7 +72,9 @@ const ABAS_PRESTADOR = [
   { nome: "perfil", rotulo: "Perfil", icone: "person" },
 ];
 
-const abas = computed(() => (sessao.modo === "prestador" ? ABAS_PRESTADOR : ABAS_CLIENTE));
+const abas = computed(() =>
+  sessao.modo === "prestador" ? ABAS_PRESTADOR : ABAS_CLIENTE,
+);
 
 function trocarModo(modo: Modo) {
   sessao.definirModo(modo);
