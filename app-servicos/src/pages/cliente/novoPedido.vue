@@ -116,8 +116,9 @@
           <q-input
             v-model="descricao"
             outlined
-            type="textarea"
             autogrow
+            lines="3"
+            type="textarea"
             label="Descreva o serviço (opcional se enviar áudio ou foto)"
             maxlength="5000"
           />
@@ -246,15 +247,46 @@
 
       <q-step :name="3" title="Onde e quando" icon="place">
         <q-form class="column q-gutter-y-md" @submit.prevent="enviar">
-          <div>
-            <div class="text-subtitle2">
-              Local do serviço no mapa (opcional)
-            </div>
+          <q-tabs
+            v-model="abaLocal"
+            no-caps
+            inline-label
+            align="justify"
+            active-color="primary"
+            indicator-color="primary"
+            class="text-grey-7"
+          >
+            <q-tab name="mapa" icon="map" label="No mapa" />
+            <q-tab name="endereco" icon="home" label="Endereço" />
+          </q-tabs>
+
+          <div v-if="abaLocal === 'mapa'">
             <div class="text-caption text-grey-7 q-mb-sm">
-              Marcando o local, não precisa informar cidade nem bairro. Só quem
-              você contratar vê o ponto exato.
+              Use sua localização ou marque o ponto no mapa. Só quem você
+              contratar vê o ponto exato.
             </div>
-            <div class="row q-col-gutter-sm">
+            <div class="column q-gutter-y-sm q-mb-md">
+              <q-btn
+                unelevated
+                no-caps
+                color="primary"
+                icon="my_location"
+                label="Minha localização"
+                class="botao-grande"
+                :loading="localizando"
+                @click="usarMinhaLocalizacao"
+              />
+              <q-btn
+                outline
+                no-caps
+                color="primary"
+                icon="map"
+                label="Informar no mapa"
+                class="botao-grande"
+                @click="abrirMapa"
+              />
+            </div>
+            <!-- <div class="row q-col-gutter-sm">
               <div class="col-6">
                 <q-input
                   v-model="local.latitude"
@@ -277,35 +309,17 @@
                   lazy-rules
                 />
               </div>
-            </div>
-            <div class="row q-gutter-sm">
-              <q-btn
-                outline
-                no-caps
-                color="primary"
-                icon="map"
-                label="Mostrar no mapa"
-                @click="abrirMapa"
-              />
-              <q-btn
-                flat
-                no-caps
-                color="primary"
-                icon="my_location"
-                label="Usar minha localização"
-                :loading="localizando"
-                @click="usarMinhaLocalizacao"
-              />
-              <q-btn
-                v-if="local.latitude || local.longitude"
-                flat
-                no-caps
-                color="grey-8"
-                icon="close"
-                label="Limpar"
-                @click="limparLocal"
-              />
-            </div>
+            </div> -->
+            <q-btn
+              v-if="local.latitude || local.longitude"
+              flat
+              dense
+              no-caps
+              color="grey-8"
+              icon="close"
+              label="Limpar"
+              @click="limparLocal"
+            />
             <div v-if="coordenadas" class="q-mt-sm">
               <q-spinner
                 v-if="buscandoCidade"
@@ -322,51 +336,50 @@
               </template>
               <div v-else-if="cidadeDoLocal === null" class="text-negative">
                 <q-icon name="error_outline" class="q-mr-xs" />O local marcado
-                fica fora da área atendida. Ajuste o ponto ou limpe e informe a
-                cidade.
+                fica fora da área atendida. Ajuste o ponto ou use a aba
+                Endereço.
               </div>
             </div>
           </div>
 
-          <seletor-cidade
-            v-if="!coordenadas"
-            v-model="cidade"
-            :rules="[(v: unknown) => !!v || 'Escolha a cidade']"
-          />
-          <q-input
-            v-model="endereco.bairro"
-            outlined
-            :label="coordenadas ? 'Bairro (opcional)' : 'Bairro'"
-            :rules="[
-              (v: string) => !!coordenadas || !!v?.trim() || 'Informe o bairro',
-            ]"
-            lazy-rules
-          />
-          <q-input
-            v-model="endereco.logradouro"
-            outlined
-            label="Rua (opcional)"
-          />
-          <div class="row q-col-gutter-sm">
-            <div class="col-5">
-              <q-input v-model="endereco.numero" outlined label="Número" />
+          <template v-else>
+            <seletor-cidade
+              v-model="cidade"
+              :rules="[(v: unknown) => !!v || 'Escolha a cidade']"
+            />
+            <q-input
+              v-model="endereco.bairro"
+              outlined
+              label="Bairro"
+              :rules="[(v: string) => !!v?.trim() || 'Informe o bairro']"
+              lazy-rules
+            />
+            <q-input
+              v-model="endereco.logradouro"
+              outlined
+              label="Rua (opcional)"
+            />
+            <div class="row q-col-gutter-sm">
+              <div class="col-5">
+                <q-input v-model="endereco.numero" outlined label="Número" />
+              </div>
+              <div class="col-7">
+                <q-input
+                  v-model="endereco.complemento"
+                  outlined
+                  label="Complemento"
+                />
+              </div>
             </div>
-            <div class="col-7">
-              <q-input
-                v-model="endereco.complemento"
-                outlined
-                label="Complemento"
-              />
-            </div>
-          </div>
-          <q-input
-            v-model="endereco.cep"
-            outlined
-            label="CEP (opcional)"
-            inputmode="numeric"
-            mask="#####-###"
-            unmasked-value
-          />
+            <q-input
+              v-model="endereco.cep"
+              outlined
+              label="CEP (opcional)"
+              inputmode="numeric"
+              mask="#####-###"
+              unmasked-value
+            />
+          </template>
 
           <div>
             <div class="text-subtitle2 q-mb-xs">Quando você precisa?</div>
@@ -461,6 +474,8 @@ const mapa = ref<InstanceType<typeof MapaLocal> | null>(null);
 // Texto dos campos (aceita vírgula); só vira número no envio.
 const local = reactive({ latitude: "", longitude: "" });
 const localizando = ref(false);
+/** Como o cliente informa o local; só o que está na aba aberta vai no pedido. */
+const abaLocal = ref<"mapa" | "endereco">("mapa");
 // Cidade atendida cujo perímetro contém o ponto: undefined = ainda não consultado; null = fora da área.
 const cidadeDoLocal = ref<Cidade | null | undefined>(undefined);
 const buscandoCidade = ref(false);
@@ -653,8 +668,17 @@ async function usarMinhaLocalizacao() {
 }
 
 async function enviar() {
-  const local = coordenadasDoForm();
-  if (!servicoUuid.value || (!local && !cidade.value)) return;
+  if (!servicoUuid.value) return;
+  const local = abaLocal.value === "mapa" ? coordenadasDoForm() : null;
+  if (abaLocal.value === "mapa" && !local) {
+    Notify.create({
+      type: "warning",
+      message: "Use sua localização, marque no mapa ou informe o endereço.",
+      position: "bottom",
+    });
+    return;
+  }
+  if (!local && !cidade.value) return;
   if (local && cidadeDoLocal.value === null) {
     Notify.create({
       type: "negative",
@@ -691,10 +715,11 @@ async function enviar() {
       servicoUuid: servicoUuid.value,
       ...(descricao.value.trim() ? { descricao: descricao.value.trim() } : {}),
       ...(quando.value.trim() ? { quando: quando.value.trim() } : {}),
-      endereco: {
-        // Com o local marcado, a cidade vem do perímetro no backend; sem ele, vai a cidade escolhida.
-        ...(local ? local : { cidadeIbge: cidade.value!.ibge }),
-        ...(endereco.bairro.trim() ? { bairro: endereco.bairro.trim() } : {}),
+      // No mapa vai só o ponto (a cidade vem do perímetro no backend): o endereço preenchido pelo perfil pode ser de
+      // outro lugar.
+      endereco: local ?? {
+        cidadeIbge: cidade.value!.ibge,
+        bairro: endereco.bairro.trim(),
         ...(endereco.cep ? { cep: endereco.cep } : {}),
         ...(endereco.logradouro.trim()
           ? { logradouro: endereco.logradouro.trim() }
