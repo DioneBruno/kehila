@@ -298,30 +298,6 @@
                 @click="abrirMapa"
               />
             </div>
-            <!-- <div class="row q-col-gutter-sm">
-              <div class="col-6">
-                <q-input
-                  v-model="local.latitude"
-                  outlined
-                  dense
-                  label="Latitude"
-                  inputmode="decimal"
-                  :rules="[regraLatitude]"
-                  lazy-rules
-                />
-              </div>
-              <div class="col-6">
-                <q-input
-                  v-model="local.longitude"
-                  outlined
-                  dense
-                  label="Longitude"
-                  inputmode="decimal"
-                  :rules="[regraLongitude]"
-                  lazy-rules
-                />
-              </div>
-            </div> -->
             <q-btn
               v-if="local.latitude || local.longitude"
               flat
@@ -353,8 +329,8 @@
                   ponto.</template
                 >
                 <template v-else
-                  >O local marcado fica fora da área atendida. Ajuste o ponto
-                  ou use a aba Endereço.</template
+                  >O local marcado fica fora da área atendida. Ajuste o ponto ou
+                  use a aba Endereço.</template
                 >
               </div>
             </div>
@@ -410,7 +386,7 @@
             </q-banner>
           </div>
 
-          <template v-else>
+          <!-- <template v-else>
             <seletor-cidade
               v-model="cidade"
               :rules="[(v: unknown) => !!v || 'Escolha a cidade']"
@@ -447,7 +423,7 @@
               mask="#####-###"
               unmasked-value
             />
-          </template>
+          </template> -->
 
           <!-- Sem mídia não há a etapa de detalhes: o texto vem aqui. -->
           <q-input
@@ -563,7 +539,7 @@ import {
 import { useMarcaStore } from "src/stores/marca";
 import { useSessaoStore } from "src/stores/sessao";
 
-const OPCOES_QUANDO = ["Hoje", "Esta semana", "Sem pressa"];
+const OPCOES_QUANDO = ["Agora", "Hoje", "Esta semana", "Sem pressa"];
 // Mesma regra e mensagem do backend: vídeo sozinho não explica o pedido.
 const MSG_SEM_CONTEUDO = "Conte o que precisa por texto, áudio ou foto";
 
@@ -736,13 +712,17 @@ function midiasDoPedido() {
 // Mesmas regras do backend: o trajeto basta; sem mídia, só o texto conta.
 function temConteudo() {
   if (pedeTrajeto.value || descricao.value.trim()) return true;
-  return midiasDoPedido().some((m) => m.midia === "foto" || m.midia === "audio");
+  return midiasDoPedido().some(
+    (m) => m.midia === "foto" || m.midia === "audio",
+  );
 }
 
 function avisarSemConteudo() {
   Notify.create({
     type: "warning",
-    message: aceitaMidia.value ? MSG_SEM_CONTEUDO : "Descreva o que você precisa",
+    message: aceitaMidia.value
+      ? MSG_SEM_CONTEUDO
+      : "Descreva o que você precisa",
     position: "bottom",
   });
 }
@@ -929,9 +909,7 @@ async function enviar() {
           ? { complemento: endereco.complemento.trim() }
           : {}),
       },
-      ...(pedeTrajeto.value && destino.value
-        ? { destino: destino.value }
-        : {}),
+      ...(pedeTrajeto.value && destino.value ? { destino: destino.value } : {}),
       arquivosUuids: paraEnviar.map((m) => m.uuid as string),
     });
     Notify.create({
