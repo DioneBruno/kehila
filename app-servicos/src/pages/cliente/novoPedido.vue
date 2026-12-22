@@ -117,6 +117,7 @@
             v-model="descricao"
             outlined
             autogrow
+            stack-label
             lines="3"
             type="textarea"
             label="Descreva o serviço (opcional se enviar áudio ou foto)"

@@ -7,6 +7,8 @@ export interface ConversaResumo {
   uuid: string;
   pedido: { uuid: string; titulo: string; status: string };
   outro: { nome: string; fotoUrl: string | null; notaMedia?: number };
+  /** Só vem quando você é o cliente do pedido (quem pode contratar). */
+  prestadorUuid?: string;
   ultimaMensagem: { texto: string | null; temArquivo: boolean; sistema: boolean; minha: boolean; criadoEm: string } | null;
   naoLidas: number;
   status: "ativa" | "somente_leitura";

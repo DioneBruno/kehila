@@ -111,7 +111,7 @@ export class ConversasRepository {
   /** Conversas da pessoa (como cliente ou prestador), da atividade mais recente para a mais antiga. */
   async listar(companyUuid: string, pessoaUuid: string) {
     const linhas = await this.hub.database!.query(
-      `SELECT c.uuid, c.status, p.uuid AS pedido_uuid, p.titulo, p.status AS pedido_status, p.cliente_uuid,
+      `SELECT c.uuid, c.status, p.uuid AS pedido_uuid, p.titulo, p.status AS pedido_status, p.cliente_uuid, c.prestador_uuid,
               outro.nome AS outro_nome, foto.path AS foto_path, pr.nota_media,
               ult.texto AS ult_texto, ult.arquivo_uuid AS ult_arquivo, ult.sistema AS ult_sistema, ult.created_at AS ult_em, ult.autor_pessoa_uuid AS ult_autor,
               (SELECT count(*) FROM servico_mensagens n
@@ -135,6 +135,8 @@ export class ConversasRepository {
         pedido: { uuid: l.pedido_uuid as string, titulo: l.titulo as string, status: l.pedido_status as string },
         // Nota só aparece para o cliente, que escolhe entre prestadores.
         outro: { nome: l.outro_nome as string, fotoPath: l.foto_path as string | null, ...(souCliente && l.nota_media !== null ? { notaMedia: Number(l.nota_media) } : {}) },
+        // Só o cliente dono do pedido pode contratar pela conversa.
+        ...(souCliente ? { prestadorUuid: l.prestador_uuid as string } : {}),
         ultimaMensagem: l.ult_em
           ? { texto: l.ult_texto as string | null, temArquivo: !!l.ult_arquivo, sistema: l.ult_sistema as boolean, minha: l.ult_autor === pessoaUuid && !l.ult_sistema, criadoEm: l.ult_em as Date }
           : null,

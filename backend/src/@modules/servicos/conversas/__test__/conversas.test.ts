@@ -335,6 +335,7 @@ describe("conversas e mensagens", () => {
           uuid: conversaUuid,
           pedido: { uuid: pedido, titulo: "Pia entupida", status: "aberto" },
           outro: { nome: "Pessoa ouro", fotoUrl: "https://s3/fotos/ouro.jpg", notaMedia: 4.5 },
+          prestadorUuid: PR.ouro,
           ultimaMensagem: { texto: "Ótimo", temArquivo: false, sistema: false, minha: true, criadoEm: expect.any(Date) },
           naoLidas: 1,
           status: "ativa",
@@ -343,6 +344,7 @@ describe("conversas e mensagens", () => {
       const doPrestador = await conversas.execute(A, P.ouro);
       expect(doPrestador[0]).toMatchObject({ outro: { nome: "Pessoa cliente", fotoUrl: null }, naoLidas: 1, ultimaMensagem: { minha: false } });
       expect(doPrestador[0].outro).not.toHaveProperty("notaMedia");
+      expect(doPrestador[0]).not.toHaveProperty("prestadorUuid");
       expect(await conversas.execute(A, P.terceiro)).toEqual([]);
       expect(await conversas.execute(B, P.outraEmp)).toEqual([]);
     });

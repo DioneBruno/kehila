@@ -32,22 +32,7 @@
         <template #action><q-btn flat no-caps color="primary" label="Ver conversas" :to="{ name: 'conversas' }" /></template>
       </q-banner>
 
-      <q-form v-else class="column q-gutter-y-md" @submit.prevent="enviar">
-        <div class="text-subtitle1">Tenho interesse</div>
-        <q-input
-          v-model="texto"
-          outlined
-          type="textarea"
-          autogrow
-          label="Sua mensagem para o cliente"
-          hint="Conte como você pode ajudar e quando pode ir."
-          maxlength="2000"
-          counter
-          :rules="[(v: string) => !!v?.trim() || 'Escreva uma mensagem']"
-          lazy-rules
-        />
-        <q-btn type="submit" color="primary" unelevated no-caps icon="send" label="Enviar interesse" class="botao-grande" :loading="enviando" />
-      </q-form>
+      <q-btn v-else color="primary" unelevated no-caps icon="thumb_up" label="Tenho interesse" class="botao-grande full-width" :loading="enviando" @click="enviar" />
     </template>
   </q-page>
 </template>
@@ -63,12 +48,14 @@ import { formatarData } from "src/@modules/servicos/formatar";
 import { mensagemDoErro, prestadorHttp } from "src/@modules/servicos/prestador.http";
 import type { PedidoParaMimDetalhe } from "src/@modules/servicos/prestador.http";
 
+/** A conversa começa com uma mensagem; o prestador só toca no botão, então o texto é fixo. */
+const MENSAGEM_INTERESSE = "Olá! Tenho interesse no seu pedido.";
+
 const props = defineProps<{ uuid: string }>();
 const router = useRouter();
 
 const pedido = ref<PedidoParaMimDetalhe | null>(null);
 const carregando = ref(true);
-const texto = ref("");
 const enviando = ref(false);
 
 const audios = computed(() => pedido.value?.arquivos.filter((a) => a.midia === "audio") ?? []);
@@ -102,11 +89,9 @@ async function carregar() {
 }
 
 async function enviar() {
-  const mensagem = texto.value.trim();
-  if (!mensagem) return;
   enviando.value = true;
   try {
-    const { conversaUuid } = await prestadorHttp.interesse(props.uuid, mensagem);
+    const { conversaUuid } = await prestadorHttp.interesse(props.uuid, MENSAGEM_INTERESSE);
     await router.replace({ name: "conversa", params: { uuid: conversaUuid } });
   } catch (e: any) {
     if (ehIndisponivel(e)) await indisponivel();
