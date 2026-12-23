@@ -25,7 +25,7 @@
             color="primary"
           />
         </div>
-        <div class="ellipsis text-caption" style="font-size: 10px">
+        <div class="categoria-nome text-caption" style="margin-top: 5px">
           {{ c.nome }}
         </div>
       </router-link>
@@ -151,23 +151,24 @@ aoVivo(
   scrollbar-width: none;
   margin-left: -16px;
   margin-right: -16px;
-  padding: 0 16px 4px;
+  padding: 5px 16px 4px 10px;
+  scroll-padding-left: 10px; /* sem isto o scroll-snap encosta o item na borda */
 }
 .categorias::-webkit-scrollbar {
   display: none;
 }
 .categoria {
   flex: 0 0 auto;
-  width: 84px;
+  width: 65px;
   scroll-snap-align: start;
   text-align: center;
   text-decoration: none;
   color: inherit;
 }
 .categoria-imagem {
-  width: 84px;
-  height: 84px;
-  border-radius: 50%;
+  width: 60px;
+  height: 60px;
+  border-radius: 40%;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -183,8 +184,8 @@ aoVivo(
   height: 100%;
 }
 .categoria-nome {
-  margin-top: 6px;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 9px;
+  line-height: 1.3;
+  overflow-wrap: break-word;
 }
 </style>
