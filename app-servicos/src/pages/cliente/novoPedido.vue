@@ -623,7 +623,7 @@ import MapaLocal from "components/MapaLocal.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
 import { enviarArquivo } from "src/@modules/servicos/arquivo.http";
 import type { MidiaPendente } from "src/@modules/servicos/arquivo.http";
-import { categoriaHttp } from "src/@modules/servicos/categoria.http";
+import { useCatalogoStore } from "src/stores/catalogo";
 import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import type { Cidade } from "src/@modules/servicos/cidade.http";
 import { formatarSegundos, liberarMidia } from "src/@modules/servicos/midia";
@@ -675,8 +675,9 @@ watch(coordenadas, async (c) => {
     if (minha === consulta) buscandoCidade.value = false;
   }
 });
-const categorias = ref<CategoriaPublica[]>([]);
-const carregandoCategorias = ref(true);
+const catalogo = useCatalogoStore();
+const categorias = computed(() => catalogo.categorias);
+const carregandoCategorias = ref(!catalogo.arvore);
 const carregandoLimites = ref(false);
 const servicoUuid = ref("");
 /** Categoria aberta no passo 1 (mostra os grupos e serviços dela sem sair da página). */
@@ -820,7 +821,7 @@ async function carregarLimites() {
 onMounted(async () => {
   void carregarLimites();
   try {
-    categorias.value = await categoriaHttp.listar();
+    await catalogo.garantir();
     // Vindo da vitrine com um serviço escolhido: já começa no passo 2 (no 3, se o serviço não aceita mídia).
     // Vindo do início com `?categoria=`: fica no passo 1 com a categoria aberta. Uuid oculto/inválido fica
     // no passo 1, sem erro.

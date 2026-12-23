@@ -96,12 +96,14 @@ import PedidosParaMim from "pages/prestador/pedidosParaMim.vue";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import type { PedidoResumo } from "src/@modules/servicos/pedido.http";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
-import { categoriaHttp } from "src/@modules/servicos/categoria.http";
-import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import { useSessaoStore } from "src/stores/sessao";
+import { useCatalogoStore } from "src/stores/catalogo";
 
 const sessao = useSessaoStore();
-const categorias = ref<CategoriaPublica[]>([]);
+const catalogo = useCatalogoStore();
+const categorias = computed(() =>
+  catalogo.categorias.filter((c) => c.mostrarNoInicio !== false),
+);
 const pedidos = ref<PedidoResumo[]>([]);
 const carregando = ref(true);
 
@@ -122,9 +124,7 @@ async function carregar() {
 
 async function carregarCategorias() {
   try {
-    categorias.value = (await categoriaHttp.listar()).filter(
-      (c) => c.mostrarNoInicio !== false,
-    );
+    await catalogo.garantir();
   } catch {
     // sem categorias, a faixa simplesmente não aparece
   }

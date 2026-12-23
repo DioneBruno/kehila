@@ -103,25 +103,27 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import BuscaServicos from "components/BuscaServicos.vue";
-import { categoriaHttp } from "src/@modules/servicos/categoria.http";
+import { useCatalogoStore } from "src/stores/catalogo";
 import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import { destino } from "src/@modules/sessao/destino";
 import { pedirServico } from "src/@modules/servicos/pedirServico";
 
 const router = useRouter();
-const categorias = ref<CategoriaPublica[]>([]);
-const carregando = ref(true);
+const catalogo = useCatalogoStore();
+const categorias = computed(() => catalogo.categorias);
+// Já tem a árvore guardada: mostra na hora (a store confere a versão atual por trás).
+const carregando = ref(!catalogo.arvore);
 const erro = ref(false);
 const buscando = ref(false);
 
 async function carregar() {
-  carregando.value = true;
+  carregando.value = !catalogo.arvore;
   erro.value = false;
   try {
-    categorias.value = await categoriaHttp.listar();
+    await catalogo.garantir();
   } catch {
     erro.value = true;
   } finally {

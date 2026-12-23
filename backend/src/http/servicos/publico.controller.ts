@@ -25,9 +25,16 @@ export class PublicoController {
     return res.status(200).json(buscarCidades(texto(busca), texto(uf) || undefined));
   }
 
+  /**
+   * Resposta estável (sem URL assinada): o Express manda ETag e devolve 304 quando o app já tem a versão atual.
+   * `no-cache` faz o navegador guardar e sempre conferir; Vary, porque a empresa vem destes headers.
+   */
   @Get("categorias")
   async categorias(@Req() req: any, @Res() res: Response) {
-    return res.status(200).json(await this.config.categoriasPublicas(req.companyUuid));
+    const arvore = await this.config.categoriasPublicas(req.companyUuid);
+    res.setHeader("Cache-Control", "no-cache");
+    res.vary("Origin").vary("Tenant").vary("Platform");
+    return res.status(200).json(arvore);
   }
 
   @Get("layout")

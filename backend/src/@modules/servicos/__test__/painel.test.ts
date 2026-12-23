@@ -63,7 +63,7 @@ describe("painel da empresa: operação", () => {
     upload: jest.fn(async (p: string) => ({ path: p })),
   };
   const configRepo = new ConfigServicosRepository(hub);
-  const config = new ConfigServicos(configRepo, storage, new ArvorePublicaUsecase(new ArvoreRepository(hub), storage));
+  const config = new ConfigServicos(configRepo, storage, new ArvorePublicaUsecase(new ArvoreRepository(hub)));
   const aparencia = new AparenciaUsecase(configRepo, config);
   const icone = new IconeAppUsecase(new ArquivosService(new ArquivosRepository(hub), storage));
   const pedidos = new PainelPedidosUsecase(new PainelPedidosRepository(hub));
