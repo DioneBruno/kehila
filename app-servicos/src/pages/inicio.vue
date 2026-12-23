@@ -36,8 +36,16 @@
         <q-avatar v-if="g.imagemUrl" size="28px" rounded class="q-mr-sm">
           <img :src="g.imagemUrl" :alt="g.nome" />
         </q-avatar>
-        <q-icon v-else :name="g.icone" size="22px" color="primary" class="q-mr-sm" />
-        <div class="text-subtitle1 text-weight-bold col ellipsis">{{ g.nome }}</div>
+        <q-icon
+          v-else
+          :name="g.icone || 'grid_view'"
+          size="22px"
+          color="primary"
+          class="q-mr-sm"
+        />
+        <div class="text-subtitle1 text-weight-bold col ellipsis">
+          {{ g.nome }}
+        </div>
       </div>
       <div class="servicos">
         <router-link
@@ -48,10 +56,17 @@
           :aria-label="`Pedir ${s.nome}`"
         >
           <div class="servico-imagem">
-            <q-img v-if="s.imagemUrl" :src="s.imagemUrl" :alt="s.nome" fit="cover" />
+            <q-img
+              v-if="s.imagemUrl"
+              :src="s.imagemUrl"
+              :alt="s.nome"
+              fit="cover"
+            />
             <q-icon v-else :name="s.icone" size="34px" color="primary" />
           </div>
-          <div class="servico-nome">{{ s.nome }}</div>
+          <div class="categoria-nome text-caption" style="margin-top: 5px">
+            {{ s.nome }}
+          </div>
         </router-link>
       </div>
     </section>
@@ -124,8 +139,19 @@ import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { useSessaoStore } from "src/stores/sessao";
 import { useCatalogoStore } from "src/stores/catalogo";
 
-type ServicoInicio = { uuid: string; nome: string; icone: string; imagemUrl: string | null };
-type GrupoInicio = { uuid: string; nome: string; icone: string; imagemUrl: string | null; servicos: ServicoInicio[] };
+type ServicoInicio = {
+  uuid: string;
+  nome: string;
+  icone: string;
+  imagemUrl: string | null;
+};
+type GrupoInicio = {
+  uuid: string;
+  nome: string;
+  icone: string;
+  imagemUrl: string | null;
+  servicos: ServicoInicio[];
+};
 
 const sessao = useSessaoStore();
 const catalogo = useCatalogoStore();
@@ -141,7 +167,7 @@ const gruposInicio = computed<GrupoInicio[]>(() =>
     c.grupos
       .filter((g) => g.mostrarNoInicio)
       .map((g) => {
-        const iconeGrupo = g.icone || c.icone || "build";
+        const iconeGrupo = g.icone || c.icone;
         return {
           uuid: g.uuid,
           nome: g.nome,
@@ -149,7 +175,12 @@ const gruposInicio = computed<GrupoInicio[]>(() =>
           imagemUrl: g.imagemUrl ?? null,
           servicos: g.servicos
             .filter((s) => s.mostrarNoInicio !== false)
-            .map((s) => ({ uuid: s.uuid, nome: s.nome, icone: s.icone || iconeGrupo, imagemUrl: s.imagemUrl ?? null })),
+            .map((s) => ({
+              uuid: s.uuid,
+              nome: s.nome,
+              icone: s.icone || "build",
+              imagemUrl: s.imagemUrl ?? null,
+            })),
         };
       })
       .filter((g) => g.servicos.length > 0),
