@@ -79,7 +79,7 @@
               >
                 <div class="grupo-titulo row items-center no-wrap">
                   <q-icon
-                    :name="g.icone || categoriaAberta.icone || 'build'"
+                    :name="g.icone || categoriaAberta.icone || 'grid_view'"
                     color="primary"
                     size="20px"
                     class="q-mr-sm"
@@ -105,7 +105,9 @@
                     color="primary"
                     :text-color="servicoUuid === sv.uuid ? 'white' : 'primary'"
                     class="servico"
-                    :icon="sv.icone || g.icone || categoriaAberta.icone || 'build'"
+                    :icon="
+                      sv.icone || g.icone || categoriaAberta.icone || 'build'
+                    "
                     @click="escolherServico(sv.uuid)"
                   >
                     {{ sv.nome }}
