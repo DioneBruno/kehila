@@ -46,24 +46,57 @@
                 class="q-mb-sm"
                 @click="categoriaAbertaUuid = ''"
               />
-              <div class="text-subtitle1 text-weight-bold q-mb-sm">
-                {{ categoriaAberta.nome }}
+              <div class="row items-center no-wrap q-gutter-x-md q-mb-md">
+                <q-avatar size="56px" rounded class="miniatura">
+                  <img
+                    v-if="categoriaAberta.imagemUrl"
+                    :src="categoriaAberta.imagemUrl"
+                    :alt="categoriaAberta.nome"
+                  />
+                  <q-icon
+                    v-else
+                    :name="categoriaAberta.icone || 'build'"
+                    size="30px"
+                    color="primary"
+                  />
+                </q-avatar>
+                <div class="col">
+                  <div class="text-subtitle1 text-weight-bold">
+                    {{ categoriaAberta.nome }}
+                  </div>
+                  <div class="text-caption text-grey-7">
+                    Toque no serviço que você precisa.
+                  </div>
+                </div>
               </div>
-              <section
+
+              <q-card
                 v-for="g in categoriaAberta.grupos"
                 :key="g.uuid"
-                class="q-mb-md"
+                flat
+                bordered
+                class="grupo q-mb-md"
               >
-                <div class="row items-center no-wrap text-subtitle2 text-grey-8 q-mb-xs">
+                <div class="grupo-titulo row items-center no-wrap">
                   <q-icon
                     :name="g.icone || categoriaAberta.icone || 'build'"
                     color="primary"
                     size="20px"
                     class="q-mr-sm"
                   />
-                  {{ g.nome }}
+                  <div class="col text-subtitle2 text-weight-bold">
+                    {{ g.nome }}
+                  </div>
+                  <q-badge
+                    rounded
+                    color="grey-3"
+                    text-color="grey-8"
+                    :label="g.servicos.length"
+                    :aria-label="`${g.servicos.length} serviços`"
+                  />
                 </div>
-                <div class="chips">
+                <q-separator />
+                <div class="chips q-pa-md">
                   <q-chip
                     v-for="sv in g.servicos"
                     :key="sv.uuid"
@@ -78,36 +111,47 @@
                     {{ sv.nome }}
                   </q-chip>
                 </div>
-              </section>
+              </q-card>
             </div>
 
-            <div v-else class="row q-col-gutter-sm">
-              <div v-for="c in categorias" :key="c.uuid" class="col-12">
-                <q-btn
-                  :outline="servicoEscolhido?.categoriaUuid !== c.uuid"
-                  :unelevated="servicoEscolhido?.categoriaUuid === c.uuid"
-                  color="primary"
-                  no-caps
-                  align="left"
-                  class="full-width categoria"
-                  @click="categoriaAbertaUuid = c.uuid"
-                >
-                  <q-img
-                    v-if="c.imagemUrl"
-                    :src="c.imagemUrl"
-                    :alt="c.nome"
-                    fit="cover"
-                    class="imagem-categoria q-mr-md"
-                  />
-                  <q-icon
-                    v-else
-                    :name="c.icone || 'build'"
-                    size="32px"
-                    class="q-mr-md"
-                  />
-                  <span class="col text-body2 text-left">{{ c.nome }}</span>
-                </q-btn>
-              </div>
+            <div v-else class="column q-gutter-y-sm">
+              <q-card
+                v-for="c in categorias"
+                :key="c.uuid"
+                v-ripple
+                flat
+                bordered
+                tabindex="0"
+                role="button"
+                class="categoria cursor-pointer"
+                :class="{
+                  'categoria--escolhida':
+                    servicoEscolhido?.categoriaUuid === c.uuid,
+                }"
+                @click="categoriaAbertaUuid = c.uuid"
+                @keyup.enter="categoriaAbertaUuid = c.uuid"
+              >
+                <div class="row items-center no-wrap q-pa-sm q-gutter-x-md">
+                  <q-avatar size="56px" rounded class="miniatura">
+                    <img v-if="c.imagemUrl" :src="c.imagemUrl" :alt="c.nome" />
+                    <q-icon
+                      v-else
+                      :name="c.icone || 'build'"
+                      size="30px"
+                      color="primary"
+                    />
+                  </q-avatar>
+                  <div class="col">
+                    <div class="text-body1 text-weight-medium ellipsis-2-lines">
+                      {{ c.nome }}
+                    </div>
+                    <div class="text-caption text-grey-7">
+                      {{ resumoCategoria(c) }}
+                    </div>
+                  </div>
+                  <q-icon name="chevron_right" size="24px" color="grey-6" />
+                </div>
+              </q-card>
             </div>
           </template>
         </template>
@@ -797,6 +841,11 @@ const rotuloDescricao = computed(() => {
   return "Descreva o serviço (opcional se enviar áudio ou foto)";
 });
 
+function resumoCategoria(c: CategoriaPublica) {
+  const total = c.grupos.reduce((n, g) => n + g.servicos.length, 0);
+  return total === 1 ? "1 serviço" : `${total} serviços`;
+}
+
 // Endereço pré-preenchido com o do perfil.
 const p = sessao.pessoa;
 const endereco = reactive({
@@ -1116,7 +1165,33 @@ async function enviar() {
   display: none;
 }
 .categoria {
-  min-height: 72px;
+  border-radius: 12px;
+  transition: border-color 0.15s;
+}
+.categoria:hover,
+.categoria:focus-visible {
+  border-color: var(--q-primary);
+}
+.categoria--escolhida {
+  border-color: var(--q-primary);
+  background: color-mix(in srgb, var(--q-primary) 6%, white);
+}
+.miniatura {
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--q-primary) 10%, white);
+}
+.miniatura img {
+  object-fit: cover;
+}
+.grupo {
+  border-radius: 12px;
+  overflow: hidden;
+}
+.grupo-titulo {
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--q-primary) 6%, white);
+  border-left: 4px solid var(--q-primary);
 }
 .chips {
   display: flex;
@@ -1155,10 +1230,5 @@ async function enviar() {
   align-self: stretch;
   margin-left: 35px;
   border-left: 3px dashed #bdbdbd;
-}
-.imagem-categoria {
-  width: 56px;
-  height: 56px;
-  border-radius: 8px;
 }
 </style>
