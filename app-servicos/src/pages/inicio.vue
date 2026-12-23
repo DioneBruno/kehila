@@ -25,7 +25,9 @@
             color="primary"
           />
         </div>
-        <div class="categoria-nome ellipsis">{{ c.nome }}</div>
+        <div class="ellipsis text-caption" style="font-size: 10px">
+          {{ c.nome }}
+        </div>
       </router-link>
     </div>
 

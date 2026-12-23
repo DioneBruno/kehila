@@ -527,7 +527,8 @@
             stack-label
             lines="2"
             type="textarea"
-            :label="rotuloDescricao"
+            label="Detalhes"
+            :hint="rotuloDescricao"
             maxlength="5000"
           />
 
@@ -783,8 +784,7 @@ watch(destino, async (c) => {
 });
 
 const rotuloDescricao = computed(() => {
-  if (pedeTrajeto.value)
-    return "Detalhes (opcional): o que levar, quantas pessoas, observações";
+  if (pedeTrajeto.value) return "O que levar, quantas pessoas, observações";
   if (!aceitaMidia.value) return "Descreva o serviço";
   return "Descreva o serviço (opcional se enviar áudio ou foto)";
 });
