@@ -158,7 +158,8 @@ type ServicoInicio = {
 type GrupoInicio = {
   uuid: string;
   nome: string;
-  icone: string;
+  /** Do grupo ou, sem um próprio, da categoria; null usa o ícone padrão no template. */
+  icone: string | null;
   imagemUrl: string | null;
   servicos: ServicoInicio[];
 };
