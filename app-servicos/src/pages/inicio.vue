@@ -3,6 +3,32 @@
   <q-page v-else class="pagina">
     <div class="text-h6 q-mb-md">Olá, {{ primeiroNome }}!</div>
 
+    <div v-if="categorias.length" class="categorias q-mb-lg">
+      <router-link
+        v-for="c in categorias"
+        :key="c.uuid"
+        :to="{ name: 'pedido-novo', query: { categoria: c.uuid } }"
+        class="categoria"
+      >
+        <div class="categoria-imagem">
+          <q-img
+            v-if="c.imagemUrl"
+            :src="c.imagemUrl"
+            :alt="c.nome"
+            :ratio="1"
+            fit="cover"
+          />
+          <q-icon
+            v-else
+            :name="c.icone || 'build'"
+            size="36px"
+            color="primary"
+          />
+        </div>
+        <div class="categoria-nome ellipsis">{{ c.nome }}</div>
+      </router-link>
+    </div>
+
     <q-btn
       color="primary"
       unelevated
@@ -68,9 +94,12 @@ import PedidosParaMim from "pages/prestador/pedidosParaMim.vue";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import type { PedidoResumo } from "src/@modules/servicos/pedido.http";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
+import { categoriaHttp } from "src/@modules/servicos/categoria.http";
+import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import { useSessaoStore } from "src/stores/sessao";
 
 const sessao = useSessaoStore();
+const categorias = ref<CategoriaPublica[]>([]);
 const pedidos = ref<PedidoResumo[]>([]);
 const carregando = ref(true);
 
@@ -89,9 +118,69 @@ async function carregar() {
   }
 }
 
-onMounted(carregar);
+async function carregarCategorias() {
+  try {
+    categorias.value = await categoriaHttp.listar();
+  } catch {
+    // sem categorias, a faixa simplesmente não aparece
+  }
+}
+
+onMounted(() => {
+  void carregar();
+  if (sessao.modo !== "prestador") void carregarCategorias();
+});
 aoVivo(
   ["pedido:atualizado", "conversa:atualizada", "mensagem:nova"],
   () => void carregar(),
 );
 </script>
+
+<style scoped>
+/* Faixa de categorias com rolagem lateral; vai até as bordas da tela, sem barra de rolagem. */
+.categorias {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  margin-left: -16px;
+  margin-right: -16px;
+  padding: 0 16px 4px;
+}
+.categorias::-webkit-scrollbar {
+  display: none;
+}
+.categoria {
+  flex: 0 0 auto;
+  width: 84px;
+  scroll-snap-align: start;
+  text-align: center;
+  text-decoration: none;
+  color: inherit;
+}
+.categoria-imagem {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--q-primary) 10%, white);
+  transition: transform 0.15s;
+}
+.categoria:active .categoria-imagem {
+  transform: scale(0.95);
+}
+.categoria-imagem .q-img {
+  width: 100%;
+  height: 100%;
+}
+.categoria-nome {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+</style>
