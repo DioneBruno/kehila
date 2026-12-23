@@ -7,12 +7,20 @@ export const MSG_CATEGORIA_DUPLICADA = "Já existe uma categoria com este nome";
 export const MSG_CATEGORIA_EM_USO = "Categoria em uso: desative em vez de excluir";
 export const MSG_CATEGORIA_COM_GRUPOS = "Categoria com grupos: exclua ou desative os grupos antes";
 
-export type CategoriaDados = { nome: string; icone: string | null; ordem: number; ativa: boolean; imagemArquivoUuid: string | null };
+export type CategoriaDados = {
+  nome: string;
+  icone: string | null;
+  ordem: number;
+  ativa: boolean;
+  /** Aparece na faixa de categorias do início do app. */
+  mostrarNoInicio: boolean;
+  imagemArquivoUuid: string | null;
+};
 export type Categoria = CategoriaDados & { uuid: string };
 /** Linha lida com o caminho da imagem no storage (só para gerar a URL; não sai na API). */
 export type CategoriaComCaminho = Categoria & { imagemPath: string | null };
 
-const COLUNAS = `c.uuid, c.nome, c.icone, c.ordem, c.ativa, c.imagem_arquivo_uuid, a.path AS imagem_path`;
+const COLUNAS = `c.uuid, c.nome, c.icone, c.ordem, c.ativa, c.mostrar_no_inicio, c.imagem_arquivo_uuid, a.path AS imagem_path`;
 const FROM = `FROM servico_categorias c
   LEFT JOIN servico_arquivos a ON a.uuid = c.imagem_arquivo_uuid AND a.company_uuid = c.company_uuid AND a.confirmado AND a.deleted_at IS NULL`;
 
@@ -23,6 +31,7 @@ function mapear(l: any): CategoriaComCaminho {
     icone: l.icone,
     ordem: l.ordem,
     ativa: l.ativa,
+    mostrarNoInicio: l.mostrar_no_inicio,
     imagemArquivoUuid: l.imagem_arquivo_uuid,
     imagemPath: l.imagem_path ?? null,
   };
@@ -65,8 +74,9 @@ export class CategoriasRepository {
     const uuid = randomUUID();
     try {
       await this.hub.database!.query(
-        `INSERT INTO servico_categorias (uuid, company_uuid, nome, icone, ordem, ativa, imagem_arquivo_uuid) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [uuid, companyUuid, dados.nome, dados.icone, dados.ordem, dados.ativa, dados.imagemArquivoUuid],
+        `INSERT INTO servico_categorias (uuid, company_uuid, nome, icone, ordem, ativa, imagem_arquivo_uuid, mostrar_no_inicio)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [uuid, companyUuid, dados.nome, dados.icone, dados.ordem, dados.ativa, dados.imagemArquivoUuid, dados.mostrarNoInicio],
       );
     } catch (e) {
       traduzirErro(e);
@@ -79,9 +89,9 @@ export class CategoriasRepository {
     try {
       // UPDATE ... RETURNING no driver do TypeORM devolve [linhas, quantidade].
       [linhas] = await this.hub.database!.query(
-        `UPDATE servico_categorias SET nome = $3, icone = $4, ordem = $5, ativa = $6, imagem_arquivo_uuid = $7, updated_at = now()
+        `UPDATE servico_categorias SET nome = $3, icone = $4, ordem = $5, ativa = $6, imagem_arquivo_uuid = $7, mostrar_no_inicio = $8, updated_at = now()
          WHERE company_uuid = $1 AND uuid = $2 AND deleted_at IS NULL RETURNING uuid`,
-        [companyUuid, uuid, dados.nome, dados.icone, dados.ordem, dados.ativa, dados.imagemArquivoUuid],
+        [companyUuid, uuid, dados.nome, dados.icone, dados.ordem, dados.ativa, dados.imagemArquivoUuid, dados.mostrarNoInicio],
       );
     } catch (e) {
       traduzirErro(e);

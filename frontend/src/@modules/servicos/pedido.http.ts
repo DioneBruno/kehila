@@ -36,6 +36,11 @@ export type PedidoDetalhe = {
     latitude: number | null;
     longitude: number | null;
   };
+  /** Serviço com trajeto: o endereço é a partida; aqui a chegada e a distância em linha reta. */
+  trajeto: {
+    distanciaKm: number;
+    destino: { cidade: string | null; uf: string | null; latitude: number | null; longitude: number | null };
+  } | null;
   criadoEm: string;
   contratadoEm: string | null;
   finalizadoEm: string | null;

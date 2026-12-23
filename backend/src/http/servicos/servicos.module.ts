@@ -21,6 +21,8 @@ import { ModuloServicosMiddleware } from "../middleware/modulo.middleware";
 import { JwtAuthMiddleware } from "../middleware/jwtAuth.middleware";
 import { InternoMiddleware } from "../middleware/perfil.middleware";
 import { PublicoController } from "./publico.controller";
+import { ImagensPublicasController } from "./imagensPublicas.controller";
+import { ImagemPublicaUsecase } from "src/@modules/servicos/categorias/imagemPublica.usecase";
 import { AppPessoasController } from "./appPessoas.controller";
 import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
 import { CadastrarClienteEmailUsecase, CadastrarClienteUsecase, MeuPerfilUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
@@ -111,7 +113,18 @@ import {
 } from "src/@modules/servicos/conversas/conversas.usecases";
 
 @Module({
-  controllers: [PublicoController, PainelCadastrosController, PainelPrestadoresController, PainelOperacaoController, AppPessoasController, AppPrestadorController, AppArquivosController, AppPedidosController, AppConversasController],
+  controllers: [
+    PublicoController,
+    ImagensPublicasController,
+    PainelCadastrosController,
+    PainelPrestadoresController,
+    PainelOperacaoController,
+    AppPessoasController,
+    AppPrestadorController,
+    AppArquivosController,
+    AppPedidosController,
+    AppConversasController,
+  ],
   providers: [
     ServicosCron,
     ServicosGateway,
@@ -190,6 +203,11 @@ import {
     { provide: OcorrenciasRepository, useFactory: (hub: ConnectionHub) => new OcorrenciasRepository(hub), inject: [ConnectionHub] },
     { provide: RegistrarNaoRealizadoUsecase, useFactory: (r: OcorrenciasRepository) => new RegistrarNaoRealizadoUsecase(r), inject: [OcorrenciasRepository] },
     { provide: CategoriasRepository, useFactory: (hub: ConnectionHub) => new CategoriasRepository(hub), inject: [ConnectionHub] },
+    {
+      provide: ImagemPublicaUsecase,
+      useFactory: (hub: ConnectionHub) => new ImagemPublicaUsecase(hub, new ConnectionStorageAwsS3()),
+      inject: [ConnectionHub],
+    },
     { provide: ArvoreRepository, useFactory: (hub: ConnectionHub) => new ArvoreRepository(hub), inject: [ConnectionHub] },
     {
       provide: ArvorePainelUsecase,
@@ -308,7 +326,7 @@ import {
       provide: ConfigServicos,
       useFactory: (repository: ConfigServicosRepository, hub: ConnectionHub) => {
         const storage = new ConnectionStorageAwsS3();
-        return new ConfigServicos(repository, storage, new ArvorePublicaUsecase(new ArvoreRepository(hub), storage));
+        return new ConfigServicos(repository, storage, new ArvorePublicaUsecase(new ArvoreRepository(hub)));
       },
       inject: [ConfigServicosRepository, ConnectionHub],
     },

@@ -25,6 +25,9 @@
           <q-item-section>
             <q-item-label class="text-weight-medium">{{ p.titulo }}</q-item-label>
             <q-item-label caption>{{ p.categoria }} › {{ p.servico }} · {{ [p.bairro, p.cidade].filter(Boolean).join(", ") }}</q-item-label>
+            <q-item-label v-if="p.trajeto" caption>
+              <q-icon name="route" class="q-mr-xs" />{{ formatarKm(p.trajeto.distanciaKm) }} até {{ p.trajeto.destino.cidade ?? "fora da área" }}
+            </q-item-label>
             <q-item-label caption>
               <span v-if="p.quando">{{ p.quando }} · </span>{{ formatarDataHora(p.criadoEm) }}
               <q-icon v-if="p.midias.fotos" name="photo_camera" class="q-ml-sm" /><span v-if="p.midias.fotos"> {{ p.midias.fotos }}</span>
@@ -47,6 +50,7 @@ import { computed, onMounted, ref } from "vue";
 import StatusPrestador from "components/StatusPrestador.vue";
 import { aoVivo, RECONECTOU } from "src/@modules/servicos/aoVivo";
 import { formatarDataHora } from "src/@modules/servicos/formatar";
+import { formatarKm } from "src/@modules/servicos/localizacao";
 import { prestadorHttp } from "src/@modules/servicos/prestador.http";
 import type { PedidoParaMim } from "src/@modules/servicos/prestador.http";
 import { useSessaoStore } from "src/stores/sessao";

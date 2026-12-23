@@ -55,6 +55,7 @@
               <q-item-label :class="{ 'text-grey-6': !c.ativa }" class="text-weight-medium">
                 {{ c.nome }}
                 <q-badge v-if="!c.ativa" color="grey-6" label="Inativa" class="q-ml-xs" />
+                <q-badge v-if="c.ativa && !c.mostrarNoInicio" color="grey-5" label="Fora do início" class="q-ml-xs" />
               </q-item-label>
               <q-item-label caption>
                 Ordem {{ c.ordem }} · {{ contarGrupos(c) }} · {{ contarServicos(c) }}
@@ -108,7 +109,7 @@
             <div v-for="g in c.grupos" :key="g.uuid" class="q-mt-sm">
               <q-item dense class="rounded-borders bg-grey-2">
                 <q-item-section avatar style="min-width: 32px">
-                  <q-icon name="folder" size="xs" :color="g.ativo ? 'grey-7' : 'grey-5'" />
+                  <q-icon :name="g.icone || c.icone || 'folder'" size="xs" :color="g.ativo ? 'grey-7' : 'grey-5'" />
                 </q-item-section>
                 <q-item-section>
                   <q-item-label :class="{ 'text-grey-6': !g.ativo }" class="text-weight-medium">
@@ -162,10 +163,25 @@
                   <q-item-section class="text-grey-6">Nenhum serviço</q-item-section>
                 </q-item>
                 <q-item v-for="s in g.servicos" :key="s.uuid">
+                  <q-item-section avatar style="min-width: 28px">
+                    <q-icon
+                      :name="s.icone || g.icone || c.icone || 'build'"
+                      size="xs"
+                      :color="s.icone ? (s.ativo ? 'grey-7' : 'grey-5') : 'grey-4'"
+                    >
+                      <q-tooltip v-if="!s.icone">Sem ícone próprio: usa o do grupo ou da categoria</q-tooltip>
+                    </q-icon>
+                  </q-item-section>
                   <q-item-section>
                     <q-item-label :class="{ 'text-grey-6': !s.ativo }">
                       {{ s.nome }}
                       <q-badge v-if="!s.ativo" color="grey-6" label="Inativo" class="q-ml-xs" />
+                      <q-badge v-if="s.pedeTrajeto" color="indigo-5" label="Trajeto" class="q-ml-xs">
+                        <q-tooltip>Pede partida, chegada e calcula os km</q-tooltip>
+                      </q-badge>
+                      <q-badge v-if="!s.aceitaMidia" color="orange-7" label="Sem mídia" class="q-ml-xs">
+                        <q-tooltip>O pedido não aceita áudio, fotos ou vídeos</q-tooltip>
+                      </q-badge>
                     </q-item-label>
                   </q-item-section>
                   <q-item-section side>
@@ -215,7 +231,7 @@
               v-model="form.icone"
               label="Ícone"
               filled
-              hint="Nome do ícone Material, ex.: plumbing"
+              hint="Nome do ícone Material (fonts.google.com/icons), ex.: plumbing"
             >
               <template v-if="form.icone" v-slot:append><q-icon :name="form.icone" /></template>
             </q-input>
@@ -253,10 +269,13 @@
                   @click="removerImagem"
                 />
               </div>
-              <div class="text-caption text-grey-6 q-mt-xs">Sem imagem, o app mostra o ícone.</div>
+              <div class="text-caption text-grey-6 q-mt-xs">
+                Com imagem, o app mostra a imagem; sem imagem, mostra o ícone.
+              </div>
             </div>
             <q-input v-model.number="form.ordem" label="Ordem" type="number" filled />
             <q-toggle v-model="form.ativa" label="Ativa" />
+            <q-toggle v-model="form.mostrarNoInicio" label="Mostrar no início do app" />
           </q-card-section>
           <q-card-actions align="right">
             <q-btn flat no-caps label="Cancelar" color="grey-7" @click="dialogo = false" />
@@ -283,8 +302,34 @@
               lazy-rules
               no-error-icon
             />
+            <q-input
+              v-model="item.icone"
+              label="Ícone"
+              filled
+              maxlength="60"
+              :hint="dicaIconeItem"
+            >
+              <template v-slot:append>
+                <q-icon :name="item.icone.trim() || iconeHerdado" :color="item.icone.trim() ? undefined : 'grey-5'" />
+              </template>
+            </q-input>
             <q-input v-model.number="item.ordem" label="Ordem" type="number" filled />
             <q-toggle v-model="item.ativo" label="Ativo" />
+            <template v-if="item.tipo === 'servico'">
+              <q-separator />
+              <div class="text-subtitle2">No pedido do cliente</div>
+              <div>
+                <q-toggle v-model="item.pedeTrajeto" label="Pede trajeto (partida e chegada)" />
+                <div class="text-caption text-grey-7 q-pl-xl">
+                  O cliente marca no mapa os locais de partida e de chegada e o pedido mostra a distância em km (linha reta).
+                  Use em transportes de passageiro, mudança ou mercadoria.
+                </div>
+              </div>
+              <div>
+                <q-toggle v-model="item.aceitaMidia" label="Aceita áudio, fotos e vídeos" />
+                <div class="text-caption text-grey-7 q-pl-xl">Desligado, o cliente só descreve por texto.</div>
+              </div>
+            </template>
           </q-card-section>
           <q-card-actions align="right">
             <q-btn flat no-caps label="Cancelar" color="grey-7" @click="item.aberto = false" />
@@ -311,8 +356,13 @@ type ItemForm = {
   pai: string;
   editando: string | null;
   nome: string;
+  /** Nome do Material Icons; vazio usa o do pai. */
+  icone: string;
   ordem: number;
   ativo: boolean;
+  /** Só para serviço. */
+  pedeTrajeto: boolean;
+  aceitaMidia: boolean;
 };
 
 function plural(n: number, um: string, varios: string) {
@@ -342,7 +392,7 @@ export default defineComponent({
       itens: [] as CategoriaNo[],
       dialogo: false,
       editando: null as string | null,
-      form: { nome: "", icone: "", ordem: 0, ativa: true },
+      form: { nome: "", icone: "", ordem: 0, ativa: true, mostrarNoInicio: true },
       imagemArquivoUuid: null as string | null,
       previa: null as string | null,
       imagemRemovida: false,
@@ -356,8 +406,11 @@ export default defineComponent({
       pai: "",
       editando: null,
       nome: "",
+      icone: "",
       ordem: 0,
       ativo: true,
+      pedeTrajeto: false,
+      aceitaMidia: true,
     });
 
     async function carregar() {
@@ -373,6 +426,7 @@ export default defineComponent({
         icone: categoria?.icone ?? "",
         ordem: categoria?.ordem ?? data.itens.length,
         ativa: categoria?.ativa ?? true,
+        mostrarNoInicio: categoria?.mostrarNoInicio ?? true,
       };
       liberarPreviaLocal();
       enviada = null;
@@ -429,6 +483,7 @@ export default defineComponent({
         icone: data.form.icone?.trim() || null,
         ordem: Number(data.form.ordem) || 0,
         ativa: data.form.ativa,
+        mostrarNoInicio: data.form.mostrarNoInicio,
         ...imagem,
       });
       if (ok) {
@@ -459,8 +514,11 @@ export default defineComponent({
         pai,
         editando: atual?.uuid ?? null,
         nome: atual?.nome ?? "",
+        icone: atual?.icone ?? "",
         ordem: atual?.ordem ?? irmaos(tipo, pai),
         ativo: atual?.ativo ?? true,
+        pedeTrajeto: atual && "pedeTrajeto" in atual ? atual.pedeTrajeto : false,
+        aceitaMidia: atual && "aceitaMidia" in atual ? atual.aceitaMidia : true,
       } satisfies ItemForm);
     }
 
@@ -469,6 +527,20 @@ export default defineComponent({
       if (tipo === "grupo") return editando ? "Editar grupo" : "Novo grupo";
       return editando ? "Editar serviço" : "Novo serviço";
     });
+
+    /** Ícone que o item usa sem um próprio: o do grupo (serviço) ou o da categoria. */
+    const iconeHerdado = computed(() => {
+      if (item.tipo === "grupo") return data.itens.find((c) => c.uuid === item.pai)?.icone || "folder";
+      for (const c of data.itens) {
+        const g = c.grupos.find((x) => x.uuid === item.pai);
+        if (g) return g.icone || c.icone || "build";
+      }
+      return "build";
+    });
+
+    const dicaIconeItem = computed(() =>
+      `Nome do ícone Material, ex.: plumbing. Vazio: usa o ${item.tipo === "grupo" ? "da categoria" : "do grupo"}.`,
+    );
 
     const mensagemNome = computed(() =>
       item.tipo === "grupo"
@@ -480,13 +552,14 @@ export default defineComponent({
       const { tipo, pai, editando } = item;
       const input = {
         nome: item.nome.trim(),
+        icone: item.icone.trim() || null,
         ordem: Number(item.ordem) || 0,
         ativo: item.ativo,
       };
       const ok =
         tipo === "grupo"
           ? await $service.salvarGrupo(editando, pai, input)
-          : await $service.salvarServico(editando, pai, input);
+          : await $service.salvarServico(editando, pai, { ...input, pedeTrajeto: item.pedeTrajeto, aceitaMidia: item.aceitaMidia });
       if (!ok) return;
       item.aberto = false;
       // Mostra o que acabou de ser incluído: abre a categoria do grupo/serviço.
@@ -527,6 +600,8 @@ export default defineComponent({
       ehAdmin,
       tituloItem,
       mensagemNome,
+      iconeHerdado,
+      dicaIconeItem,
       abrirDialogo,
       escolherImagem,
       removerImagem,

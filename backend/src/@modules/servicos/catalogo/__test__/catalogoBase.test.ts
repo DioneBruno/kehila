@@ -78,6 +78,42 @@ describe("catálogo base de serviços", () => {
     expect(grupos).toHaveLength(catalogoArquivo.metadata.counts.groups);
     expect(servicos).toHaveLength(catalogoArquivo.metadata.counts.services);
     expect(servicos.filter((s) => !s.ativo).length).toBeGreaterThan(0);
+    const semIcone = [...catalogo.categorias, ...grupos, ...servicos].filter((i) => !i.icone).map((i) => i.nome);
+    expect(semIcone).toEqual([]);
+  });
+
+  test("ícone do catálogo: entra nos itens novos e, nos existentes, só preenche o que está vazio", async () => {
+    const comIcones: CatalogoBase = {
+      categorias: [
+        {
+          ...item("Casa", 1),
+          icone: "home",
+          grupos: [{ ...item("Hidráulica", 1), icone: "plumbing", servicos: [{ ...item("Vazamento", 1), icone: "water_drop" }] }],
+        },
+        { ...item("Aulas", 2), icone: "school", grupos: [{ ...item("Idiomas", 1), icone: "translate", servicos: [item("Inglês", 1)] }] },
+      ],
+    };
+    const casa = randomUUID();
+    const hidraulica = randomUUID();
+    await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome, icone) VALUES ($1, $2, 'Casa', 'cottage')`, [casa, C]);
+    await dataSource.query(`INSERT INTO servico_grupos (uuid, company_uuid, categoria_uuid, nome) VALUES ($1, $2, $3, 'Hidráulica')`, [
+      hidraulica,
+      C,
+      casa,
+    ]);
+    await new ImportarCatalogoBaseUsecase(repo, comIcones).execute(C);
+    expect((await linhas("servico_categorias")).map((c: any) => [c.nome, c.icone])).toEqual([
+      ["Aulas", "school"],
+      ["Casa", "cottage"],
+    ]);
+    expect((await linhas("servico_grupos")).map((g: any) => [g.nome, g.icone])).toEqual([
+      ["Hidráulica", "plumbing"],
+      ["Idiomas", "translate"],
+    ]);
+    expect((await linhas("servico_servicos")).map((s: any) => [s.nome, s.icone])).toEqual([
+      ["Inglês", null],
+      ["Vazamento", "water_drop"],
+    ]);
   });
 
   test("banco vazio: cria tudo com ordem e ativo do arquivo, sem ícone", async () => {
@@ -180,6 +216,9 @@ describe("catálogo base de serviços", () => {
       categories: [{ name: "Casa", sortOrder: 1, isActive: true, groups: [{ name: " ", sortOrder: 1, isActive: true, services: [] }] }],
     };
     expect(() => lerCatalogo(ruim)).toThrow("Catálogo base inválido");
+    expect(() => lerCatalogo({ categories: [{ name: "X", icon: "Não é ícone", sortOrder: 1, isActive: true, groups: [] }] })).toThrow(
+      "Catálogo base inválido",
+    );
     expect(() => lerCatalogo({ categories: "x" })).toThrow("Catálogo base inválido");
     const repetido = {
       categories: [

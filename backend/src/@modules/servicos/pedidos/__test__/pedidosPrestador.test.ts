@@ -116,6 +116,19 @@ describe("pedidos para o prestador", () => {
     expect(lista[0]).toMatchObject({ categoria: "Cat PP", servico: "Servico", bairro: "Centro", cidade: "São Paulo", midias: { fotos: 2, videos: 0, audios: 1 }, jaConversando: false });
   });
 
+  test("pedido com trajeto: antes de contratar, lista e detalhe mostram só km e cidade de chegada, sem o ponto", async () => {
+    const uuid = await pedidoHa(0);
+    await dataSource.query(
+      `UPDATE servico_pedidos SET destino_latitude = -22.123456, destino_longitude = -43.654321, destino_cidade = 'Rio de Janeiro', destino_uf = 'RJ', distancia_km = 357.4 WHERE uuid = $1`,
+      [uuid],
+    );
+    const esperado = { distanciaKm: 357.4, destino: { cidade: "Rio de Janeiro", uf: "RJ" } };
+    expect((await listar.execute(A, P.ouro))[0].trajeto).toEqual(esperado);
+    const d: any = await detalhar.execute(A, P.ouro, uuid);
+    expect(d.trajeto).toEqual(esperado);
+    expect(JSON.stringify(d)).not.toContain("22.123456");
+  });
+
   test("detalhe mostra só bairro, cidade e uf, com os arquivos", async () => {
     const uuid = await pedidoHa(0);
     await dataSource.query(`INSERT INTO servico_arquivos (uuid, company_uuid, dono_tipo, dono_uuid, midia, path, confirmado, enviado_por_pessoa_uuid) VALUES ($4, $1, 'pedido', $2, 'foto', 'a', true, $3)`, [A, uuid, P.cliente, id(900)]);
@@ -123,8 +136,9 @@ describe("pedidos para o prestador", () => {
     expect(d).toMatchObject({ bairro: "Centro", cidade: "São Paulo", uf: "SP", arquivos: [{ uuid: id(900), midia: "foto" }] });
     const texto = JSON.stringify(d);
     expect(texto).not.toContain("Rua Secreta");
-    expect(Object.keys(d).sort()).toEqual(["arquivos", "bairro", "categoria", "cidade", "criadoEm", "descricao", "jaConversando", "quando", "servico", "titulo", "uf", "uuid"]);
+    expect(Object.keys(d).sort()).toEqual(["arquivos", "bairro", "categoria", "cidade", "criadoEm", "descricao", "jaConversando", "quando", "servico", "titulo", "trajeto", "uf", "uuid"]);
     expect(texto).not.toContain("telefone");
+    expect(d.trajeto).toBeNull();
   });
 
   test("jaConversando aparece na lista e no detalhe", async () => {

@@ -3,7 +3,14 @@ import { StorageInterface } from "src/@modules/shared/connections/connectionStor
 import { garantirUuid } from "../shared/garantirUuid";
 import { Categoria, CategoriaComCaminho, CategoriaDados, CategoriasRepository, MSG_CATEGORIA_NAO_ENCONTRADA } from "./categorias.repository";
 
-export type CategoriaInput = { nome?: unknown; icone?: unknown; ordem?: unknown; ativa?: unknown; imagemArquivoUuid?: unknown };
+export type CategoriaInput = {
+  nome?: unknown;
+  icone?: unknown;
+  ordem?: unknown;
+  ativa?: unknown;
+  mostrarNoInicio?: unknown;
+  imagemArquivoUuid?: unknown;
+};
 export type CategoriaComImagem = Categoria & { imagemUrl: string | null };
 
 export const MSG_IMAGEM_INVALIDA = "Imagem inválida";
@@ -53,6 +60,11 @@ function validarAtiva(valor: unknown): boolean {
   return valor;
 }
 
+function validarMostrarNoInicio(valor: unknown): boolean {
+  if (typeof valor !== "boolean") throw new ApiError("Campo mostrar no início deve ser verdadeiro ou falso");
+  return valor;
+}
+
 export class ListarCategoriasUsecase {
   constructor(
     readonly repo: CategoriasRepository,
@@ -74,6 +86,7 @@ export class IncluirCategoriaUsecase {
       icone: validarIcone(input.icone),
       ordem: input.ordem === undefined ? 0 : validarOrdem(input.ordem),
       ativa: input.ativa === undefined ? true : validarAtiva(input.ativa),
+      mostrarNoInicio: input.mostrarNoInicio === undefined ? true : validarMostrarNoInicio(input.mostrarNoInicio),
       imagemArquivoUuid: input.imagemArquivoUuid === undefined ? null : await validarImagem(this.repo, input.companyUuid, input.imagemArquivoUuid),
     };
     return this.repo.incluir(input.companyUuid, dados);
@@ -92,6 +105,7 @@ export class AlterarCategoriaUsecase {
       icone: input.icone === undefined ? atual.icone : validarIcone(input.icone),
       ordem: input.ordem === undefined ? atual.ordem : validarOrdem(input.ordem),
       ativa: input.ativa === undefined ? atual.ativa : validarAtiva(input.ativa),
+      mostrarNoInicio: input.mostrarNoInicio === undefined ? atual.mostrarNoInicio : validarMostrarNoInicio(input.mostrarNoInicio),
       imagemArquivoUuid:
         input.imagemArquivoUuid === undefined ? atual.imagemArquivoUuid : await validarImagem(this.repo, input.companyUuid, input.imagemArquivoUuid),
     };

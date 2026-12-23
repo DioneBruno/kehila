@@ -25,7 +25,7 @@ export class ConfigServicos {
     private readonly arvorePublica: ArvorePublicaUsecase,
   ) {}
 
-  /** Árvore visível do app (categoria → grupo → serviço); a imagem sai como URL assinada (mesma validade do ícone). */
+  /** Árvore visível do app (categoria → grupo → serviço); a imagem sai com endereço fixo (`/servicos/imagens/…`). */
   async categoriasPublicas(companyUuid: string): Promise<CategoriaPublicaNo[]> {
     return this.arvorePublica.execute(companyUuid);
   }

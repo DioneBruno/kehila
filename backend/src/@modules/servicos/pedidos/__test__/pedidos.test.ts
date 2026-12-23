@@ -288,6 +288,110 @@ describe("pedidos do cliente", () => {
     });
   });
 
+  describe("serviço com trajeto e/ou sem mídia", () => {
+    const criarComMapa = new CriarPedidoUsecase(repo, new LocalizarCidadeUsecase(new CidadesAtendidasRepository(new ConnectionHub({ database: dataSource }))));
+    // Quadrado em volta de (-15.6, -56.1), cadastrado como Cuiabá na empresa A.
+    const perimetro = [
+      { latitude: -15.5, longitude: -56.2 },
+      { latitude: -15.5, longitude: -56.0 },
+      { latitude: -15.7, longitude: -56.0 },
+      { latitude: -15.7, longitude: -56.2 },
+    ];
+    const partida = { latitude: -15.6, longitude: -56.1 };
+    const chegadaNaArea = { latitude: -15.65, longitude: -56.05 };
+    // Fora da área (Várzea Grande-ish, mais a oeste).
+    const chegadaFora = { latitude: -15.6, longitude: -56.4 };
+
+    async function parametrizar(pedeTrajeto: boolean, aceitaMidia: boolean) {
+      await dataSource.query(`UPDATE servico_servicos SET pede_trajeto = $2, aceita_midia = $3 WHERE uuid = $1`, [SERVICO[CAT], pedeTrajeto, aceitaMidia]);
+      await dataSource.query(`INSERT INTO servico_cidades (uuid, company_uuid, cidade_ibge, cidade, uf, poligonos) VALUES ($1, $2, $3, 'Cuiabá', 'MT', $4::jsonb)`, [
+        id(82),
+        A,
+        String(CUIABA),
+        JSON.stringify([perimetro]),
+      ]);
+    }
+
+    test("passageiro (trajeto, sem mídia): grava partida, chegada e km em linha reta; descrição opcional; avisa pela cidade da partida", async () => {
+      await parametrizar(true, false);
+      const { uuid } = await criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: partida, destino: chegadaNaArea });
+      const [p] = await dataSource.query(
+        `SELECT cidade, latitude, longitude, destino_latitude, destino_longitude, destino_cidade, destino_uf, distancia_km, descricao FROM servico_pedidos WHERE uuid = $1`,
+        [uuid],
+      );
+      expect(p).toEqual({
+        cidade: "Cuiabá",
+        latitude: "-15.600000",
+        longitude: "-56.100000",
+        destino_latitude: "-15.650000",
+        destino_longitude: "-56.050000",
+        destino_cidade: "Cuiabá",
+        destino_uf: "MT",
+        distancia_km: "7.7",
+        descricao: null,
+      });
+      expect((await avisos(uuid)).map((l: any) => l.prestador_uuid)).toEqual([PR.outraCidade]);
+      expect((await detalhar.execute(A, P.cliente, uuid)).pedido.trajeto).toEqual({
+        distanciaKm: 7.7,
+        destino: { cidade: "Cuiabá", uf: "MT", latitude: -15.65, longitude: -56.05 },
+      });
+      expect((await listar.execute(A, P.cliente))[0].trajeto).toEqual({ distanciaKm: 7.7, destino: { cidade: "Cuiabá", uf: "MT" } });
+    });
+
+    test("chegada fora da área é aceita, sem cidade; partida fora da área é recusada", async () => {
+      await parametrizar(true, false);
+      const { uuid } = await criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: partida, destino: chegadaFora });
+      const [p] = await dataSource.query(`SELECT destino_cidade, destino_uf, distancia_km FROM servico_pedidos WHERE uuid = $1`, [uuid]);
+      expect(p).toEqual({ destino_cidade: null, destino_uf: null, distancia_km: "32.1" });
+      expect(await erro(() => criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: chegadaFora, destino: partida }))).toEqual({
+        status: 400,
+        message: "O local de partida fica fora da área atendida",
+      });
+    });
+
+    test("trajeto exige partida e chegada no mapa", async () => {
+      await parametrizar(true, true);
+      expect(await erro(() => criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: endereco(), destino: chegadaNaArea }))).toEqual({
+        status: 400,
+        message: "Marque o local de partida no mapa",
+      });
+      for (const destino of [undefined, {}, { latitude: -15.6 }]) {
+        expect(await erro(() => criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: partida, destino }))).toEqual({
+          status: 400,
+          message: destino && "latitude" in destino ? "Localização inválida" : "Marque o local de chegada no mapa",
+        });
+      }
+      expect(await dataSource.query(`SELECT 1 FROM servico_pedidos WHERE company_uuid = $1`, [A])).toHaveLength(0);
+    });
+
+    test("mudança (trajeto com mídia): aceita foto e áudio junto do trajeto", async () => {
+      await parametrizar(true, true);
+      await arquivo(id(301), "foto");
+      const { uuid } = await criarComMapa.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: partida, destino: chegadaNaArea, arquivosUuids: [id(301)] });
+      expect((await dataSource.query(`SELECT dono_uuid FROM servico_arquivos WHERE uuid = $1`, [id(301)]))[0].dono_uuid).toBe(uuid);
+    });
+
+    test("sem mídia: recusa arquivos; sem trajeto e sem mídia, a descrição é obrigatória", async () => {
+      await parametrizar(false, false);
+      await arquivo(id(302), "foto");
+      expect(await erro(() => criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", arquivosUuids: [id(302)], endereco: endereco() }))).toEqual({
+        status: 400,
+        message: "Este serviço não aceita áudio, fotos ou vídeos",
+      });
+      expect(await erro(() => criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], endereco: endereco() }))).toEqual({
+        status: 400,
+        message: "Descreva o que você precisa",
+      });
+    });
+
+    test("serviço sem trajeto ignora destino enviado; trajeto nulo nas consultas", async () => {
+      const { uuid } = await criar.execute(A, cliente(), { servicoUuid: SERVICO[CAT], descricao: "x", endereco: endereco(), destino: chegadaNaArea });
+      const [p] = await dataSource.query(`SELECT destino_latitude, distancia_km FROM servico_pedidos WHERE uuid = $1`, [uuid]);
+      expect(p).toEqual({ destino_latitude: null, distancia_km: null });
+      expect((await detalhar.execute(A, P.cliente, uuid)).pedido.trajeto).toBeNull();
+    });
+  });
+
   describe("listar e detalhar", () => {
     test("meus: só do cliente, com conversas e não lidas (só mensagens de prestador, não sistema)", async () => {
       const { uuid, conversa } = await pedidoComConversa();

@@ -2,7 +2,7 @@ import AxiosAdapter from "../http/axiosAdapter";
 import { linkMapaCoordenadas } from "./localizacao";
 import type { PrestadorEu } from "../http/servicos.http";
 import type { Midia } from "./arquivo.http";
-import type { EnderecoPedido, PedidoStatus } from "./pedido.http";
+import type { EnderecoPedido, PedidoStatus, Trajeto } from "./pedido.http";
 
 const http = new AxiosAdapter();
 
@@ -32,6 +32,7 @@ export interface PedidoParaMim {
   criadoEm: string;
   midias: { fotos: number; videos: number; audios: number };
   jaConversando: boolean;
+  trajeto: Trajeto | null;
 }
 
 export interface PedidoParaMimDetalhe {
@@ -47,6 +48,7 @@ export interface PedidoParaMimDetalhe {
   criadoEm: string;
   arquivos: { uuid: string; midia: Midia }[];
   jaConversando: boolean;
+  trajeto: Trajeto | null;
 }
 
 export interface Trabalho {
@@ -58,6 +60,7 @@ export interface Trabalho {
   servico: string;
   quando: string | null;
   endereco: Omit<EnderecoPedido, "cidadeIbge">;
+  trajeto: Trajeto | null;
   cliente: { nome: string; telefone: string | null; email: string | null };
   criadoEm: string;
   contratadoEm: string | null;

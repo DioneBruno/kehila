@@ -28,7 +28,10 @@
       </div>
 
       <section v-for="g in categoria.grupos" :key="g.uuid" class="grupo q-mb-lg">
-        <div class="text-subtitle1 text-weight-bold q-mb-sm">{{ g.nome }}</div>
+        <div class="row items-center no-wrap text-subtitle1 text-weight-bold q-mb-sm">
+          <q-icon :name="g.icone || categoria.icone || 'build'" color="primary" size="22px" class="q-mr-sm" />
+          {{ g.nome }}
+        </div>
         <div class="chips">
           <q-chip
             v-for="s in g.servicos"
@@ -38,6 +41,7 @@
             color="primary"
             size="md"
             class="servico"
+            :icon="s.icone || g.icone || categoria.icone || 'build'"
             :aria-label="`Pedir ${s.nome}`"
             @click="pedirServico(router, s.uuid)"
           >
@@ -52,25 +56,25 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { categoriaHttp } from "src/@modules/servicos/categoria.http";
-import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
+import { useCatalogoStore } from "src/stores/catalogo";
 import { pedirServico } from "src/@modules/servicos/pedirServico";
 import { destino } from "src/@modules/sessao/destino";
 
 const props = defineProps<{ categoriaUuid: string }>();
 
 const router = useRouter();
-const categorias = ref<CategoriaPublica[]>([]);
-const carregando = ref(true);
+const catalogo = useCatalogoStore();
+const categorias = computed(() => catalogo.categorias);
+const carregando = ref(!catalogo.arvore);
 const erro = ref(false);
 
 const categoria = computed(() => categorias.value.find((c) => c.uuid === props.categoriaUuid) ?? null);
 
 async function carregar() {
-  carregando.value = true;
+  carregando.value = !catalogo.arvore;
   erro.value = false;
   try {
-    categorias.value = await categoriaHttp.listar();
+    await catalogo.garantir();
   } catch {
     erro.value = true;
   } finally {

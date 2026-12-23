@@ -1,11 +1,20 @@
 <template>
-  <q-dialog v-model="aberto" :maximized="$q.screen.lt.sm" @show="montar" @hide="desmontar">
+  <q-dialog
+    full-height
+    v-model="aberto"
+    :maximized="$q.screen.lt.sm"
+    @show="montar"
+    @hide="desmontar"
+  >
     <q-card class="column no-wrap mapa-card">
       <q-card-section class="row items-center q-pb-sm">
-        <div class="text-h6 col">Local do serviço</div>
+        <div class="text-h6 col">{{ titulo }}</div>
         <q-btn flat round dense icon="close" @click="cancelar" />
       </q-card-section>
-      <q-card-section class="q-pt-none text-body2 text-grey-8">Arraste o mapa até o pino ficar sobre o local do serviço.</q-card-section>
+      <q-card-section class="q-pt-none text-body2 text-grey-8"
+        >Arraste o mapa até o pino ficar sobre o
+        {{ titulo.toLowerCase() }}.</q-card-section
+      >
 
       <div class="col relative-position mapa-area">
         <div ref="elemento" class="absolute-full" />
@@ -25,9 +34,24 @@
       </div>
 
       <q-card-section class="row items-center q-gutter-sm">
-        <div class="col text-caption text-grey-8">{{ centro ? formatarCoordenadas(centro) : "" }}</div>
-        <q-btn flat no-caps color="primary" label="Cancelar" @click="cancelar" />
-        <q-btn unelevated no-caps color="primary" label="Confirmar local" :disable="!mapa" @click="confirmar" />
+        <div class="col text-caption text-grey-8">
+          {{ centro ? formatarCoordenadas(centro) : "" }}
+        </div>
+        <q-btn
+          flat
+          no-caps
+          color="primary"
+          label="Cancelar"
+          @click="cancelar"
+        />
+        <q-btn
+          unelevated
+          no-caps
+          color="primary"
+          label="Confirmar local"
+          :disable="!mapa"
+          @click="confirmar"
+        />
       </q-card-section>
     </q-card>
   </q-dialog>
@@ -39,7 +63,12 @@ import { Notify, useQuasar } from "quasar";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
-import { arredondar, formatarCoordenadas, localizacaoDoAparelho, type Coordenadas } from "src/@modules/servicos/localizacao";
+import {
+  arredondar,
+  formatarCoordenadas,
+  localizacaoDoAparelho,
+  type Coordenadas,
+} from "src/@modules/servicos/localizacao";
 
 const $q = useQuasar();
 
@@ -49,17 +78,24 @@ const ZOOM_BRASIL = 4;
 const ZOOM_PONTO = 17;
 
 const aberto = ref(false);
+const titulo = ref("Local do serviço");
 const localizando = ref(false);
 const elemento = ref<HTMLElement | null>(null);
 const inicial = ref<Coordenadas | null>(null);
 /** Centro atual do mapa (onde está a ponta do pino), atualizado enquanto o mapa se move. */
 const centro = ref<Coordenadas | null>(null);
 const mapa = shallowRef<L.Map | null>(null);
+/** Bolinha azul de "você está aqui", separada do pino (que marca o local escolhido). */
+let voceEstaAqui: L.CircleMarker | null = null;
 let resolver: ((c: Coordenadas | null) => void) | null = null;
 
-/** Abre o mapa no ponto informado (se houver); resolve com o centro do mapa ao confirmar ou null se a pessoa desistiu. */
-function abrir(ponto: Coordenadas | null): Promise<Coordenadas | null> {
+/** Abre o mapa no ponto informado ou, sem ele, na localização atual do aparelho; resolve com o centro do mapa ao confirmar ou null se a pessoa desistiu. */
+function abrir(
+  ponto: Coordenadas | null,
+  rotulo = "Local do serviço",
+): Promise<Coordenadas | null> {
   inicial.value = ponto;
+  titulo.value = rotulo;
   aberto.value = true;
   return new Promise((resolve) => {
     resolver = resolve;
@@ -74,24 +110,45 @@ function centroDoMapa(m: L.Map): Coordenadas {
 function montar() {
   if (!elemento.value) return;
   const p = inicial.value;
-  const m = L.map(elemento.value, { zoomControl: true }).setView(p ? [p.latitude, p.longitude] : CENTRO_BRASIL, p ? ZOOM_PONTO : ZOOM_BRASIL);
+  const m = L.map(elemento.value, { zoomControl: true }).setView(
+    p ? [p.latitude, p.longitude] : CENTRO_BRASIL,
+    p ? ZOOM_PONTO : ZOOM_BRASIL,
+  );
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
   }).addTo(m);
   m.on("move", () => (centro.value = centroDoMapa(m)));
   mapa.value = m;
   // O diálogo anima a abertura: recalcula o tamanho depois que ele assenta, mantendo o centro pedido.
   setTimeout(() => {
     m.invalidateSize();
-    if (p) m.setView([p.latitude, p.longitude], m.getZoom(), { animate: false });
+    if (p)
+      m.setView([p.latitude, p.longitude], m.getZoom(), { animate: false });
     centro.value = centroDoMapa(m);
   }, 50);
+  // Sem ponto marcado, já abre onde a pessoa está (sem precisar tocar no botão).
+  if (!p) void irParaMinhaLocalizacao();
+}
+
+function marcarVoceEstaAqui(m: L.Map, c: Coordenadas) {
+  voceEstaAqui?.remove();
+  voceEstaAqui = L.circleMarker([c.latitude, c.longitude], {
+    radius: 8,
+    color: "#ffffff",
+    weight: 3,
+    fillColor: "#1976d2",
+    fillOpacity: 1,
+  })
+    .bindTooltip("Você está aqui")
+    .addTo(m);
 }
 
 function desmontar() {
   mapa.value?.remove();
   mapa.value = null;
+  voceEstaAqui = null;
   centro.value = null;
   // Fechou sem confirmar (esc, toque fora): conta como desistência.
   resolver?.(null);
@@ -101,10 +158,18 @@ function desmontar() {
 async function irParaMinhaLocalizacao() {
   localizando.value = true;
   try {
+    const m = mapa.value;
     const c = await localizacaoDoAparelho();
-    mapa.value?.setView([c.latitude, c.longitude], ZOOM_PONTO);
+    // O mapa pode ter sido fechado enquanto o aparelho respondia.
+    if (!m || m !== mapa.value) return;
+    m.setView([c.latitude, c.longitude], ZOOM_PONTO);
+    marcarVoceEstaAqui(m, c);
   } catch (e: any) {
-    Notify.create({ type: "negative", message: e?.message || "Não foi possível obter sua localização.", position: "bottom" });
+    Notify.create({
+      type: "negative",
+      message: e?.message || "Não foi possível obter sua localização.",
+      position: "bottom",
+    });
   } finally {
     localizando.value = false;
   }

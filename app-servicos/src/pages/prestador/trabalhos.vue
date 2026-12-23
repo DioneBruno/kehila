@@ -39,10 +39,11 @@
               rel="noopener"
             />
           </div>
-          <div class="text-caption text-grey-7">Endereço</div>
+          <div class="text-caption text-grey-7">{{ t.trajeto ? "Partida" : "Endereço" }}</div>
           <a :href="linkMapa(t.endereco)" target="_blank" rel="noopener" class="text-primary">
             <q-icon name="place" class="q-mr-xs" />{{ enderecoCompleto(t.endereco) }}
           </a>
+          <trajeto-pedido v-if="t.trajeto" :trajeto="t.trajeto" :partida="pontoDe(t)" class="q-mt-xs" />
         </q-card-section>
 
         <q-card-actions v-if="t.status === 'contratado'" class="q-px-md q-pb-md">
@@ -56,12 +57,19 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { Notify } from "quasar";
+import TrajetoPedido from "components/TrajetoPedido.vue";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { confirmar } from "src/@modules/servicos/confirmar";
 import { formatarData, formatarTelefone, linkWhatsapp, soDigitos } from "src/@modules/servicos/formatar";
 import { enderecoCompleto, linkMapa, prestadorHttp } from "src/@modules/servicos/prestador.http";
 import type { Trabalho } from "src/@modules/servicos/prestador.http";
 import { statusPedido } from "src/@modules/servicos/status";
+import type { Coordenadas } from "src/@modules/servicos/localizacao";
+
+function pontoDe(t: Trabalho): Coordenadas | null {
+  const e = t.endereco;
+  return e.latitude !== null && e.longitude !== null ? { latitude: e.latitude, longitude: e.longitude } : null;
+}
 
 const trabalhos = ref<Trabalho[]>([]);
 const carregando = ref(true);

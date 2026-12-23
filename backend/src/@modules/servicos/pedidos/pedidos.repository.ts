@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { ApiError } from "src/@modules/shared/apiError";
-import { ArvoreRepository } from "../arvore/arvore.repository";
+import { ArvoreRepository, ServicoVisivel } from "../arvore/arvore.repository";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
 import { gerarAvisos } from "./elegiveis";
@@ -30,6 +30,24 @@ export type EnderecoPedido = {
   longitude: number | null;
 };
 
+/** Serviço com trajeto: o endereço do pedido é a partida; aqui ficam a chegada e a distância em linha reta. */
+export type TrajetoPedido = {
+  destino: { latitude: number; longitude: number; cidade: string | null; uf: string | null };
+  distanciaKm: number;
+};
+
+/** Trajeto como sai nas consultas (null em pedido sem trajeto); `completo` inclui o ponto exato da chegada. */
+export function trajetoDaLinha(l: any, completo: boolean) {
+  if (l.distancia_km === null || l.distancia_km === undefined) return null;
+  const destino = { cidade: l.destino_cidade as string | null, uf: l.destino_uf as string | null };
+  return {
+    distanciaKm: Number(l.distancia_km),
+    destino: completo ? { ...destino, ...coordenadas({ latitude: l.destino_latitude, longitude: l.destino_longitude }) } : destino,
+  };
+}
+
+export const COLUNAS_TRAJETO = `p.destino_latitude, p.destino_longitude, p.destino_cidade, p.destino_uf, p.distancia_km`;
+
 export type PedidoNovo = {
   companyUuid: string;
   clienteUuid: string;
@@ -40,6 +58,7 @@ export type PedidoNovo = {
   quando: string | null;
   endereco: EnderecoPedido;
   arquivosUuids: string[];
+  trajeto?: TrajetoPedido | null;
 };
 
 /** Quem precisa saber que o pedido saiu de `aberto`. */
@@ -73,6 +92,8 @@ export type ContatoPedido = {
     latitude: number | null;
     longitude: number | null;
   };
+  /** Só para o prestador contratado, em pedido com trajeto. */
+  trajeto?: ReturnType<typeof trajetoDaLinha>;
 };
 
 export const MSG_CONTRATADO = "Prestador contratado! Agora vocês podem ver o contato um do outro.";
@@ -84,7 +105,7 @@ export class PedidosRepository {
   constructor(private readonly hub: ConnectionHub) {}
 
   /** Serviço visível (ele, o grupo e a categoria ativos) da empresa, com a categoria de origem; ou null. */
-  servicoVisivel(companyUuid: string, servicoUuid: string): Promise<{ nome: string; categoriaUuid: string } | null> {
+  servicoVisivel(companyUuid: string, servicoUuid: string): Promise<ServicoVisivel | null> {
     return new ArvoreRepository(this.hub).servicoVisivel(companyUuid, servicoUuid);
   }
 
@@ -93,13 +114,17 @@ export class PedidosRepository {
     const uuid = randomUUID();
     await this.hub.database!.transaction(async (m) => {
       const e = novo.endereco;
+      const t = novo.trajeto ?? null;
       await m.query(
         `INSERT INTO servico_pedidos (uuid, company_uuid, cliente_uuid, categoria_uuid, servico_uuid, titulo, descricao, quando,
-                                      cep, logradouro, numero, complemento, bairro, cidade, uf, cidade_ibge, latitude, longitude, status, expira_em)
-         VALUES ($1, $2, $3, $4, $17, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $18, $19, 'aberto', now() + $16 * interval '1 day')`,
+                                      cep, logradouro, numero, complemento, bairro, cidade, uf, cidade_ibge, latitude, longitude, status, expira_em,
+                                      destino_latitude, destino_longitude, destino_cidade, destino_uf, distancia_km)
+         VALUES ($1, $2, $3, $4, $17, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $18, $19, 'aberto', now() + $16 * interval '1 day',
+                 $20, $21, $22, $23, $24)`,
         [uuid, novo.companyUuid, novo.clienteUuid, novo.categoriaUuid, novo.titulo, novo.descricao, novo.quando,
          e.cep, e.logradouro, e.numero, e.complemento, e.bairro, e.cidade, e.uf, e.cidadeIbge, DIAS_PARA_EXPIRAR, novo.servicoUuid,
-         e.latitude, e.longitude],
+         e.latitude, e.longitude,
+         t?.destino.latitude ?? null, t?.destino.longitude ?? null, t?.destino.cidade ?? null, t?.destino.uf ?? null, t?.distanciaKm ?? null],
       );
 
       let midias: MidiaTipo[] = [];
@@ -115,8 +140,8 @@ export class PedidosRepository {
         if (associados.length !== novo.arquivosUuids.length) throw new ApiError(MSG_ARQUIVO_INVALIDO, 400);
         midias = associados.map((l: any) => l.midia);
       }
-      // Vídeo sozinho não basta para explicar o pedido.
-      if (!novo.descricao && !midias.some((midia) => midia === "audio" || midia === "foto")) throw new ApiError(MSG_PEDIDO_SEM_CONTEUDO, 400);
+      // Vídeo sozinho não basta para explicar o pedido; o trajeto basta.
+      if (!t && !novo.descricao && !midias.some((midia) => midia === "audio" || midia === "foto")) throw new ApiError(MSG_PEDIDO_SEM_CONTEUDO, 400);
 
       await gerarAvisos(m, { uuid, companyUuid: novo.companyUuid, servicoUuid: novo.servicoUuid, cidadeIbge: e.cidadeIbge, clienteUuid: novo.clienteUuid });
     });
@@ -126,6 +151,7 @@ export class PedidosRepository {
   async meus(companyUuid: string, clienteUuid: string) {
     const linhas = await this.hub.database!.query(
       `SELECT p.uuid, p.titulo, p.status, p.quando, p.bairro, p.cidade, p.uf, p.created_at, p.expira_em, c.nome AS categoria_nome, p.servico_uuid, s.nome AS servico_nome,
+              ${COLUNAS_TRAJETO},
               (SELECT count(*) FROM servico_conversas cv
                 WHERE cv.pedido_uuid = p.uuid AND cv.company_uuid = p.company_uuid AND cv.deleted_at IS NULL)::int AS conversas_qtd,
               (SELECT count(*) FROM servico_mensagens m
@@ -155,6 +181,7 @@ export class PedidosRepository {
       expiraEm: l.expira_em,
       conversasQtd: l.conversas_qtd,
       naoLidas: l.nao_lidas,
+      trajeto: trajetoDaLinha(l, false),
     }));
   }
 
@@ -227,6 +254,7 @@ export class PedidosRepository {
           cidadeIbge: p.cidade_ibge,
           ...coordenadas(p),
         },
+        trajeto: trajetoDaLinha(p, true),
         prestadorContratadoUuid: p.prestador_contratado_uuid,
         criadoEm: p.created_at,
         contratadoEm: p.contratado_em,
@@ -279,7 +307,8 @@ export class PedidosRepository {
   /** Pedidos abertos liberados para o prestador, do mais recente ao mais antigo. */
   async disponiveis(companyUuid: string, pessoaUuid: string) {
     const linhas = await this.hub.database!.query(
-      `SELECT p.uuid, p.titulo, p.quando, p.bairro, p.cidade, p.created_at, c.nome AS categoria_nome, s.nome AS servico_nome, ${PedidosRepository.JA_CONVERSANDO}
+      `SELECT p.uuid, p.titulo, p.quando, p.bairro, p.cidade, p.created_at, c.nome AS categoria_nome, s.nome AS servico_nome,
+              ${COLUNAS_TRAJETO}, ${PedidosRepository.JA_CONVERSANDO}
        ${PedidosRepository.DISPONIVEL}
        ORDER BY p.created_at DESC`,
       [companyUuid, pessoaUuid],
@@ -299,6 +328,7 @@ export class PedidosRepository {
         criadoEm: l.created_at,
         midias: { fotos: qtd("foto"), videos: qtd("video"), audios: qtd("audio") },
         jaConversando: l.ja_conversando as boolean,
+        trajeto: trajetoDaLinha(l, false),
       };
     });
   }
@@ -306,7 +336,8 @@ export class PedidosRepository {
   /** Detalhe do pedido liberado para o prestador (endereço só até a cidade), ou null. */
   async detalheDisponivel(companyUuid: string, pessoaUuid: string, uuid: string) {
     const [p] = await this.hub.database!.query(
-      `SELECT p.uuid, p.titulo, p.descricao, p.quando, p.bairro, p.cidade, p.uf, p.created_at, c.nome AS categoria_nome, s.nome AS servico_nome, ${PedidosRepository.JA_CONVERSANDO}
+      `SELECT p.uuid, p.titulo, p.descricao, p.quando, p.bairro, p.cidade, p.uf, p.created_at, c.nome AS categoria_nome, s.nome AS servico_nome,
+              ${COLUNAS_TRAJETO}, ${PedidosRepository.JA_CONVERSANDO}
        ${PedidosRepository.DISPONIVEL} AND p.uuid = $3`,
       [companyUuid, pessoaUuid, uuid],
     );
@@ -325,6 +356,8 @@ export class PedidosRepository {
       criadoEm: p.created_at,
       arquivos: arquivos.map((a: any) => ({ uuid: a.uuid, midia: a.midia as MidiaTipo })),
       jaConversando: p.ja_conversando as boolean,
+      // Antes de contratar: só a distância e a cidade de chegada, sem o ponto exato.
+      trajeto: trajetoDaLinha(p, false),
     };
   }
 
@@ -332,7 +365,7 @@ export class PedidosRepository {
   async trabalhos(companyUuid: string, pessoaUuid: string) {
     const linhas = await this.hub.database!.query(
       `SELECT p.uuid, p.titulo, p.descricao, p.status, p.quando, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf,
-              p.latitude, p.longitude, p.created_at, p.contratado_em, p.finalizado_em, c.nome AS categoria_nome, s.nome AS servico_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email
+              p.latitude, p.longitude, ${COLUNAS_TRAJETO}, p.created_at, p.contratado_em, p.finalizado_em, c.nome AS categoria_nome, s.nome AS servico_nome, cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email
          FROM servico_pedidos p
          JOIN servico_prestadores pr ON pr.uuid = p.prestador_contratado_uuid AND pr.company_uuid = p.company_uuid AND pr.deleted_at IS NULL
          JOIN servico_categorias c ON c.uuid = p.categoria_uuid
@@ -352,6 +385,7 @@ export class PedidosRepository {
       servico: l.servico_nome,
       quando: l.quando,
       endereco: { cep: l.cep, logradouro: l.logradouro, numero: l.numero, complemento: l.complemento, bairro: l.bairro, cidade: l.cidade, uf: l.uf, ...coordenadas(l) },
+      trajeto: trajetoDaLinha(l, true),
       cliente: { nome: l.cliente_nome, telefone: l.cliente_telefone, email: l.cliente_email },
       criadoEm: l.created_at,
       contratadoEm: l.contratado_em,
@@ -453,7 +487,7 @@ export class PedidosRepository {
    */
   async contato(companyUuid: string, pessoaUuid: string, uuid: string): Promise<ContatoPedido | null> {
     const [p] = await this.hub.database!.query(
-      `SELECT p.cliente_uuid, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf, p.latitude, p.longitude,
+      `SELECT p.cliente_uuid, p.cep, p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf, p.latitude, p.longitude, ${COLUNAS_TRAJETO},
               pr.pessoa_uuid AS prestador_pessoa_uuid,
               cl.nome AS cliente_nome, cl.telefone AS cliente_telefone, cl.email AS cliente_email,
               pp.nome AS prestador_nome, pp.telefone AS prestador_telefone, pp.email AS prestador_email
@@ -477,6 +511,7 @@ export class PedidosRepository {
         email: p.cliente_email,
         whatsappUrl: whatsapp(p.cliente_telefone),
         endereco: { cep: p.cep, logradouro: p.logradouro, numero: p.numero, complemento: p.complemento, bairro: p.bairro, cidade: p.cidade, uf: p.uf, ...coordenadas(p) },
+        trajeto: trajetoDaLinha(p, true),
       };
     }
     return null;

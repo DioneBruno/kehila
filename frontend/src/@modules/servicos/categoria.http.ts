@@ -6,12 +6,17 @@ export type Categoria = {
   icone: string | null;
   ordem: number;
   ativa: boolean;
+  /** Aparece na faixa de categorias do início do app. */
+  mostrarNoInicio: boolean;
   imagemArquivoUuid: string | null;
   imagemUrl: string | null;
 };
 
-export type ServicoNo = { uuid: string; nome: string; ordem: number; ativo: boolean };
-export type GrupoNo = { uuid: string; nome: string; ordem: number; ativo: boolean; servicos: ServicoNo[] };
+/** `pedeTrajeto`: o pedido informa partida, chegada e km (transporte). `aceitaMidia`: o pedido aceita áudio, fotos e vídeos. */
+export type ParametrosServico = { pedeTrajeto: boolean; aceitaMidia: boolean };
+/** `icone`: nome do Material Icons; null usa o do pai (serviço → grupo → categoria). */
+export type ServicoNo = { uuid: string; nome: string; icone: string | null; ordem: number; ativo: boolean } & ParametrosServico;
+export type GrupoNo = { uuid: string; nome: string; icone: string | null; ordem: number; ativo: boolean; servicos: ServicoNo[] };
 /** Categoria com seus grupos e serviços (o painel recebe a árvore inteira, inclusive inativos). */
 export type CategoriaNo = Categoria & { grupos: GrupoNo[] };
 
@@ -19,7 +24,8 @@ export type CategoriaNo = Categoria & { grupos: GrupoNo[] };
 /** O que o catálogo base criou; `existentes` conta itens do catálogo que já existiam e ficaram como estavam. */
 export type ResultadoCatalogo = { categorias: number; grupos: number; servicos: number; existentes: number; ligados: number };
 
-export type ItemInput = { nome: string; ordem?: number; ativo?: boolean };
+export type ItemInput = { nome: string; icone?: string | null; ordem?: number; ativo?: boolean };
+export type ServicoInput = ItemInput & Partial<ParametrosServico>;
 
 /** `imagemArquivoUuid`: ausente mantém a imagem, null remove, uuid troca (arquivo já confirmado). */
 export type CategoriaInput = {
@@ -27,6 +33,7 @@ export type CategoriaInput = {
   icone?: string | null;
   ordem?: number;
   ativa?: boolean;
+  mostrarNoInicio?: boolean;
   imagemArquivoUuid?: string | null;
 };
 
@@ -71,11 +78,11 @@ export class CategoriaHttp {
   }
 
   /** `ligados`: prestadores que já tinham o grupo inteiro marcado e passam a oferecer o serviço novo. */
-  async incluirServico(grupoUuid: string, input: ItemInput): Promise<{ data: { uuid: string; ligados: number } }> {
+  async incluirServico(grupoUuid: string, input: ServicoInput): Promise<{ data: { uuid: string; ligados: number } }> {
     return this.http.post("servicos/painel/servicos", { grupoUuid, ...input });
   }
 
-  async alterarServico(uuid: string, input: ItemInput) {
+  async alterarServico(uuid: string, input: ServicoInput) {
     return this.http.patch(`servicos/painel/servicos/${uuid}`, input);
   }
 

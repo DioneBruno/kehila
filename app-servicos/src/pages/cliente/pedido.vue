@@ -19,10 +19,11 @@
             <q-chip dense :color="situacao.cor" text-color="white" :label="situacao.texto" />
           </div>
           <div v-if="detalhe.pedido.quando" class="q-mt-sm"><q-icon name="schedule" class="q-mr-xs" />{{ detalhe.pedido.quando }}</div>
-          <div class="q-mt-xs"><q-icon name="place" class="q-mr-xs" />{{ enderecoTexto }}</div>
+          <div class="q-mt-xs"><q-icon name="place" class="q-mr-xs" />{{ detalhe.pedido.trajeto ? "Partida: " : "" }}{{ enderecoTexto }}</div>
           <a v-if="pontoNoMapa" :href="linkMapaCoordenadas(pontoNoMapa)" target="_blank" rel="noopener" class="block q-mt-xs text-primary">
-            <q-icon name="map" class="q-mr-xs" />Ver o local no mapa
+            <q-icon name="map" class="q-mr-xs" />{{ detalhe.pedido.trajeto ? "Ver a partida no mapa" : "Ver o local no mapa" }}
           </a>
+          <trajeto-pedido v-if="detalhe.pedido.trajeto" :trajeto="detalhe.pedido.trajeto" :partida="pontoNoMapa" class="q-mt-xs" />
           <div v-if="detalhe.pedido.descricao" class="q-mt-md" style="white-space: pre-wrap">{{ detalhe.pedido.descricao }}</div>
         </q-card-section>
 
@@ -84,6 +85,7 @@
 import { computed, onMounted, ref } from "vue";
 import { Notify } from "quasar";
 import CartaoPrestador from "components/CartaoPrestador.vue";
+import TrajetoPedido from "components/TrajetoPedido.vue";
 import MidiaArquivo from "components/MidiaArquivo.vue";
 import PlayerAudio from "components/PlayerAudio.vue";
 import { useSessaoStore } from "src/stores/sessao";

@@ -46,18 +46,57 @@
                 class="q-mb-sm"
                 @click="categoriaAbertaUuid = ''"
               />
-              <div class="text-subtitle1 text-weight-bold q-mb-sm">
-                {{ categoriaAberta.nome }}
+              <div class="row items-center no-wrap q-gutter-x-md q-mb-md">
+                <q-avatar size="56px" rounded class="miniatura">
+                  <img
+                    v-if="categoriaAberta.imagemUrl"
+                    :src="categoriaAberta.imagemUrl"
+                    :alt="categoriaAberta.nome"
+                  />
+                  <q-icon
+                    v-else
+                    :name="categoriaAberta.icone || 'build'"
+                    size="30px"
+                    color="primary"
+                  />
+                </q-avatar>
+                <div class="col">
+                  <div class="text-subtitle1 text-weight-bold">
+                    {{ categoriaAberta.nome }}
+                  </div>
+                  <div class="text-caption text-grey-7">
+                    Toque no serviço que você precisa.
+                  </div>
+                </div>
               </div>
-              <section
+
+              <q-card
                 v-for="g in categoriaAberta.grupos"
                 :key="g.uuid"
-                class="q-mb-md"
+                flat
+                bordered
+                class="grupo q-mb-md"
               >
-                <div class="text-subtitle2 text-grey-8 q-mb-xs">
-                  {{ g.nome }}
+                <div class="grupo-titulo row items-center no-wrap">
+                  <q-icon
+                    :name="g.icone || categoriaAberta.icone || 'grid_view'"
+                    color="primary"
+                    size="20px"
+                    class="q-mr-sm"
+                  />
+                  <div class="col text-subtitle2 text-weight-bold">
+                    {{ g.nome }}
+                  </div>
+                  <q-badge
+                    rounded
+                    color="grey-3"
+                    text-color="grey-8"
+                    :label="g.servicos.length"
+                    :aria-label="`${g.servicos.length} serviços`"
+                  />
                 </div>
-                <div class="chips">
+                <q-separator />
+                <div class="chips q-pa-md">
                   <q-chip
                     v-for="sv in g.servicos"
                     :key="sv.uuid"
@@ -66,50 +105,65 @@
                     color="primary"
                     :text-color="servicoUuid === sv.uuid ? 'white' : 'primary'"
                     class="servico"
+                    :icon="
+                      sv.icone || g.icone || categoriaAberta.icone || 'build'
+                    "
                     @click="escolherServico(sv.uuid)"
                   >
                     {{ sv.nome }}
                   </q-chip>
                 </div>
-              </section>
+              </q-card>
             </div>
 
-            <div v-else class="row q-col-gutter-sm">
-              <div v-for="c in categorias" :key="c.uuid" class="col-12">
-                <q-btn
-                  :outline="servicoEscolhido?.categoriaUuid !== c.uuid"
-                  :unelevated="servicoEscolhido?.categoriaUuid === c.uuid"
-                  color="primary"
-                  no-caps
-                  align="left"
-                  class="full-width categoria"
-                  @click="categoriaAbertaUuid = c.uuid"
-                >
-                  <q-img
-                    v-if="c.imagemUrl"
-                    :src="c.imagemUrl"
-                    :alt="c.nome"
-                    fit="cover"
-                    class="imagem-categoria q-mr-md"
-                  />
-                  <q-icon
-                    v-else
-                    :name="c.icone || 'build'"
-                    size="32px"
-                    class="q-mr-md"
-                  />
-                  <span class="col text-body2 text-left">{{ c.nome }}</span>
-                </q-btn>
-              </div>
+            <div v-else class="column q-gutter-y-sm">
+              <q-card
+                v-for="c in categorias"
+                :key="c.uuid"
+                v-ripple
+                flat
+                bordered
+                tabindex="0"
+                role="button"
+                class="categoria cursor-pointer"
+                :class="{
+                  'categoria--escolhida':
+                    servicoEscolhido?.categoriaUuid === c.uuid,
+                }"
+                @click="categoriaAbertaUuid = c.uuid"
+                @keyup.enter="categoriaAbertaUuid = c.uuid"
+              >
+                <div class="row items-center no-wrap q-pa-sm q-gutter-x-md">
+                  <q-avatar size="56px" rounded class="miniatura">
+                    <img v-if="c.imagemUrl" :src="c.imagemUrl" :alt="c.nome" />
+                    <q-icon
+                      v-else
+                      :name="c.icone || 'build'"
+                      size="30px"
+                      color="primary"
+                    />
+                  </q-avatar>
+                  <div class="col">
+                    <div class="text-body1 text-weight-medium ellipsis-2-lines">
+                      {{ c.nome }}
+                    </div>
+                    <div class="text-caption text-grey-7">
+                      {{ resumoCategoria(c) }}
+                    </div>
+                  </div>
+                  <q-icon name="chevron_right" size="24px" color="grey-6" />
+                </div>
+              </q-card>
             </div>
           </template>
         </template>
       </q-step>
 
       <q-step
+        v-if="!pulaDetalhes"
         :name="2"
-        title="Conte o que você precisa"
-        icon="mic"
+        :title="pedeTrajeto ? 'Detalhes do pedido' : 'Conte o que você precisa'"
+        :icon="aceitaMidia ? 'mic' : 'edit_note'"
         :done="passo > 2"
       >
         <div class="column q-gutter-y-md">
@@ -120,11 +174,11 @@
             stack-label
             lines="3"
             type="textarea"
-            label="Descreva o serviço (opcional se enviar áudio ou foto)"
+            :label="rotuloDescricao"
             maxlength="5000"
           />
 
-          <div>
+          <div v-if="aceitaMidia">
             <div class="text-subtitle2 q-mb-xs">Áudio</div>
             <gravador-audio
               v-if="limites"
@@ -141,7 +195,7 @@
             </div>
           </div>
 
-          <div>
+          <div v-if="aceitaMidia">
             <div class="text-subtitle2 q-mb-xs">Fotos e vídeos</div>
             <captura-midia
               :limites="limites"
@@ -161,7 +215,7 @@
           </div>
 
           <div
-            v-if="!limites && !carregandoLimites"
+            v-if="aceitaMidia && !limites && !carregandoLimites"
             class="text-negative text-caption"
           >
             Não foi possível carregar as regras de envio de arquivos.
@@ -176,7 +230,7 @@
           </div>
 
           <q-list
-            v-if="midias.length"
+            v-if="aceitaMidia && midias.length"
             bordered
             separator
             class="bg-white rounded-borders"
@@ -246,142 +300,311 @@
         </q-stepper-navigation>
       </q-step>
 
-      <q-step :name="3" title="Onde e quando" icon="place">
-        <q-form class="column q-gutter-y-md" @submit.prevent="enviar">
-          <q-tabs
-            v-model="abaLocal"
-            no-caps
-            inline-label
-            align="justify"
-            active-color="primary"
-            indicator-color="primary"
-            class="text-grey-7"
-          >
-            <q-tab name="mapa" icon="map" label="No mapa" />
-            <q-tab name="endereco" icon="home" label="Endereço" />
-          </q-tabs>
+      <q-step
+        :name="3"
+        :title="pedeTrajeto ? 'Trajeto' : 'Onde'"
+        :icon="pedeTrajeto ? 'route' : 'place'"
+        :done="passo > 3"
+      >
+        <q-form class="column q-gutter-y-md" @submit.prevent="irParaQuando">
+          <!-- Trajeto: dois cartões (A partida, B chegada) ligados pela distância. -->
+          <template v-if="pedeTrajeto">
+            <div class="text-body2 text-grey-8">
+              Informe os <b>dois locais</b> do trajeto. Só quem você contratar
+              vê os pontos exatos.
+            </div>
 
-          <div v-if="abaLocal === 'mapa'">
-            <div class="text-caption text-grey-7 q-mb-sm">
-              Use sua localização ou marque o ponto no mapa. Só quem você
-              contratar vê o ponto exato.
-            </div>
-            <div class="column q-gutter-y-sm q-mb-md">
-              <q-btn
-                unelevated
-                no-caps
-                color="primary"
-                icon="my_location"
-                label="Minha localização"
-                class="botao-grande"
-                :loading="localizando"
-                @click="usarMinhaLocalizacao"
-              />
-              <q-btn
-                outline
-                no-caps
-                color="primary"
-                icon="map"
-                label="Informar no mapa"
-                class="botao-grande"
-                @click="abrirMapa"
-              />
-            </div>
-            <!-- <div class="row q-col-gutter-sm">
-              <div class="col-6">
-                <q-input
-                  v-model="local.latitude"
-                  outlined
-                  dense
-                  label="Latitude"
-                  inputmode="decimal"
-                  :rules="[regraLatitude]"
-                  lazy-rules
-                />
-              </div>
-              <div class="col-6">
-                <q-input
-                  v-model="local.longitude"
-                  outlined
-                  dense
-                  label="Longitude"
-                  inputmode="decimal"
-                  :rules="[regraLongitude]"
-                  lazy-rules
-                />
-              </div>
-            </div> -->
-            <q-btn
-              v-if="local.latitude || local.longitude"
-              flat
-              dense
-              no-caps
-              color="grey-8"
-              icon="close"
-              label="Limpar"
-              @click="limparLocal"
-            />
-            <div v-if="coordenadas" class="q-mt-sm">
-              <q-spinner
-                v-if="buscandoCidade"
-                size="16px"
-                color="primary"
-                class="q-mr-xs"
-              />
-              <template v-else-if="cidadeDoLocal">
-                <q-icon
-                  name="location_city"
+            <q-card flat bordered :class="['ponto', `ponto--${estadoPartida}`]">
+              <q-card-section class="row items-center no-wrap q-pb-sm">
+                <q-avatar
+                  size="40px"
                   color="positive"
-                  class="q-mr-xs"
-                />Cidade: {{ cidadeDoLocal.nome }} - {{ cidadeDoLocal.uf }}
-              </template>
-              <div v-else-if="cidadeDoLocal === null" class="text-negative">
-                <q-icon name="error_outline" class="q-mr-xs" />O local marcado
-                fica fora da área atendida. Ajuste o ponto ou use a aba
-                Endereço.
-              </div>
-            </div>
-          </div>
-
-          <template v-else>
-            <seletor-cidade
-              v-model="cidade"
-              :rules="[(v: unknown) => !!v || 'Escolha a cidade']"
-            />
-            <q-input
-              v-model="endereco.bairro"
-              outlined
-              label="Bairro"
-              :rules="[(v: string) => !!v?.trim() || 'Informe o bairro']"
-              lazy-rules
-            />
-            <q-input
-              v-model="endereco.logradouro"
-              outlined
-              label="Rua (opcional)"
-            />
-            <div class="row q-col-gutter-sm">
-              <div class="col-5">
-                <q-input v-model="endereco.numero" outlined label="Número" />
-              </div>
-              <div class="col-7">
-                <q-input
-                  v-model="endereco.complemento"
-                  outlined
-                  label="Complemento"
+                  text-color="white"
+                  class="text-weight-bold"
+                  >A</q-avatar
+                >
+                <div class="col q-ml-md">
+                  <div class="text-subtitle1 text-weight-bold">
+                    Local de partida
+                  </div>
+                  <div class="text-caption text-grey-7">De onde vai sair</div>
+                </div>
+                <q-chip
+                  dense
+                  v-bind="CHIP_ESTADO[estadoPartida]"
+                  class="q-mr-none"
                 />
+              </q-card-section>
+              <q-card-section v-if="coordenadas" class="q-py-none text-body2">
+                <q-spinner v-if="buscandoCidade" size="16px" color="primary" />
+                <template v-else-if="cidadeDoLocal">
+                  <q-icon name="location_city" class="q-mr-xs" />{{
+                    cidadeDoLocal.nome
+                  }}
+                  - {{ cidadeDoLocal.uf }}
+                </template>
+                <div v-else-if="cidadeDoLocal === null" class="text-negative">
+                  <q-icon name="error_outline" class="q-mr-xs" />Fica fora da
+                  área atendida. Ajuste o ponto.
+                </div>
+              </q-card-section>
+              <q-card-section class="row q-col-gutter-sm">
+                <div class="col-6">
+                  <q-btn
+                    unelevated
+                    no-caps
+                    color="primary"
+                    icon="my_location"
+                    label="Onde estou"
+                    class="full-width botao-grande"
+                    :loading="localizando"
+                    @click="usarMinhaLocalizacao"
+                  />
+                </div>
+                <div class="col-6">
+                  <q-btn
+                    outline
+                    no-caps
+                    color="primary"
+                    icon="map"
+                    :label="coordenadas ? 'Ajustar' : 'No mapa'"
+                    class="full-width botao-grande"
+                    @click="abrirMapa"
+                  />
+                </div>
+              </q-card-section>
+            </q-card>
+
+            <div class="conector row items-center no-wrap">
+              <div class="conector-linha" />
+              <div
+                class="q-ml-md text-body2"
+                :class="
+                  distancia !== null
+                    ? 'text-primary text-weight-bold'
+                    : 'text-grey-6'
+                "
+              >
+                <q-icon name="south" class="q-mr-xs" />{{
+                  distancia !== null
+                    ? `Aproximadamente ${formatarKm(distancia)}`
+                    : "Marque os dois locais para ver a distância"
+                }}
               </div>
             </div>
-            <q-input
-              v-model="endereco.cep"
-              outlined
-              label="CEP (opcional)"
-              inputmode="numeric"
-              mask="#####-###"
-              unmasked-value
-            />
+
+            <q-card flat bordered :class="['ponto', `ponto--${estadoChegada}`]">
+              <q-card-section class="row items-center no-wrap q-pb-sm">
+                <q-avatar
+                  size="40px"
+                  color="negative"
+                  text-color="white"
+                  class="text-weight-bold"
+                  >B</q-avatar
+                >
+                <div class="col q-ml-md">
+                  <div class="text-subtitle1 text-weight-bold">
+                    Local de chegada
+                  </div>
+                  <div class="text-caption text-grey-7">Para onde vai</div>
+                </div>
+                <q-chip
+                  dense
+                  v-bind="CHIP_ESTADO[estadoChegada]"
+                  class="q-mr-none"
+                />
+              </q-card-section>
+              <q-card-section v-if="destino" class="q-py-none text-body2">
+                <q-spinner
+                  v-if="buscandoCidadeDestino"
+                  size="16px"
+                  color="primary"
+                />
+                <template v-else-if="cidadeDoDestino">
+                  <q-icon name="location_city" class="q-mr-xs" />{{
+                    cidadeDoDestino.nome
+                  }}
+                  - {{ cidadeDoDestino.uf }}
+                </template>
+                <template v-else-if="cidadeDoDestino === null">
+                  <q-icon name="location_city" class="q-mr-xs" />Fora das
+                  cidades atendidas (pode)
+                </template>
+              </q-card-section>
+              <q-card-section class="row q-col-gutter-sm">
+                <div class="col-6">
+                  <q-btn
+                    unelevated
+                    no-caps
+                    color="primary"
+                    icon="my_location"
+                    label="Onde estou"
+                    class="full-width botao-grande"
+                    :loading="localizandoChegada"
+                    @click="usarMinhaLocalizacaoNaChegada"
+                  />
+                </div>
+                <div class="col-6">
+                  <q-btn
+                    outline
+                    no-caps
+                    color="primary"
+                    icon="map"
+                    :label="destino ? 'Ajustar' : 'No mapa'"
+                    class="full-width botao-grande"
+                    @click="abrirMapaChegada"
+                  />
+                </div>
+              </q-card-section>
+            </q-card>
           </template>
 
+          <template v-else>
+            <q-tabs
+              v-model="abaLocal"
+              no-caps
+              inline-label
+              align="justify"
+              active-color="primary"
+              indicator-color="primary"
+              class="text-grey-7"
+            >
+              <q-tab name="mapa" icon="map" label="No mapa" />
+              <q-tab name="endereco" icon="home" label="Endereço" />
+            </q-tabs>
+
+            <div v-if="abaLocal === 'mapa'">
+              <div class="text-caption text-grey-7 q-mb-sm">
+                Use sua localização ou marque o ponto no mapa. Só quem você
+                contratar vê o ponto exato.
+              </div>
+              <div class="column q-gutter-y-sm q-mb-md">
+                <!-- <q-btn
+                  unelevated
+                  no-caps
+                  color="primary"
+                  icon="my_location"
+                  label="Minha localização"
+                  class="botao-grande"
+                  :loading="localizando"
+                  @click="usarMinhaLocalizacao"
+                /> -->
+                <q-btn
+                  outline
+                  no-caps
+                  color="primary"
+                  icon="map"
+                  label="Informar no mapa"
+                  class="botao-grande"
+                  @click="abrirMapa"
+                />
+              </div>
+              <q-btn
+                v-if="local.latitude || local.longitude"
+                flat
+                dense
+                no-caps
+                color="grey-8"
+                icon="close"
+                label="Limpar"
+                @click="limparLocal"
+              />
+              <div v-if="coordenadas" class="q-mt-sm">
+                <q-spinner
+                  v-if="buscandoCidade"
+                  size="16px"
+                  color="primary"
+                  class="q-mr-xs"
+                />
+                <template v-else-if="cidadeDoLocal">
+                  <q-icon
+                    name="location_city"
+                    color="positive"
+                    class="q-mr-xs"
+                  />Cidade: {{ cidadeDoLocal.nome }} - {{ cidadeDoLocal.uf }}
+                </template>
+                <div v-else-if="cidadeDoLocal === null" class="text-negative">
+                  <q-icon name="error_outline" class="q-mr-xs" />O local marcado
+                  fica fora da área atendida. Ajuste o ponto ou use a aba
+                  Endereço.
+                </div>
+              </div>
+            </div>
+
+            <template v-else>
+              <seletor-cidade
+                v-model="cidade"
+                :rules="[(v: unknown) => !!v || 'Escolha a cidade']"
+              />
+              <q-input
+                v-model="endereco.bairro"
+                outlined
+                label="Bairro"
+                :rules="[(v: string) => !!v?.trim() || 'Informe o bairro']"
+                lazy-rules
+              />
+              <q-input
+                v-model="endereco.logradouro"
+                outlined
+                label="Rua (opcional)"
+              />
+              <div class="row q-col-gutter-sm">
+                <div class="col-5">
+                  <q-input v-model="endereco.numero" outlined label="Número" />
+                </div>
+                <div class="col-7">
+                  <q-input
+                    v-model="endereco.complemento"
+                    outlined
+                    label="Complemento"
+                  />
+                </div>
+              </div>
+              <q-input
+                v-model="endereco.cep"
+                outlined
+                label="CEP (opcional)"
+                inputmode="numeric"
+                mask="#####-###"
+                unmasked-value
+              />
+            </template>
+          </template>
+
+          <!-- Sem mídia não há a etapa de detalhes: o texto vem aqui. -->
+          <q-input
+            v-if="pulaDetalhes"
+            v-model="descricao"
+            outlined
+            autogrow
+            stack-label
+            lines="2"
+            type="textarea"
+            label="Detalhes"
+            :hint="rotuloDescricao"
+            maxlength="5000"
+          />
+
+          <q-btn
+            type="submit"
+            color="primary"
+            unelevated
+            no-caps
+            label="Continuar"
+            class="botao-grande"
+          />
+          <q-btn
+            flat
+            no-caps
+            color="primary"
+            label="Voltar"
+            @click="passo = passoAntesDoLocal"
+          />
+        </q-form>
+      </q-step>
+
+      <q-step :name="4" title="Quando" icon="schedule">
+        <q-form class="column q-gutter-y-md" @submit.prevent="enviar">
           <div>
             <div class="text-subtitle2 q-mb-xs">Quando você precisa?</div>
             <div class="row q-gutter-xs q-mb-sm">
@@ -419,7 +642,7 @@
             color="primary"
             label="Voltar"
             :disable="enviando"
-            @click="passo = 2"
+            @click="passo = 3"
           />
         </q-form>
       </q-step>
@@ -446,12 +669,14 @@ import MapaLocal from "components/MapaLocal.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
 import { enviarArquivo } from "src/@modules/servicos/arquivo.http";
 import type { MidiaPendente } from "src/@modules/servicos/arquivo.http";
-import { categoriaHttp } from "src/@modules/servicos/categoria.http";
+import { useCatalogoStore } from "src/stores/catalogo";
 import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import type { Cidade } from "src/@modules/servicos/cidade.http";
 import { formatarSegundos, liberarMidia } from "src/@modules/servicos/midia";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import {
+  distanciaKm,
+  formatarKm,
   latitudeValida,
   lerCoordenada,
   localizacaoDoAparelho,
@@ -461,7 +686,7 @@ import {
 import { useMarcaStore } from "src/stores/marca";
 import { useSessaoStore } from "src/stores/sessao";
 
-const OPCOES_QUANDO = ["Hoje", "Esta semana", "Sem pressa"];
+const OPCOES_QUANDO = ["Agora", "Hoje", "Esta semana", "Sem pressa"];
 // Mesma regra e mensagem do backend: vídeo sozinho não explica o pedido.
 const MSG_SEM_CONTEUDO = "Conte o que precisa por texto, áudio ou foto";
 
@@ -496,8 +721,9 @@ watch(coordenadas, async (c) => {
     if (minha === consulta) buscandoCidade.value = false;
   }
 });
-const categorias = ref<CategoriaPublica[]>([]);
-const carregandoCategorias = ref(true);
+const catalogo = useCatalogoStore();
+const categorias = computed(() => catalogo.categorias);
+const carregandoCategorias = ref(!catalogo.arvore);
 const carregandoLimites = ref(false);
 const servicoUuid = ref("");
 /** Categoria aberta no passo 1 (mostra os grupos e serviços dela sem sair da página). */
@@ -521,11 +747,106 @@ const servicoEscolhido = computed(() => {
     for (const g of c.grupos) {
       const sv = g.servicos.find((x) => x.uuid === servicoUuid.value);
       if (sv)
-        return { categoriaUuid: c.uuid, caminho: `${c.nome} › ${sv.nome}` };
+        return {
+          categoriaUuid: c.uuid,
+          caminho: `${c.nome} › ${sv.nome}`,
+          pedeTrajeto: sv.pedeTrajeto,
+          aceitaMidia: sv.aceitaMidia,
+        };
     }
   }
   return null;
 });
+
+/** Parâmetros do serviço escolhido (cadastrados no painel). */
+const pedeTrajeto = computed(() => !!servicoEscolhido.value?.pedeTrajeto);
+const aceitaMidia = computed(() => servicoEscolhido.value?.aceitaMidia ?? true);
+/** Chegada (só em serviço com trajeto); a partida é o local marcado no mapa. */
+const destino = ref<Coordenadas | null>(null);
+const localizandoChegada = ref(false);
+const distancia = computed(() =>
+  coordenadas.value && destino.value
+    ? distanciaKm(coordenadas.value, destino.value)
+    : null,
+);
+// Trajeto só se marca no mapa: sem a aba Endereço.
+watch(pedeTrajeto, (sim) => {
+  if (sim) abaLocal.value = "mapa";
+});
+
+/** Serviço sem mídia: a etapa de detalhes some e o pedido vai direto para o local (o texto fica nessa etapa). */
+const pulaDetalhes = computed(() => !aceitaMidia.value);
+const passoAntesDoLocal = computed(() => (pulaDetalhes.value ? 1 : 2));
+
+type EstadoPonto = "pendente" | "buscando" | "fora" | "ok";
+const CHIP_ESTADO: Record<
+  EstadoPonto,
+  { label: string; icon: string; color: string; textColor: string }
+> = {
+  pendente: {
+    label: "Falta marcar",
+    icon: "priority_high",
+    color: "orange-2",
+    textColor: "orange-10",
+  },
+  buscando: {
+    label: "Conferindo",
+    icon: "hourglass_empty",
+    color: "grey-3",
+    textColor: "grey-8",
+  },
+  fora: {
+    label: "Fora da área",
+    icon: "error_outline",
+    color: "red-1",
+    textColor: "negative",
+  },
+  ok: {
+    label: "Marcado",
+    icon: "check",
+    color: "positive",
+    textColor: "white",
+  },
+};
+const estadoPartida = computed<EstadoPonto>(() => {
+  if (!coordenadas.value) return "pendente";
+  if (buscandoCidade.value) return "buscando";
+  return cidadeDoLocal.value === null ? "fora" : "ok";
+});
+// A chegada pode ficar fora da área: marcada já basta.
+const estadoChegada = computed<EstadoPonto>(() =>
+  destino.value ? "ok" : "pendente",
+);
+
+// Cidade da chegada, só para mostrar (undefined = não consultado; null = fora das cidades atendidas).
+const cidadeDoDestino = ref<Cidade | null | undefined>(undefined);
+const buscandoCidadeDestino = ref(false);
+let consultaDestino = 0;
+watch(destino, async (c) => {
+  const minha = ++consultaDestino;
+  cidadeDoDestino.value = undefined;
+  if (!c) return;
+  buscandoCidadeDestino.value = true;
+  try {
+    const { cidade: achada } = await pedidoHttp.cidadeDoLocal(c);
+    if (minha === consultaDestino) cidadeDoDestino.value = achada;
+  } catch {
+    // Só informativo: sem resposta, não mostra a cidade.
+  } finally {
+    if (minha === consultaDestino) buscandoCidadeDestino.value = false;
+  }
+});
+
+const rotuloDescricao = computed(() => {
+  if (pedeTrajeto.value) return "O que levar, quantas pessoas, observações";
+  if (!aceitaMidia.value) return "Descreva o serviço";
+  return "Descreva o serviço (opcional se enviar áudio ou foto)";
+});
+
+function resumoCategoria(c: CategoriaPublica) {
+  const total = c.grupos.reduce((n, g) => n + g.servicos.length, 0);
+  return total === 1 ? "1 serviço" : `${total} serviços`;
+}
 
 // Endereço pré-preenchido com o do perfil.
 const p = sessao.pessoa;
@@ -551,14 +872,21 @@ async function carregarLimites() {
 onMounted(async () => {
   void carregarLimites();
   try {
-    categorias.value = await categoriaHttp.listar();
-    // Vindo da vitrine com um serviço escolhido: já começa no passo 2. Uuid oculto/inválido (ou o antigo
-    // `?categoria=`) fica no passo 1, sem erro.
+    await catalogo.garantir();
+    // Vindo da vitrine com um serviço escolhido: já começa no passo 2 (no 3, se o serviço não aceita mídia).
+    // Vindo do início com `?categoria=`: fica no passo 1 com a categoria aberta. Uuid oculto/inválido fica
+    // no passo 1, sem erro.
     const escolhido = route.query.servico;
+    const categoria = route.query.categoria;
     if (typeof escolhido === "string") {
       servicoUuid.value = escolhido;
       if (servicoEscolhido.value) escolherServico(escolhido);
       else servicoUuid.value = "";
+    } else if (
+      typeof categoria === "string" &&
+      categorias.value.some((c) => c.uuid === categoria)
+    ) {
+      categoriaAbertaUuid.value = categoria;
     }
   } catch {
     // o erro já foi mostrado
@@ -572,7 +900,7 @@ onBeforeUnmount(() => midias.value.forEach(liberarMidia));
 function escolherServico(uuid: string) {
   servicoUuid.value = uuid;
   categoriaAbertaUuid.value = servicoEscolhido.value?.categoriaUuid ?? "";
-  passo.value = 2;
+  passo.value = pulaDetalhes.value ? 3 : 2;
 }
 
 function quantidade(tipo: MidiaPendente["midia"]) {
@@ -594,17 +922,25 @@ function rotuloMidia(m: MidiaPendente) {
   return `${m.midia === "video" ? "Vídeo" : "Áudio"}${duracao}`;
 }
 
+/** Mídias que vão no pedido: nenhuma se o serviço não aceita (podem ter ficado de outro serviço escolhido antes). */
+function midiasDoPedido() {
+  return aceitaMidia.value ? midias.value : [];
+}
+
+// Mesmas regras do backend: o trajeto basta; sem mídia, só o texto conta.
 function temConteudo() {
-  return (
-    !!descricao.value.trim() ||
-    midias.value.some((m) => m.midia === "foto" || m.midia === "audio")
+  if (pedeTrajeto.value || descricao.value.trim()) return true;
+  return midiasDoPedido().some(
+    (m) => m.midia === "foto" || m.midia === "audio",
   );
 }
 
 function avisarSemConteudo() {
   Notify.create({
     type: "warning",
-    message: MSG_SEM_CONTEUDO,
+    message: aceitaMidia.value
+      ? MSG_SEM_CONTEUDO
+      : "Descreva o que você precisa",
     position: "bottom",
   });
 }
@@ -615,7 +951,8 @@ function irParaPasso3() {
 }
 
 function voltar() {
-  if (passo.value > 1) passo.value -= 1;
+  if (passo.value === 3) passo.value = passoAntesDoLocal.value;
+  else if (passo.value > 1) passo.value -= 1;
   else void router.back();
 }
 
@@ -649,8 +986,32 @@ function limparLocal() {
 }
 
 async function abrirMapa() {
-  const escolhido = await mapa.value?.abrir(coordenadasDoForm());
+  const escolhido = await mapa.value?.abrir(
+    coordenadasDoForm(),
+    pedeTrajeto.value ? "Local de partida" : "Local do serviço",
+  );
   if (escolhido) aplicarLocal(escolhido);
+}
+
+async function abrirMapaChegada() {
+  // Sem chegada ainda, o mapa abre na localização atual da pessoa.
+  const escolhido = await mapa.value?.abrir(destino.value, "Local de chegada");
+  if (escolhido) destino.value = escolhido;
+}
+
+async function usarMinhaLocalizacaoNaChegada() {
+  localizandoChegada.value = true;
+  try {
+    destino.value = await localizacaoDoAparelho();
+  } catch (e: any) {
+    Notify.create({
+      type: "negative",
+      message: e?.message || "Não foi possível obter sua localização.",
+      position: "bottom",
+    });
+  } finally {
+    localizandoChegada.value = false;
+  }
 }
 
 async function usarMinhaLocalizacao() {
@@ -668,35 +1029,71 @@ async function usarMinhaLocalizacao() {
   }
 }
 
-async function enviar() {
-  if (!servicoUuid.value) return;
-  const local = abaLocal.value === "mapa" ? coordenadasDoForm() : null;
-  if (abaLocal.value === "mapa" && !local) {
+/**
+ * Confere o local (ou o trajeto) da etapa 3: avisa o que falta e devolve se dá para seguir, com o ponto marcado
+ * (null quando o local veio pela aba Endereço).
+ */
+function conferirLocal(): { ok: boolean; local: Coordenadas | null } {
+  const recusa = { ok: false, local: null };
+  const noMapa = abaLocal.value === "mapa" || pedeTrajeto.value;
+  const local = noMapa ? coordenadasDoForm() : null;
+  if (noMapa && !local) {
     Notify.create({
       type: "warning",
-      message: "Use sua localização, marque no mapa ou informe o endereço.",
+      message: pedeTrajeto.value
+        ? "Marque o local de partida."
+        : "Use sua localização, marque no mapa ou informe o endereço.",
       position: "bottom",
     });
-    return;
+    return recusa;
   }
-  if (!local && !cidade.value) return;
+  if (pedeTrajeto.value && !destino.value) {
+    Notify.create({
+      type: "warning",
+      message: "Marque o local de chegada.",
+      position: "bottom",
+    });
+    return recusa;
+  }
+  if (!local && !cidade.value) return recusa;
   if (local && cidadeDoLocal.value === null) {
     Notify.create({
       type: "negative",
-      message: "O local marcado fica fora da área atendida.",
+      message: pedeTrajeto.value
+        ? "O local de partida fica fora da área atendida."
+        : "O local marcado fica fora da área atendida.",
       position: "bottom",
     });
+    return recusa;
+  }
+  return { ok: true, local };
+}
+
+function irParaQuando() {
+  if (!conferirLocal().ok) return;
+  // Sem a etapa de detalhes, o texto fica na etapa 3: confere aqui.
+  if (!temConteudo()) return avisarSemConteudo();
+  passo.value = 4;
+}
+
+async function enviar() {
+  if (!servicoUuid.value) return;
+  const { ok, local } = conferirLocal();
+  if (!ok) {
+    passo.value = 3;
     return;
   }
   // Confere antes de subir qualquer mídia, para não enviar arquivos de um pedido que o backend vai recusar.
   if (!temConteudo()) {
-    passo.value = 2;
+    // Sem a etapa de detalhes, o campo de texto está na etapa 3.
+    passo.value = pulaDetalhes.value ? 3 : 2;
     return avisarSemConteudo();
   }
   enviando.value = true;
   try {
     // Os arquivos vão antes: o pedido leva só os uuids já confirmados. Quem já foi enviado não é reenviado numa nova tentativa.
-    for (const m of midias.value) {
+    const paraEnviar = midiasDoPedido();
+    for (const m of paraEnviar) {
       if (m.estado === "enviado") continue;
       m.estado = "enviando";
       m.erro = undefined;
@@ -730,7 +1127,8 @@ async function enviar() {
           ? { complemento: endereco.complemento.trim() }
           : {}),
       },
-      arquivosUuids: midias.value.map((m) => m.uuid as string),
+      ...(pedeTrajeto.value && destino.value ? { destino: destino.value } : {}),
+      arquivosUuids: paraEnviar.map((m) => m.uuid as string),
     });
     Notify.create({
       type: "positive",
@@ -769,7 +1167,33 @@ async function enviar() {
   display: none;
 }
 .categoria {
-  min-height: 72px;
+  border-radius: 12px;
+  transition: border-color 0.15s;
+}
+.categoria:hover,
+.categoria:focus-visible {
+  border-color: var(--q-primary);
+}
+.categoria--escolhida {
+  border-color: var(--q-primary);
+  background: color-mix(in srgb, var(--q-primary) 6%, white);
+}
+.miniatura {
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--q-primary) 10%, white);
+}
+.miniatura img {
+  object-fit: cover;
+}
+.grupo {
+  border-radius: 12px;
+  overflow: hidden;
+}
+.grupo-titulo {
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--q-primary) 6%, white);
+  border-left: 4px solid var(--q-primary);
 }
 .chips {
   display: flex;
@@ -782,9 +1206,31 @@ async function enviar() {
   padding: 16px 12px;
   border-radius: 20px;
 }
-.imagem-categoria {
-  width: 56px;
-  height: 56px;
-  border-radius: 8px;
+/* Cartões do trajeto: a borda da esquerda mostra se o ponto já foi marcado. */
+.ponto {
+  border-left-width: 5px;
+  transition: border-color 0.2s;
+}
+.ponto--pendente {
+  border-left-color: var(--q-warning);
+}
+.ponto--buscando {
+  border-left-color: #bdbdbd;
+}
+.ponto--fora {
+  border-left-color: var(--q-negative);
+}
+.ponto--ok {
+  border-left-color: var(--q-positive);
+}
+/* Liga A e B: linha tracejada alinhada ao centro dos avatares (16px de padding + metade de 40px). */
+.conector {
+  margin: -8px 0;
+  min-height: 40px;
+}
+.conector-linha {
+  align-self: stretch;
+  margin-left: 35px;
+  border-left: 3px dashed #bdbdbd;
 }
 </style>

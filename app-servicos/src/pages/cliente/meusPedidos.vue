@@ -40,7 +40,9 @@
           <q-item-label class="text-weight-medium">{{ p.titulo }}</q-item-label>
           <q-item-label caption
             >{{ p.categoriaNome }} › {{ p.servicoNome }} ·
-            {{ [p.bairro, p.cidade].filter(Boolean).join(", ") }}</q-item-label
+            {{ [p.bairro, p.cidade].filter(Boolean).join(", ") }}<template v-if="p.trajeto">
+              · {{ formatarKm(p.trajeto.distanciaKm) }}</template
+            ></q-item-label
           >
           <q-item-label caption>
             {{ textoConversas(p) }}
@@ -71,6 +73,7 @@ import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import type { PedidoResumo } from "src/@modules/servicos/pedido.http";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { statusPedido } from "src/@modules/servicos/status";
+import { formatarKm } from "src/@modules/servicos/localizacao";
 
 const pedidos = ref<PedidoResumo[]>([]);
 const carregando = ref(true);

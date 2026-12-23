@@ -1,6 +1,6 @@
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 import { MidiaTipo, PedidoStatus } from "../shared/servicos.tipos";
-import { coordenadas } from "./pedidos.repository";
+import { coordenadas, trajetoDaLinha } from "./pedidos.repository";
 
 export type FiltroPedidosPainel = {
   status?: PedidoStatus;
@@ -112,6 +112,7 @@ export class PainelPedidosRepository {
         cidadeIbge: p.cidade_ibge,
         ...coordenadas(p),
       },
+      trajeto: trajetoDaLinha(p, true),
       criadoEm: p.created_at,
       contratadoEm: p.contratado_em,
       finalizadoEm: p.finalizado_em,

@@ -7,6 +7,8 @@ export type { CatalogoBase, ResultadoCatalogo } from "../arvore/arvore.repositor
 const NOME_MAXIMO = 80;
 const ORDEM_MINIMA = -32768;
 const ORDEM_MAXIMA = 32767;
+/** Nome do Material Icons: minúsculas, dígitos e _. */
+const ICONE = /^[a-z0-9_]{1,60}$/;
 
 function invalido(motivo: string): never {
   throw new ApiError(`Catálogo base inválido: ${motivo}`, 500);
@@ -18,7 +20,9 @@ function lerItem(bruto: any, onde: string): CatalogoItem {
   const ordem = bruto.sortOrder;
   if (!Number.isInteger(ordem) || ordem < ORDEM_MINIMA || ordem > ORDEM_MAXIMA) invalido(`sortOrder em ${nome}`);
   if (typeof bruto.isActive !== "boolean") invalido(`isActive em ${nome}`);
-  return { nome, ordem, ativo: bruto.isActive };
+  const icone = bruto.icon ?? null;
+  if (icone !== null && (typeof icone !== "string" || !ICONE.test(icone))) invalido(`icon em ${nome}`);
+  return { nome, icone, ordem, ativo: bruto.isActive };
 }
 
 function lerLista<T>(bruto: unknown, onde: string, ler: (item: any, onde: string) => T & { nome: string }): T[] {
@@ -33,7 +37,7 @@ function lerLista<T>(bruto: unknown, onde: string, ler: (item: any, onde: string
   });
 }
 
-/** Valida o JSON do catálogo (formato de seed-service-catalog.json) e converte para nome, ordem e ativo; id, code, slug e description são ignorados. */
+/** Valida o JSON do catálogo (formato de seed-service-catalog.json) e converte para nome, ícone, ordem e ativo; id, code, slug e description são ignorados. */
 export function lerCatalogo(bruto: any): CatalogoBase {
   return {
     categorias: lerLista(bruto?.categories, "categorias", (c) => ({

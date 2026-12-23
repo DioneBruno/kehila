@@ -3,6 +3,34 @@
   <q-page v-else class="pagina">
     <div class="text-h6 q-mb-md">Olá, {{ primeiroNome }}!</div>
 
+    <div v-if="categorias.length" class="categorias q-mb-lg">
+      <router-link
+        v-for="c in categorias"
+        :key="c.uuid"
+        :to="{ name: 'pedido-novo', query: { categoria: c.uuid } }"
+        class="categoria"
+      >
+        <div class="categoria-imagem">
+          <q-img
+            v-if="c.imagemUrl"
+            :src="c.imagemUrl"
+            :alt="c.nome"
+            :ratio="1"
+            fit="cover"
+          />
+          <q-icon
+            v-else
+            :name="c.icone || 'build'"
+            size="36px"
+            color="primary"
+          />
+        </div>
+        <div class="categoria-nome text-caption" style="margin-top: 5px">
+          {{ c.nome }}
+        </div>
+      </router-link>
+    </div>
+
     <q-btn
       color="primary"
       unelevated
@@ -69,8 +97,13 @@ import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import type { PedidoResumo } from "src/@modules/servicos/pedido.http";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { useSessaoStore } from "src/stores/sessao";
+import { useCatalogoStore } from "src/stores/catalogo";
 
 const sessao = useSessaoStore();
+const catalogo = useCatalogoStore();
+const categorias = computed(() =>
+  catalogo.categorias.filter((c) => c.mostrarNoInicio !== false),
+);
 const pedidos = ref<PedidoResumo[]>([]);
 const carregando = ref(true);
 
@@ -89,9 +122,70 @@ async function carregar() {
   }
 }
 
-onMounted(carregar);
+async function carregarCategorias() {
+  try {
+    await catalogo.garantir();
+  } catch {
+    // sem categorias, a faixa simplesmente não aparece
+  }
+}
+
+onMounted(() => {
+  void carregar();
+  if (sessao.modo !== "prestador") void carregarCategorias();
+});
 aoVivo(
   ["pedido:atualizado", "conversa:atualizada", "mensagem:nova"],
   () => void carregar(),
 );
 </script>
+
+<style scoped>
+/* Faixa de categorias com rolagem lateral; vai até as bordas da tela, sem barra de rolagem. */
+.categorias {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  margin-left: -16px;
+  margin-right: -16px;
+  padding: 5px 16px 4px 10px;
+  scroll-padding-left: 10px; /* sem isto o scroll-snap encosta o item na borda */
+}
+.categorias::-webkit-scrollbar {
+  display: none;
+}
+.categoria {
+  flex: 0 0 auto;
+  width: 65px;
+  scroll-snap-align: start;
+  text-align: center;
+  text-decoration: none;
+  color: inherit;
+}
+.categoria-imagem {
+  width: 60px;
+  height: 60px;
+  border-radius: 40%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--q-primary) 10%, white);
+  transition: transform 0.15s;
+}
+.categoria:active .categoria-imagem {
+  transform: scale(0.95);
+}
+.categoria-imagem .q-img {
+  width: 100%;
+  height: 100%;
+}
+.categoria-nome {
+  font-size: 9px;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+</style>

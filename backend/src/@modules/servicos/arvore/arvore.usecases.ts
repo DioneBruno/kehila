@@ -5,6 +5,7 @@ import { ArquivosService } from "../arquivos/arquivos.service";
 import { MSG_IMAGEM_FORMATO } from "../categorias/categoriaImagem.usecase";
 import { comImagemUrl, MSG_IMAGEM_INVALIDA, URL_IMAGEM_EXPIRA_EM_SEGUNDOS } from "../categorias/categorias.usecases";
 import { garantirUuid } from "../shared/garantirUuid";
+import { caminhoImagemPublica } from "../categorias/imagemPublica.usecase";
 import {
   ArvoreRepository,
   CategoriaNo,
@@ -13,21 +14,27 @@ import {
   GrupoNoComCaminho,
   ItemDados,
   MSG_GRUPO_NAO_ENCONTRADO,
+  PARAMETROS_PADRAO,
+  ParametrosServico,
+  ServicoDados,
   MSG_SERVICO_NAO_ENCONTRADO,
 } from "./arvore.repository";
 
 export type ItemInput = {
   companyUuid: string;
   nome?: unknown;
+  icone?: unknown;
   ordem?: unknown;
   ativo?: unknown;
   imagemArquivoUuid?: unknown;
-  mostrarInicio?: unknown;
+  mostrarNoInicio?: unknown;
 };
 type TipoItem = "grupo" | "servico";
 export type IncluirGrupoInput = ItemInput & { categoriaUuid?: unknown };
-export type IncluirServicoInput = ItemInput & { grupoUuid?: unknown };
+export type ParametrosInput = { pedeTrajeto?: unknown; aceitaMidia?: unknown };
+export type IncluirServicoInput = ItemInput & ParametrosInput & { grupoUuid?: unknown };
 export type AlterarItemInput = ItemInput & { uuid?: unknown };
+export type AlterarServicoInput = AlterarItemInput & ParametrosInput;
 export type DeletarItemInput = { companyUuid: string; uuid?: unknown };
 export type ItemCriado = ItemDados & { uuid: string };
 
@@ -48,6 +55,13 @@ function validarNome(valor: unknown, mensagem: string): string {
   return nome;
 }
 
+/** Nome de ícone do Material Icons (ex.: plumbing); vazio/nulo deixa sem ícone. */
+function validarIcone(valor: unknown): string | null {
+  if (valor === undefined || valor === null || valor === "") return null;
+  if (typeof valor !== "string" || valor.trim().length > 60) throw new ApiError("Ícone deve ter no máximo 60 caracteres");
+  return valor.trim() || null;
+}
+
 function validarOrdem(valor: unknown): number {
   if (!Number.isInteger(valor) || (valor as number) < ORDEM_MINIMA || (valor as number) > ORDEM_MAXIMA) throw new ApiError("Ordem inválida");
   return valor as number;
@@ -58,9 +72,17 @@ function validarAtivo(valor: unknown): boolean {
   return valor;
 }
 
-function validarMostrarInicio(valor: unknown): boolean {
-  if (typeof valor !== "boolean") throw new ApiError("Campo mostrarInicio deve ser verdadeiro ou falso");
+function validarBooleano(valor: unknown, campo: string): boolean {
+  if (typeof valor !== "boolean") throw new ApiError(`Campo ${campo} deve ser verdadeiro ou falso`);
   return valor;
+}
+
+/** Campo ausente mantém o valor `atual` (o padrão, ao incluir). */
+function parametros(input: ParametrosInput, atual: ParametrosServico): ParametrosServico {
+  return {
+    pedeTrajeto: input.pedeTrajeto === undefined ? atual.pedeTrajeto : validarBooleano(input.pedeTrajeto, "pedeTrajeto"),
+    aceitaMidia: input.aceitaMidia === undefined ? atual.aceitaMidia : validarBooleano(input.aceitaMidia, "aceitaMidia"),
+  };
 }
 
 /** Vazio/nulo remove a imagem; senão precisa ser arquivo do tipo (`grupo` ou `servico`) confirmado da empresa. */
@@ -72,40 +94,51 @@ async function validarImagem(repo: ArvoreRepository, companyUuid: string, tipo: 
   return uuid;
 }
 
+/** Ao incluir: grupo fica fora do início até ser marcado; serviço aparece no início do grupo até ser desmarcado. */
+const MOSTRAR_NO_INICIO_PADRAO: Record<TipoItem, boolean> = { grupo: false, servico: true };
+
 async function dadosNovos(repo: ArvoreRepository, input: ItemInput, tipo: TipoItem, mensagemNome: string): Promise<ItemDados> {
   return {
     nome: validarNome(input.nome, mensagemNome),
+    icone: validarIcone(input.icone),
     ordem: input.ordem === undefined ? 0 : validarOrdem(input.ordem),
     ativo: input.ativo === undefined ? true : validarAtivo(input.ativo),
     imagemArquivoUuid: input.imagemArquivoUuid === undefined ? null : await validarImagem(repo, input.companyUuid, tipo, input.imagemArquivoUuid),
-    mostrarInicio: input.mostrarInicio === undefined ? false : validarMostrarInicio(input.mostrarInicio),
+    mostrarNoInicio:
+      input.mostrarNoInicio === undefined ? MOSTRAR_NO_INICIO_PADRAO[tipo] : validarBooleano(input.mostrarNoInicio, "mostrarNoInicio"),
   };
 }
 
 async function dadosAlterados(repo: ArvoreRepository, input: ItemInput, atual: ItemDados, tipo: TipoItem, mensagemNome: string): Promise<ItemDados> {
   return {
     nome: input.nome === undefined ? atual.nome : validarNome(input.nome, mensagemNome),
+    icone: input.icone === undefined ? atual.icone : validarIcone(input.icone),
     ordem: input.ordem === undefined ? atual.ordem : validarOrdem(input.ordem),
     ativo: input.ativo === undefined ? atual.ativo : validarAtivo(input.ativo),
     imagemArquivoUuid:
       input.imagemArquivoUuid === undefined ? atual.imagemArquivoUuid : await validarImagem(repo, input.companyUuid, tipo, input.imagemArquivoUuid),
-    mostrarInicio: input.mostrarInicio === undefined ? atual.mostrarInicio : validarMostrarInicio(input.mostrarInicio),
+    mostrarNoInicio: input.mostrarNoInicio === undefined ? atual.mostrarNoInicio : validarBooleano(input.mostrarNoInicio, "mostrarNoInicio"),
   };
 }
 
-async function urlDaImagem(storage: StorageInterface, path: string | null): Promise<string | null> {
+async function urlAssinada(storage: StorageInterface, path: string | null): Promise<string | null> {
   return path ? storage.generatePresignerUrl(path, URL_IMAGEM_EXPIRA_EM_SEGUNDOS) : null;
 }
 
-/** Troca o caminho da imagem do grupo e de cada serviço pela URL assinada. */
+/** Painel: troca o caminho da imagem do grupo e de cada serviço pela URL assinada. */
 async function gruposComImagemUrl(storage: StorageInterface, grupos: GrupoNoComCaminho[]): Promise<GrupoNo[]> {
   return Promise.all(
     grupos.map(async ({ imagemPath, servicos, ...grupo }) => ({
       ...grupo,
-      imagemUrl: await urlDaImagem(storage, imagemPath),
-      servicos: await Promise.all(servicos.map(async ({ imagemPath: caminho, ...s }) => ({ ...s, imagemUrl: await urlDaImagem(storage, caminho) }))),
+      imagemUrl: await urlAssinada(storage, imagemPath),
+      servicos: await Promise.all(servicos.map(async ({ imagemPath: caminho, ...s }) => ({ ...s, imagemUrl: await urlAssinada(storage, caminho) }))),
     })),
   );
+}
+
+/** App: endereço fixo da imagem (em cache no navegador), só se o arquivo existe e está confirmado. */
+function imagemPublica(item: { imagemPath: string | null; imagemArquivoUuid: string | null }): string | null {
+  return item.imagemPath && item.imagemArquivoUuid ? caminhoImagemPublica(item.imagemArquivoUuid) : null;
 }
 
 /** Imagem de grupo ou serviço enviada pelo painel: passa pelo servidor, só JPG, PNG ou WebP (como a da categoria). */
@@ -135,30 +168,38 @@ export class ArvorePainelUsecase {
   }
 }
 
-/** Árvore da vitrine: só o visível, com os campos que o app usa (inclusive o destaque no início). */
+/**
+ * Árvore da vitrine: só o visível, com os campos que o app usa. A imagem sai com endereço fixo (`/servicos/imagens/…`),
+ * não URL assinada: assim a resposta é estável (ETag/304) e o navegador guarda a imagem em cache.
+ */
 export class ArvorePublicaUsecase {
-  constructor(
-    readonly repo: ArvoreRepository,
-    readonly storage: StorageInterface,
-  ) {}
+  constructor(readonly repo: ArvoreRepository) {}
   async execute(companyUuid: string): Promise<CategoriaPublicaNo[]> {
     exigirEmpresa(companyUuid);
     const arvore = await this.repo.arvore(companyUuid, true);
-    return Promise.all(
-      arvore.map(async (categoria) => ({
-        uuid: categoria.uuid,
-        nome: categoria.nome,
-        icone: categoria.icone,
-        imagemUrl: (await comImagemUrl(this.storage, categoria)).imagemUrl,
-        grupos: (await gruposComImagemUrl(this.storage, categoria.grupos)).map((g) => ({
-          uuid: g.uuid,
-          nome: g.nome,
-          imagemUrl: g.imagemUrl,
-          mostrarInicio: g.mostrarInicio,
-          servicos: g.servicos.map((s) => ({ uuid: s.uuid, nome: s.nome, imagemUrl: s.imagemUrl, mostrarInicio: s.mostrarInicio })),
+    return arvore.map((categoria) => ({
+      uuid: categoria.uuid,
+      nome: categoria.nome,
+      icone: categoria.icone,
+      imagemUrl: imagemPublica(categoria),
+      mostrarNoInicio: categoria.mostrarNoInicio,
+      grupos: categoria.grupos.map((g) => ({
+        uuid: g.uuid,
+        nome: g.nome,
+        icone: g.icone,
+        imagemUrl: imagemPublica(g),
+        mostrarNoInicio: g.mostrarNoInicio,
+        servicos: g.servicos.map((s) => ({
+          uuid: s.uuid,
+          nome: s.nome,
+          icone: s.icone,
+          imagemUrl: imagemPublica(s),
+          mostrarNoInicio: s.mostrarNoInicio,
+          pedeTrajeto: s.pedeTrajeto,
+          aceitaMidia: s.aceitaMidia,
         })),
       })),
-    );
+    }));
   }
 }
 
@@ -195,10 +236,10 @@ export class DeletarGrupoUsecase {
 /** `ligados`: quantos prestadores receberam o serviço novo por já terem o grupo inteiro marcado. */
 export class IncluirServicoUsecase {
   constructor(readonly repo: ArvoreRepository) {}
-  async execute(input: IncluirServicoInput): Promise<ItemCriado & { ligados: number }> {
+  async execute(input: IncluirServicoInput): Promise<ServicoDados & { uuid: string; ligados: number }> {
     exigirEmpresa(input.companyUuid);
     const grupoUuid = garantirUuid(input.grupoUuid, MSG_GRUPO_NAO_ENCONTRADO);
-    const dados = await dadosNovos(this.repo, input, "servico", MSG_NOME_SERVICO);
+    const dados: ServicoDados = { ...(await dadosNovos(this.repo, input, "servico", MSG_NOME_SERVICO)), ...parametros(input, PARAMETROS_PADRAO) };
     const { uuid, ligados } = await this.repo.incluirServico(input.companyUuid, grupoUuid, dados);
     return { uuid, ...dados, ligados };
   }
@@ -206,12 +247,15 @@ export class IncluirServicoUsecase {
 
 export class AlterarServicoUsecase {
   constructor(readonly repo: ArvoreRepository) {}
-  async execute(input: AlterarItemInput): Promise<void> {
+  async execute(input: AlterarServicoInput): Promise<void> {
     exigirEmpresa(input.companyUuid);
     const uuid = garantirUuid(input.uuid, MSG_SERVICO_NAO_ENCONTRADO);
     const atual = await this.repo.buscarServico(input.companyUuid, uuid);
     if (!atual) throw new ApiError(MSG_SERVICO_NAO_ENCONTRADO, 404);
-    await this.repo.alterarServico(input.companyUuid, uuid, await dadosAlterados(this.repo, input, atual, "servico", MSG_NOME_SERVICO));
+    await this.repo.alterarServico(input.companyUuid, uuid, {
+      ...(await dadosAlterados(this.repo, input, atual, "servico", MSG_NOME_SERVICO)),
+      ...parametros(input, atual),
+    });
   }
 }
 

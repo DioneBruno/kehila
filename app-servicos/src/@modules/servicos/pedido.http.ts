@@ -20,6 +20,15 @@ export interface EnderecoPedido {
   longitude: number | null;
 }
 
+/**
+ * Serviço com trajeto: o endereço do pedido é a partida. A chegada só traz as coordenadas para quem vê o endereço
+ * completo (cliente dono e prestador contratado); a cidade só quando cai numa cidade atendida.
+ */
+export interface Trajeto {
+  distanciaKm: number;
+  destino: { cidade: string | null; uf: string | null; latitude?: number | null; longitude?: number | null };
+}
+
 export interface PedidoResumo {
   uuid: string;
   titulo: string;
@@ -35,6 +44,7 @@ export interface PedidoResumo {
   expiraEm: string;
   conversasQtd: number;
   naoLidas: number;
+  trajeto: Trajeto | null;
 }
 
 export interface Interessado {
@@ -61,6 +71,7 @@ export interface PedidoDetalhe {
     servicoUuid: string;
     servicoNome: string;
     endereco: EnderecoPedido;
+    trajeto: Trajeto | null;
     prestadorContratadoUuid: string | null;
     criadoEm: string;
     contratadoEm: string | null;
@@ -95,6 +106,8 @@ export interface NovoPedidoInput {
     latitude?: number;
     longitude?: number;
   };
+  /** Só em serviço com trajeto: o local de chegada (o endereço acima é a partida). */
+  destino?: { latitude: number; longitude: number };
   arquivosUuids: string[];
 }
 
