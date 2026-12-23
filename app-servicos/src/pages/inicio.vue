@@ -31,7 +31,15 @@
       </router-link>
     </div>
 
-    <section v-for="g in gruposInicio" :key="g.uuid" class="grupo q-mb-lg">
+    <busca-servicos
+      v-if="catalogo.categorias.length"
+      :arvore="catalogo.categorias"
+      class="q-mb-lg"
+      @escolher="pedirServico"
+      @buscando="buscando = $event"
+    />
+
+    <section v-for="g in buscando ? [] : gruposInicio" :key="g.uuid" class="grupo q-mb-lg">
       <div class="row items-center no-wrap q-mb-sm">
         <q-avatar v-if="g.imagemUrl" size="28px" rounded class="q-mr-sm">
           <img :src="g.imagemUrl" :alt="g.nome" />
@@ -117,7 +125,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import PedidosParaMim from "pages/prestador/pedidosParaMim.vue";
+import BuscaServicos from "components/BuscaServicos.vue";
 import { pedidoHttp } from "src/@modules/servicos/pedido.http";
 import type { PedidoResumo } from "src/@modules/servicos/pedido.http";
 import { aoVivo } from "src/@modules/servicos/aoVivo";
@@ -127,7 +137,14 @@ import { useCatalogoStore } from "src/stores/catalogo";
 type ServicoInicio = { uuid: string; nome: string; icone: string; imagemUrl: string | null };
 type GrupoInicio = { uuid: string; nome: string; icone: string; imagemUrl: string | null; servicos: ServicoInicio[] };
 
+const router = useRouter();
 const sessao = useSessaoStore();
+/** Com a busca ativa, as listas de grupos dão lugar aos resultados (como no novo pedido). */
+const buscando = ref(false);
+
+function pedirServico(servicoUuid: string) {
+  void router.push({ name: "pedido-novo", query: { servico: servicoUuid } });
+}
 const catalogo = useCatalogoStore();
 const categorias = computed(() =>
   catalogo.categorias.filter((c) => c.mostrarNoInicio !== false),
