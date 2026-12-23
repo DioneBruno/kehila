@@ -14,11 +14,17 @@ import {
   DeletarServicoUsecase,
   IncluirGrupoUsecase,
   IncluirServicoUsecase,
+  ItemImagemUsecase,
 } from "../arvore.usecases";
+import { ArquivosRepository } from "../../arquivos/arquivos.repository";
+import { ArquivosService } from "../../arquivos/arquivos.service";
 
 const A = "b0f20000-0000-4000-8000-0000000000a1";
 const B = "b0f20000-0000-4000-8000-0000000000b1";
 const NOME_USER = "Usuário Servicos Arvore";
+/** Grupo/serviço sem imagem e fora do início, como aparecem na árvore pública e na do painel. */
+const SEM_EXTRAS = { imagemUrl: null, mostrarInicio: false };
+const SEM_EXTRAS_PAINEL = { ...SEM_EXTRAS, imagemArquivoUuid: null };
 
 const TABELAS = [
   "servico_pedidos",
@@ -112,11 +118,12 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
     return (await incluirServico.execute({ companyUuid: A, grupoUuid, nome, ...extra })).uuid;
   }
 
-  async function imagem() {
+  async function imagem(dono = "categoria", extra: { company?: string; confirmado?: boolean } = {}) {
+    const { company = A, confirmado = true } = extra;
     const uuid = randomUUID();
     await dataSource.query(
-      `INSERT INTO servico_arquivos (uuid, company_uuid, dono_tipo, midia, path, mime, confirmado) VALUES ($1, $2, 'categoria', 'foto', $3, 'image/png', true)`,
-      [uuid, A, `servicos/${A}/categoria/${uuid}.png`],
+      `INSERT INTO servico_arquivos (uuid, company_uuid, dono_tipo, midia, path, mime, confirmado) VALUES ($1, $2, $3, 'foto', $4, 'image/png', $5)`,
+      [uuid, company, dono, `servicos/${company}/${dono}/${uuid}.png`, confirmado],
     );
     return uuid;
   }
@@ -196,13 +203,14 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
           {
             uuid: t.hidraulica,
             nome: "Hidráulica",
+            ...SEM_EXTRAS,
             servicos: [
-              { uuid: t.primeiro, nome: "Zelador" },
-              { uuid: t.caixa, nome: "Caixa d'água" },
-              { uuid: t.vazamento, nome: "Vazamento" },
+              { uuid: t.primeiro, nome: "Zelador", ...SEM_EXTRAS },
+              { uuid: t.caixa, nome: "Caixa d'água", ...SEM_EXTRAS },
+              { uuid: t.vazamento, nome: "Vazamento", ...SEM_EXTRAS },
             ],
           },
-          { uuid: t.eletrica, nome: "Elétrica", servicos: [{ uuid: t.tomada, nome: "Tomada" }] },
+          { uuid: t.eletrica, nome: "Elétrica", ...SEM_EXTRAS, servicos: [{ uuid: t.tomada, nome: "Tomada", ...SEM_EXTRAS }] },
         ],
       },
     ]);
@@ -225,10 +233,10 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
       ["Elétrica", 1, true],
     ]);
     expect(casa.grupos[0].servicos).toEqual([
-      { uuid: t.primeiro, nome: "Zelador", ordem: -5, ativo: true },
-      { uuid: t.caixa, nome: "Caixa d'água", ordem: 0, ativo: true },
-      { uuid: t.desligado, nome: "Desligado", ordem: 0, ativo: false },
-      { uuid: t.vazamento, nome: "Vazamento", ordem: 0, ativo: true },
+      { uuid: t.primeiro, nome: "Zelador", ordem: -5, ativo: true, ...SEM_EXTRAS_PAINEL },
+      { uuid: t.caixa, nome: "Caixa d'água", ordem: 0, ativo: true, ...SEM_EXTRAS_PAINEL },
+      { uuid: t.desligado, nome: "Desligado", ordem: 0, ativo: false, ...SEM_EXTRAS_PAINEL },
+      { uuid: t.vazamento, nome: "Vazamento", ordem: 0, ativo: true, ...SEM_EXTRAS_PAINEL },
     ]);
     expect(await painel.execute(B)).toEqual([expect.objectContaining({ nome: "Da B", grupos: [] })]);
   });
@@ -240,7 +248,7 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
     expect(await erro(() => incluirGrupo.execute({ companyUuid: A, categoriaUuid: casa, nome: "  " }))).toEqual(msgNome);
     expect(await erro(() => incluirGrupo.execute({ companyUuid: A, categoriaUuid: casa, nome: "x".repeat(81) }))).toEqual(msgNome);
     const criado = await incluirGrupo.execute({ companyUuid: A, categoriaUuid: casa, nome: "  Elétrica  " });
-    expect(criado).toEqual({ uuid: expect.any(String), nome: "Elétrica", ordem: 0, ativo: true });
+    expect(criado).toEqual({ uuid: expect.any(String), nome: "Elétrica", ordem: 0, ativo: true, imagemArquivoUuid: null, mostrarInicio: false });
     expect(await erro(() => incluirGrupo.execute({ companyUuid: A, categoriaUuid: casa, nome: "ELÉTRICA" }))).toEqual({
       status: 409,
       message: "Já existe um grupo com este nome",
@@ -289,6 +297,8 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
       nome: "Tomada",
       ordem: 2,
       ativo: true,
+      imagemArquivoUuid: null,
+      mostrarInicio: false,
       ligados: 0,
     });
     expect(await erro(() => incluirServico.execute({ companyUuid: A, grupoUuid, nome: "tomada" }))).toEqual({
@@ -350,6 +360,88 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
     const esperado = { status: 409, message: "Serviço em uso: desative em vez de excluir" };
     expect(await erro(() => deletarServico.execute({ companyUuid: A, uuid: comPedido }))).toEqual(esperado);
     expect(await erro(() => deletarServico.execute({ companyUuid: A, uuid: comPrestador }))).toEqual(esperado);
+  });
+
+  describe("imagem e destaque no início (grupo e serviço)", () => {
+    test("inclui com imagem e mostrarInicio; painel e pública trazem a URL assinada e o destaque", async () => {
+      const casa = await categoria("Casa");
+      const imgGrupo = await imagem("grupo");
+      const imgServico = await imagem("servico");
+      const g = await incluirGrupo.execute({ companyUuid: A, categoriaUuid: casa, nome: "Limpeza", imagemArquivoUuid: imgGrupo.toUpperCase(), mostrarInicio: true });
+      expect(g).toMatchObject({ imagemArquivoUuid: imgGrupo, mostrarInicio: true });
+      const s = await incluirServico.execute({ companyUuid: A, grupoUuid: g.uuid, nome: "Faxina", imagemArquivoUuid: imgServico, mostrarInicio: true });
+      await incluirServico.execute({ companyUuid: A, grupoUuid: g.uuid, nome: "Passar roupa" });
+
+      const [{ grupos }] = await painel.execute(A);
+      expect(grupos[0]).toMatchObject({
+        imagemArquivoUuid: imgGrupo,
+        imagemUrl: `https://get/servicos/${A}/grupo/${imgGrupo}.png`,
+        mostrarInicio: true,
+      });
+      expect(grupos[0].servicos.find((x) => x.uuid === s.uuid)).toMatchObject({
+        imagemArquivoUuid: imgServico,
+        imagemUrl: `https://get/servicos/${A}/servico/${imgServico}.png`,
+        mostrarInicio: true,
+      });
+      const [publicaCasa] = await publica.execute(A);
+      expect(publicaCasa.grupos[0]).toEqual({
+        uuid: g.uuid,
+        nome: "Limpeza",
+        imagemUrl: `https://get/servicos/${A}/grupo/${imgGrupo}.png`,
+        mostrarInicio: true,
+        servicos: [
+          { uuid: s.uuid, nome: "Faxina", imagemUrl: `https://get/servicos/${A}/servico/${imgServico}.png`, mostrarInicio: true },
+          { uuid: expect.any(String), nome: "Passar roupa", imagemUrl: null, mostrarInicio: false },
+        ],
+      });
+    });
+
+    test("alterar sem os campos mantém; null remove a imagem; mostrarInicio liga e desliga", async () => {
+      const casa = await categoria("Casa");
+      const img = await imagem("grupo");
+      const uuid = await grupo(casa, "Limpeza");
+      await alterarGrupo.execute({ companyUuid: A, uuid, imagemArquivoUuid: img, mostrarInicio: true });
+      await alterarGrupo.execute({ companyUuid: A, uuid, nome: "Limpeza 2" });
+      expect((await painel.execute(A))[0].grupos[0]).toMatchObject({ nome: "Limpeza 2", imagemArquivoUuid: img, mostrarInicio: true });
+      await alterarGrupo.execute({ companyUuid: A, uuid, imagemArquivoUuid: null, mostrarInicio: false });
+      expect((await painel.execute(A))[0].grupos[0]).toMatchObject({ imagemArquivoUuid: null, imagemUrl: null, mostrarInicio: false });
+
+      const { servicosUuids } = await criarArvore(A, { servicos: 1 });
+      const imgS = await imagem("servico");
+      await alterarServico.execute({ companyUuid: A, uuid: servicosUuids[0], imagemArquivoUuid: imgS, mostrarInicio: true });
+      await alterarServico.execute({ companyUuid: A, uuid: servicosUuids[0], ordem: 4 });
+      const [linha] = await dataSource.query(`SELECT imagem_arquivo_uuid, mostrar_inicio, ordem FROM servico_servicos WHERE uuid = $1`, [servicosUuids[0]]);
+      expect(linha).toEqual({ imagem_arquivo_uuid: imgS, mostrar_inicio: true, ordem: 4 });
+    });
+
+    test("imagem precisa ser do tipo certo, confirmada e da empresa; mostrarInicio precisa ser booleano", async () => {
+      const casa = await categoria("Casa");
+      const uuid = await grupo(casa, "Limpeza");
+      const { servicosUuids } = await criarArvore(A, { servicos: 1 });
+      const invalidasGrupo = [await imagem("categoria"), await imagem("servico"), await imagem("grupo", { confirmado: false }), await imagem("grupo", { company: B }), randomUUID(), "x", 7];
+      const msg = { status: 400, message: "Imagem inválida" };
+      for (const imagemArquivoUuid of invalidasGrupo) {
+        expect(await erro(() => alterarGrupo.execute({ companyUuid: A, uuid, imagemArquivoUuid }))).toEqual(msg);
+        expect(await erro(() => incluirGrupo.execute({ companyUuid: A, categoriaUuid: casa, nome: `G ${String(imagemArquivoUuid)}`, imagemArquivoUuid }))).toEqual(msg);
+      }
+      expect(await erro(() => alterarServico.execute({ companyUuid: A, uuid: servicosUuids[0], imagemArquivoUuid: await imagem("grupo") }))).toEqual(msg);
+      expect(await erro(() => alterarGrupo.execute({ companyUuid: A, uuid, mostrarInicio: "sim" }))).toEqual({
+        status: 400,
+        message: "Campo mostrarInicio deve ser verdadeiro ou falso",
+      });
+    });
+
+    test("envio da imagem grava arquivo `grupo`/`servico` confirmado e recusa formato inválido", async () => {
+      const upload = jest.fn(() => Promise.resolve());
+      const enviarImagem = new ItemImagemUsecase(new ArquivosService(new ArquivosRepository(hub), { ...storage, upload } as any));
+      const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+      for (const tipo of ["grupo", "servico"] as const) {
+        const { uuid } = await enviarImagem.enviar(A, tipo, png);
+        const [linha] = await dataSource.query(`SELECT dono_tipo, confirmado, path FROM servico_arquivos WHERE uuid = $1`, [uuid]);
+        expect(linha).toEqual({ dono_tipo: tipo, confirmado: true, path: `servicos/${A}/${tipo}/${uuid}.png` });
+      }
+      expect(await erro(() => enviarImagem.enviar(A, "grupo", Buffer.from("texto")))).toEqual({ status: 400, message: "Envie a imagem em JPG, PNG ou WebP" });
+    });
   });
 
   describe("auto-ligação ao incluir serviço", () => {

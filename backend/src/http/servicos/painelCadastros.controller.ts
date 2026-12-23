@@ -13,6 +13,7 @@ import {
   DeletarServicoUsecase,
   IncluirGrupoUsecase,
   IncluirServicoUsecase,
+  ItemImagemUsecase,
 } from "src/@modules/servicos/arvore/arvore.usecases";
 import { ImportarCatalogoBaseUsecase } from "src/@modules/servicos/catalogo/catalogoBase.usecase";
 import { CategoriaImagemUsecase } from "src/@modules/servicos/categorias/categoriaImagem.usecase";
@@ -32,7 +33,13 @@ function camposCategoria(body: any) {
 }
 
 function camposItem(body: any) {
-  return { nome: body?.nome, ordem: body?.ordem, ativo: body?.ativo };
+  return {
+    nome: body?.nome,
+    ordem: body?.ordem,
+    ativo: body?.ativo,
+    imagemArquivoUuid: body?.imagemArquivoUuid,
+    mostrarInicio: body?.mostrarInicio,
+  };
 }
 
 function camposPlano(body: any) {
@@ -54,6 +61,7 @@ export class PainelCadastrosController {
     readonly alterarCategoria: AlterarCategoriaUsecase,
     readonly deletarCategoria: DeletarCategoriaUsecase,
     readonly imagemCategoria: CategoriaImagemUsecase,
+    readonly imagemItem: ItemImagemUsecase,
     readonly incluirGrupo: IncluirGrupoUsecase,
     readonly alterarGrupo: AlterarGrupoUsecase,
     readonly deletarGrupo: DeletarGrupoUsecase,
@@ -108,6 +116,13 @@ export class PainelCadastrosController {
     return res.status(201).json({ success: true, data });
   }
 
+  /** Imagem do grupo (antes de salvar o grupo; multipart, campo `arquivo`), como a da categoria. */
+  @Post("grupos/imagem")
+  @UseInterceptors(ImagemGrandeInterceptor, UPLOAD_IMAGEM)
+  async enviarImagemGrupo(@Req() req: Request | any, @UploadedFile() arquivo: any, @Res() res: Response) {
+    return res.status(201).json(await this.imagemItem.enviar(req.companyUuid, "grupo", arquivo?.buffer));
+  }
+
   @Patch("grupos/:uuid")
   async editarGrupo(@Req() req: Request | any, @Param("uuid") uuid: string, @Body() body: any, @Res() res: Response) {
     await this.alterarGrupo.execute({ companyUuid: req.companyUuid, uuid, ...camposItem(body) });
@@ -125,6 +140,13 @@ export class PainelCadastrosController {
   async novoServico(@Req() req: Request | any, @Body() body: any, @Res() res: Response) {
     const data = await this.incluirServico.execute({ companyUuid: req.companyUuid, grupoUuid: body?.grupoUuid, ...camposItem(body) });
     return res.status(201).json({ success: true, data });
+  }
+
+  /** Imagem do serviço (antes de salvar o serviço; multipart, campo `arquivo`), como a da categoria. */
+  @Post("servicos/imagem")
+  @UseInterceptors(ImagemGrandeInterceptor, UPLOAD_IMAGEM)
+  async enviarImagemServico(@Req() req: Request | any, @UploadedFile() arquivo: any, @Res() res: Response) {
+    return res.status(201).json(await this.imagemItem.enviar(req.companyUuid, "servico", arquivo?.buffer));
   }
 
   @Patch("servicos/:uuid")

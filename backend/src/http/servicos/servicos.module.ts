@@ -8,6 +8,7 @@ import {
   AlterarServicoUsecase,
   ArvorePainelUsecase,
   ArvorePublicaUsecase,
+  ItemImagemUsecase,
   DeletarGrupoUsecase,
   DeletarServicoUsecase,
   IncluirGrupoUsecase,
@@ -204,6 +205,11 @@ import {
       provide: ImportarCatalogoBaseUsecase,
       useFactory: (repository: ArvoreRepository) => new ImportarCatalogoBaseUsecase(repository),
       inject: [ArvoreRepository],
+    },
+    {
+      provide: ItemImagemUsecase,
+      useFactory: (a: ArquivosService) => new ItemImagemUsecase(a),
+      inject: [ArquivosService],
     },
     {
       provide: CategoriaImagemUsecase,

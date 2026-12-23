@@ -18,6 +18,8 @@ export async function podeVerArquivo(repository: ArquivosRepository, ctx: Contex
     case "foto_pessoa":
     case "icone_app":
     case "categoria":
+    case "grupo":
+    case "servico":
       return true;
     default:
       return false;

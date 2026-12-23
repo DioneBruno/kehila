@@ -19,11 +19,11 @@ const EXTENSOES: Record<MidiaTipo, Record<string, string>> = {
 /** Donos que usam URL assinada (envio direto do app ao storage). */
 const DONOS: ArquivoDono[] = ["pedido", "portfolio", "mensagem", "foto_pessoa"];
 /**
- * Arquivos da empresa (ícone do app, imagem de categoria): a equipe envia pelo painel e o arquivo passa pelo
+ * Arquivos da empresa (ícone do app, imagem de categoria, grupo e serviço): a equipe envia pelo painel e o arquivo passa pelo
  * servidor (como no Imóveis), então o bucket não precisa liberar CORS para o painel.
  */
-const DONOS_DA_EMPRESA: ArquivoDono[] = ["icone_app", "categoria"];
-export type DonoDaEmpresa = "icone_app" | "categoria";
+const DONOS_DA_EMPRESA: ArquivoDono[] = ["icone_app", "categoria", "grupo", "servico"];
+export type DonoDaEmpresa = "icone_app" | "categoria" | "grupo" | "servico";
 
 export type SolicitarUploadInput = {
   donoTipo?: ArquivoDono;
