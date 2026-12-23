@@ -552,13 +552,19 @@ onMounted(async () => {
   void carregarLimites();
   try {
     categorias.value = await categoriaHttp.listar();
-    // Vindo da vitrine com um serviço escolhido: já começa no passo 2. Uuid oculto/inválido (ou o antigo
-    // `?categoria=`) fica no passo 1, sem erro.
+    // Vindo da vitrine com um serviço escolhido: já começa no passo 2. Vindo do início com `?categoria=`:
+    // fica no passo 1 com a categoria aberta. Uuid oculto/inválido fica no passo 1, sem erro.
     const escolhido = route.query.servico;
+    const categoria = route.query.categoria;
     if (typeof escolhido === "string") {
       servicoUuid.value = escolhido;
       if (servicoEscolhido.value) escolherServico(escolhido);
       else servicoUuid.value = "";
+    } else if (
+      typeof categoria === "string" &&
+      categorias.value.some((c) => c.uuid === categoria)
+    ) {
+      categoriaAbertaUuid.value = categoria;
     }
   } catch {
     // o erro já foi mostrado
