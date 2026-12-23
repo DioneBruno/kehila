@@ -31,6 +31,31 @@
       </router-link>
     </div>
 
+    <section v-for="g in gruposInicio" :key="g.uuid" class="grupo q-mb-lg">
+      <div class="row items-center no-wrap q-mb-sm">
+        <q-avatar v-if="g.imagemUrl" size="28px" rounded class="q-mr-sm">
+          <img :src="g.imagemUrl" :alt="g.nome" />
+        </q-avatar>
+        <q-icon v-else :name="g.icone" size="22px" color="primary" class="q-mr-sm" />
+        <div class="text-subtitle1 text-weight-bold col ellipsis">{{ g.nome }}</div>
+      </div>
+      <div class="servicos">
+        <router-link
+          v-for="s in g.servicos"
+          :key="s.uuid"
+          :to="{ name: 'pedido-novo', query: { servico: s.uuid } }"
+          class="servico"
+          :aria-label="`Pedir ${s.nome}`"
+        >
+          <div class="servico-imagem">
+            <q-img v-if="s.imagemUrl" :src="s.imagemUrl" :alt="s.nome" fit="cover" />
+            <q-icon v-else :name="s.icone" size="34px" color="primary" />
+          </div>
+          <div class="servico-nome">{{ s.nome }}</div>
+        </router-link>
+      </div>
+    </section>
+
     <q-btn
       color="primary"
       unelevated
@@ -99,10 +124,36 @@ import { aoVivo } from "src/@modules/servicos/aoVivo";
 import { useSessaoStore } from "src/stores/sessao";
 import { useCatalogoStore } from "src/stores/catalogo";
 
+type ServicoInicio = { uuid: string; nome: string; icone: string; imagemUrl: string | null };
+type GrupoInicio = { uuid: string; nome: string; icone: string; imagemUrl: string | null; servicos: ServicoInicio[] };
+
 const sessao = useSessaoStore();
 const catalogo = useCatalogoStore();
 const categorias = computed(() =>
   catalogo.categorias.filter((c) => c.mostrarNoInicio !== false),
+);
+/**
+ * Listas do início: cada grupo marcado no painel ("Mostrar no início"), na ordem da árvore, com os seus serviços
+ * marcados. Sem ícone próprio, usa o do pai (serviço → grupo → categoria). Grupo sem serviço marcado não aparece.
+ */
+const gruposInicio = computed<GrupoInicio[]>(() =>
+  catalogo.categorias.flatMap((c) =>
+    c.grupos
+      .filter((g) => g.mostrarNoInicio)
+      .map((g) => {
+        const iconeGrupo = g.icone || c.icone || "build";
+        return {
+          uuid: g.uuid,
+          nome: g.nome,
+          icone: iconeGrupo,
+          imagemUrl: g.imagemUrl ?? null,
+          servicos: g.servicos
+            .filter((s) => s.mostrarNoInicio !== false)
+            .map((s) => ({ uuid: s.uuid, nome: s.nome, icone: s.icone || iconeGrupo, imagemUrl: s.imagemUrl ?? null })),
+        };
+      })
+      .filter((g) => g.servicos.length > 0),
+  ),
 );
 const pedidos = ref<PedidoResumo[]>([]);
 const carregando = ref(true);
@@ -126,7 +177,7 @@ async function carregarCategorias() {
   try {
     await catalogo.garantir();
   } catch {
-    // sem categorias, a faixa simplesmente não aparece
+    // sem catálogo, a faixa de categorias e as listas de grupos simplesmente não aparecem
   }
 }
 
@@ -187,5 +238,57 @@ aoVivo(
   font-size: 9px;
   line-height: 1.3;
   overflow-wrap: break-word;
+}
+
+/* Lista de um grupo: cartões de serviço com rolagem lateral, até as bordas da tela, como a faixa de categorias. */
+.servicos {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  margin-left: -16px;
+  margin-right: -16px;
+  padding: 2px 16px 4px;
+  scroll-padding-left: 16px;
+}
+.servicos::-webkit-scrollbar {
+  display: none;
+}
+.servico {
+  flex: 0 0 auto;
+  width: 112px;
+  scroll-snap-align: start;
+  text-decoration: none;
+  color: inherit;
+}
+.servico-imagem {
+  width: 112px;
+  height: 84px;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--q-primary) 10%, white);
+  transition: transform 0.15s;
+}
+.servico:active .servico-imagem {
+  transform: scale(0.96);
+}
+.servico-imagem .q-img {
+  width: 100%;
+  height: 100%;
+}
+.servico-nome {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 </style>

@@ -183,6 +183,14 @@ export class ServicosService {
     });
   }
 
+  /** Envia a imagem do grupo ou do serviço; devolve o uuid para salvar no item. */
+  async enviarImagemItem(tipo: "grupo" | "servico", arquivo: File): Promise<string | null> {
+    return this.executar(async () => {
+      const { uuid } = await this.$categoriaHttp.enviarImagemItem(tipo, arquivo);
+      return uuid ?? null;
+    });
+  }
+
   async excluirCategoria(uuid: string) {
     if (!(await this.$confirmacao.execute("Excluir esta categoria? Esta ação não pode ser desfeita.")))
       return false;

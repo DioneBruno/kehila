@@ -3,7 +3,7 @@ import { categoriaHttp } from "src/@modules/servicos/categoria.http";
 import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 
 /** Última árvore recebida, para abrir o app já com as categorias (troque a versão se o formato mudar). */
-const CHAVE = "servicos:catalogo:v1";
+const CHAVE = "servicos:catalogo:v2";
 /** Com o app aberto, confere de novo no máximo a cada 30 min (a conferência é barata: 304 quando nada mudou). */
 const RECONFERIR_MS = 30 * 60 * 1000;
 

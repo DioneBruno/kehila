@@ -14,9 +14,23 @@ export type Categoria = {
 
 /** `pedeTrajeto`: o pedido informa partida, chegada e km (transporte). `aceitaMidia`: o pedido aceita áudio, fotos e vídeos. */
 export type ParametrosServico = { pedeTrajeto: boolean; aceitaMidia: boolean };
-/** `icone`: nome do Material Icons; null usa o do pai (serviço → grupo → categoria). */
-export type ServicoNo = { uuid: string; nome: string; icone: string | null; ordem: number; ativo: boolean } & ParametrosServico;
-export type GrupoNo = { uuid: string; nome: string; icone: string | null; ordem: number; ativo: boolean; servicos: ServicoNo[] };
+/**
+ * `icone`: nome do Material Icons; null usa o do pai (serviço → grupo → categoria). `imagemUrl`: imagem (URL
+ * temporária) que o app mostra no lugar do ícone. `mostrarNoInicio`: o grupo marcado vira uma lista no início do
+ * app, com os seus serviços marcados.
+ */
+type ItemNo = {
+  uuid: string;
+  nome: string;
+  icone: string | null;
+  ordem: number;
+  ativo: boolean;
+  mostrarNoInicio: boolean;
+  imagemArquivoUuid: string | null;
+  imagemUrl: string | null;
+};
+export type ServicoNo = ItemNo & ParametrosServico;
+export type GrupoNo = ItemNo & { servicos: ServicoNo[] };
 /** Categoria com seus grupos e serviços (o painel recebe a árvore inteira, inclusive inativos). */
 export type CategoriaNo = Categoria & { grupos: GrupoNo[] };
 
@@ -24,7 +38,15 @@ export type CategoriaNo = Categoria & { grupos: GrupoNo[] };
 /** O que o catálogo base criou; `existentes` conta itens do catálogo que já existiam e ficaram como estavam. */
 export type ResultadoCatalogo = { categorias: number; grupos: number; servicos: number; existentes: number; ligados: number };
 
-export type ItemInput = { nome: string; icone?: string | null; ordem?: number; ativo?: boolean };
+/** `imagemArquivoUuid`: ausente mantém a imagem, null remove, uuid troca (arquivo já confirmado). */
+export type ItemInput = {
+  nome: string;
+  icone?: string | null;
+  ordem?: number;
+  ativo?: boolean;
+  mostrarNoInicio?: boolean;
+  imagemArquivoUuid?: string | null;
+};
 export type ServicoInput = ItemInput & Partial<ParametrosServico>;
 
 /** `imagemArquivoUuid`: ausente mantém a imagem, null remove, uuid troca (arquivo já confirmado). */
@@ -57,6 +79,15 @@ export class CategoriaHttp {
     const form = new FormData();
     form.append("arquivo", arquivo);
     return this.http.post("servicos/painel/categorias/imagem", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  }
+
+  /** Imagem de grupo ou serviço: mesmo envio da categoria (multipart pelo backend). */
+  async enviarImagemItem(tipo: "grupo" | "servico", arquivo: File): Promise<{ uuid: string }> {
+    const form = new FormData();
+    form.append("arquivo", arquivo);
+    return this.http.post(`servicos/painel/${tipo === "grupo" ? "grupos" : "servicos"}/imagem`, form, {
       headers: { "Content-Type": "multipart/form-data" },
     });
   }

@@ -68,6 +68,10 @@ Google (`1793000001700..1793000001900`), 1 da imagem de categoria (`179300000200
 | `1793000002100-servico-arvore` | `servico_grupos`, `servico_servicos`, `servico_prestador_servicos`, coluna `servico_pedidos.servico_uuid` (NOT NULL); remove `servico_prestador_categorias`. **Falha de propósito** ("mapeie para serviços antes de migrar") se houver qualquer linha em `servico_pedidos` ou `servico_prestador_categorias` ativa: num banco com dados reais, mapeie as categorias antigas para serviços antes. `down` recria a tabela antiga vazia |
 | `1793000002200-servico_pedidos-latitude-longitude` | colunas `servico_pedidos.latitude` e `longitude` (`numeric(9,6)`, opcionais) com CHECK: as duas ou nenhuma, dentro de ±90 / ±180 |
 | `1793000002300-create-servico_cidades` | `servico_cidades` (cidades atendidas com `poligonos` jsonb); única por empresa e `cidade_ibge` entre as ativas |
+| `1793000002400-servico-trajeto-midia` | parâmetros de trajeto e mídia por serviço (`pede_trajeto`, `aceita_midia`) |
+| `1793000002500-servico_categorias-mostrar-no-inicio` | coluna `servico_categorias.mostrar_no_inicio` (padrão `true`): a categoria entra na faixa do início do app |
+| `1793000002600-servico-grupos-servicos-icone` | coluna `icone` em `servico_grupos` e `servico_servicos` |
+| `1793000002700-servico_grupos_servicos-imagem-inicio` | donos de arquivo `grupo` e `servico`; colunas `imagem_arquivo_uuid` e `mostrar_no_inicio` em `servico_grupos` (padrão `false`) e `servico_servicos` (padrão `true`) |
 
 Observações de release:
 

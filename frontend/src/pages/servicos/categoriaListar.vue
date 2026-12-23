@@ -109,12 +109,22 @@
             <div v-for="g in c.grupos" :key="g.uuid" class="q-mt-sm">
               <q-item dense class="rounded-borders bg-grey-2">
                 <q-item-section avatar style="min-width: 32px">
-                  <q-icon :name="g.icone || c.icone || 'folder'" size="xs" :color="g.ativo ? 'grey-7' : 'grey-5'" />
+                  <q-img
+                    v-if="g.imagemUrl"
+                    :src="g.imagemUrl"
+                    class="rounded-borders"
+                    style="width: 28px; height: 28px"
+                    fit="cover"
+                  />
+                  <q-icon v-else :name="g.icone || c.icone || 'folder'" size="xs" :color="g.ativo ? 'grey-7' : 'grey-5'" />
                 </q-item-section>
                 <q-item-section>
                   <q-item-label :class="{ 'text-grey-6': !g.ativo }" class="text-weight-medium">
                     {{ g.nome }}
                     <q-badge v-if="!g.ativo" color="grey-6" label="Inativo" class="q-ml-xs" />
+                    <q-badge v-if="g.mostrarNoInicio" color="primary" label="No início" class="q-ml-xs">
+                      <q-tooltip>Aparece como lista no início do app, com os serviços marcados</q-tooltip>
+                    </q-badge>
                   </q-item-label>
                   <q-item-label caption>Ordem {{ g.ordem }}</q-item-label>
                 </q-item-section>
@@ -164,7 +174,15 @@
                 </q-item>
                 <q-item v-for="s in g.servicos" :key="s.uuid">
                   <q-item-section avatar style="min-width: 28px">
+                    <q-img
+                      v-if="s.imagemUrl"
+                      :src="s.imagemUrl"
+                      class="rounded-borders"
+                      style="width: 24px; height: 24px"
+                      fit="cover"
+                    />
                     <q-icon
+                      v-else
                       :name="s.icone || g.icone || c.icone || 'build'"
                       size="xs"
                       :color="s.icone ? (s.ativo ? 'grey-7' : 'grey-5') : 'grey-4'"
@@ -176,6 +194,9 @@
                     <q-item-label :class="{ 'text-grey-6': !s.ativo }">
                       {{ s.nome }}
                       <q-badge v-if="!s.ativo" color="grey-6" label="Inativo" class="q-ml-xs" />
+                      <q-badge v-if="g.mostrarNoInicio && !s.mostrarNoInicio" color="grey-5" label="Fora do início" class="q-ml-xs">
+                        <q-tooltip>Não aparece na lista do grupo no início do app</q-tooltip>
+                      </q-badge>
                       <q-badge v-if="s.pedeTrajeto" color="indigo-5" label="Trajeto" class="q-ml-xs">
                         <q-tooltip>Pede partida, chegada e calcula os km</q-tooltip>
                       </q-badge>
@@ -313,8 +334,48 @@
                 <q-icon :name="item.icone.trim() || iconeHerdado" :color="item.icone.trim() ? undefined : 'grey-5'" />
               </template>
             </q-input>
+            <div>
+              <div class="text-caption text-grey-7 q-mb-xs">Imagem (JPG, PNG ou WebP)</div>
+              <div class="row items-center q-gutter-md">
+                <q-img
+                  v-if="item.previa"
+                  :src="item.previa"
+                  class="rounded-borders"
+                  style="width: 72px; height: 72px"
+                  fit="cover"
+                />
+                <div v-else class="text-grey-6">Sem imagem</div>
+                <q-file
+                  v-model="itemArquivo"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  filled
+                  dense
+                  label="Escolher imagem"
+                  style="min-width: 180px"
+                  @update:model-value="escolherImagemItem"
+                  @rejected="imagemRejeitada"
+                >
+                  <template v-slot:prepend><q-icon name="attach_file" /></template>
+                </q-file>
+                <q-btn
+                  v-if="item.previa"
+                  flat
+                  dense
+                  no-caps
+                  color="negative"
+                  icon="delete"
+                  label="Remover"
+                  @click="removerImagemItem"
+                />
+              </div>
+              <div class="text-caption text-grey-6 q-mt-xs">Com imagem, o app mostra a imagem; sem imagem, mostra o ícone.</div>
+            </div>
             <q-input v-model.number="item.ordem" label="Ordem" type="number" filled />
             <q-toggle v-model="item.ativo" label="Ativo" />
+            <div>
+              <q-toggle v-model="item.mostrarNoInicio" label="Mostrar no início do app" />
+              <div class="text-caption text-grey-7 q-pl-xl">{{ dicaInicioItem }}</div>
+            </div>
             <template v-if="item.tipo === 'servico'">
               <q-separator />
               <div class="text-subtitle2">No pedido do cliente</div>
@@ -360,6 +421,12 @@ type ItemForm = {
   icone: string;
   ordem: number;
   ativo: boolean;
+  /** Grupo: vira uma lista no início do app. Serviço: aparece na lista do seu grupo. */
+  mostrarNoInicio: boolean;
+  /** Imagem salva no item (uuid do arquivo) e o que a prévia mostra (salva, escolhida ou nenhuma). */
+  imagemArquivoUuid: string | null;
+  previa: string | null;
+  imagemRemovida: boolean;
   /** Só para serviço. */
   pedeTrajeto: boolean;
   aceitaMidia: boolean;
@@ -409,9 +476,22 @@ export default defineComponent({
       icone: "",
       ordem: 0,
       ativo: true,
+      mostrarNoInicio: false,
+      imagemArquivoUuid: null,
+      previa: null,
+      imagemRemovida: false,
       pedeTrajeto: false,
       aceitaMidia: true,
     });
+    // Mesmo controle da imagem da categoria, para o diálogo de grupo/serviço.
+    const itemArquivo = ref<File | null>(null);
+    let itemPreviaLocal: string | null = null;
+    let itemEnviada: { arquivo: File; uuid: string } | null = null;
+    let itemImagemSalva: string | null = null;
+    function liberarPreviaItem() {
+      if (itemPreviaLocal) URL.revokeObjectURL(itemPreviaLocal);
+      itemPreviaLocal = null;
+    }
 
     async function carregar() {
       data.carregando = true;
@@ -517,10 +597,43 @@ export default defineComponent({
         icone: atual?.icone ?? "",
         ordem: atual?.ordem ?? irmaos(tipo, pai),
         ativo: atual?.ativo ?? true,
+        // Grupo novo fica fora do início; serviço novo entra na lista do grupo (os padrões do backend).
+        mostrarNoInicio: atual?.mostrarNoInicio ?? tipo === "servico",
+        imagemArquivoUuid: atual?.imagemArquivoUuid ?? null,
+        previa: atual?.imagemUrl ?? null,
+        imagemRemovida: false,
         pedeTrajeto: atual && "pedeTrajeto" in atual ? atual.pedeTrajeto : false,
         aceitaMidia: atual && "aceitaMidia" in atual ? atual.aceitaMidia : true,
       } satisfies ItemForm);
+      liberarPreviaItem();
+      itemArquivo.value = null;
+      itemEnviada = null;
+      itemImagemSalva = atual?.imagemUrl ?? null;
     }
+
+    function escolherImagemItem(f: File | null) {
+      liberarPreviaItem();
+      if (!f) {
+        item.previa = item.imagemRemovida ? null : itemImagemSalva;
+        return;
+      }
+      itemPreviaLocal = URL.createObjectURL(f);
+      item.previa = itemPreviaLocal;
+      item.imagemRemovida = false;
+    }
+
+    function removerImagemItem() {
+      liberarPreviaItem();
+      itemArquivo.value = null;
+      item.previa = null;
+      item.imagemRemovida = true;
+    }
+
+    const dicaInicioItem = computed(() =>
+      item.tipo === "grupo"
+        ? "O grupo vira uma lista com rolagem lateral no início do app, com os serviços marcados."
+        : "Aparece na lista do grupo no início do app (quando o grupo está no início).",
+    );
 
     const tituloItem = computed(() => {
       const { tipo, editando } = item;
@@ -550,17 +663,32 @@ export default defineComponent({
 
     async function salvarItem() {
       const { tipo, pai, editando } = item;
+      // Ausente mantém a imagem atual; null remove; uuid novo troca.
+      let imagem: { imagemArquivoUuid?: string | null } = {};
+      if (itemArquivo.value) {
+        const escolhido = itemArquivo.value;
+        const novo = itemEnviada?.arquivo === escolhido ? itemEnviada.uuid : await $service.enviarImagemItem(tipo, escolhido);
+        if (!novo) return;
+        itemEnviada = { arquivo: escolhido, uuid: novo };
+        imagem = { imagemArquivoUuid: novo };
+      } else if (item.imagemRemovida && item.imagemArquivoUuid) {
+        imagem = { imagemArquivoUuid: null };
+      }
       const input = {
         nome: item.nome.trim(),
         icone: item.icone.trim() || null,
         ordem: Number(item.ordem) || 0,
         ativo: item.ativo,
+        mostrarNoInicio: item.mostrarNoInicio,
+        ...imagem,
       };
       const ok =
         tipo === "grupo"
           ? await $service.salvarGrupo(editando, pai, input)
           : await $service.salvarServico(editando, pai, { ...input, pedeTrajeto: item.pedeTrajeto, aceitaMidia: item.aceitaMidia });
       if (!ok) return;
+      itemEnviada = null;
+      liberarPreviaItem();
       item.aberto = false;
       // Mostra o que acabou de ser incluído: abre a categoria do grupo/serviço.
       const categoria =
@@ -609,6 +737,10 @@ export default defineComponent({
       salvar,
       excluir,
       abrirItem,
+      itemArquivo,
+      escolherImagemItem,
+      removerImagemItem,
+      dicaInicioItem,
       salvarItem,
       excluirGrupo,
       excluirServico,
