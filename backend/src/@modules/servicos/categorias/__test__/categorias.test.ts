@@ -102,13 +102,30 @@ describe("categorias (painel)", () => {
 
   test("inclui com padrões, apara o nome e lista inclusive inativas, ordenadas", async () => {
     const c = await incluir.execute({ companyUuid: A, nome: "  Eletricista  " });
-    expect(c).toMatchObject({ nome: "Eletricista", icone: null, ordem: 0, ativa: true });
+    expect(c).toMatchObject({ nome: "Eletricista", icone: null, ordem: 0, ativa: true, mostrarNoInicio: true });
     await incluir.execute({ companyUuid: A, nome: "Pintor", icone: "format_paint", ordem: -1, ativa: false });
     const lista = await listar.execute(A);
     expect(lista.map((x) => [x.nome, x.ativa])).toEqual([
       ["Pintor", false],
       ["Eletricista", true],
     ]);
+  });
+
+  test("mostrar no início: padrão verdadeiro, alterar parcial mantém o resto, só aceita booleano", async () => {
+    const c = await incluir.execute({ companyUuid: A, nome: "Diarista", ordem: 2 });
+    const oculta = await incluir.execute({ companyUuid: A, nome: "Fora do início", mostrarNoInicio: false });
+    expect(oculta.mostrarNoInicio).toBe(false);
+    await alterar.execute({ companyUuid: A, uuid: c.uuid, mostrarNoInicio: false });
+    expect((await listar.execute(A)).find((x) => x.uuid === c.uuid)).toMatchObject({
+      nome: "Diarista",
+      ordem: 2,
+      ativa: true,
+      mostrarNoInicio: false,
+    });
+    await alterar.execute({ companyUuid: A, uuid: c.uuid, nome: "Diarista 2" });
+    expect((await listar.execute(A)).find((x) => x.uuid === c.uuid)?.mostrarNoInicio).toBe(false);
+    expect((await erro(() => alterar.execute({ companyUuid: A, uuid: c.uuid, mostrarNoInicio: "sim" })))?.status).toBe(400);
+    expect((await erro(() => incluir.execute({ companyUuid: A, nome: "X", mostrarNoInicio: 1 })))?.status).toBe(400);
   });
 
   test("valida o nome (1..80)", async () => {
@@ -149,7 +166,7 @@ describe("categorias (painel)", () => {
 
   test("repositório: alterar categoria que sumiu entre a leitura e o UPDATE (outra empresa ou excluída) → 404", async () => {
     const doB = await incluir.execute({ companyUuid: B, nome: "Some" });
-    const dados = { nome: "Outro", icone: null, ordem: 0, ativa: true, imagemArquivoUuid: null };
+    const dados = { nome: "Outro", icone: null, ordem: 0, ativa: true, mostrarNoInicio: true, imagemArquivoUuid: null };
     expect(await erro(() => repo.alterar(A, doB.uuid, dados))).toEqual({ status: 404, message: "Categoria não encontrada" });
     await repo.deletar(B, doB.uuid);
     expect(await erro(() => repo.alterar(B, doB.uuid, dados))).toEqual({ status: 404, message: "Categoria não encontrada" });
@@ -260,7 +277,7 @@ describe("categorias (painel)", () => {
       const img = await arquivo();
       const publica = await incluir.execute({ companyUuid: A, nome: "Pública", icone: "plumbing", imagemArquivoUuid: img });
       const oculta = await incluir.execute({ companyUuid: A, nome: "Oculta", ativa: false, imagemArquivoUuid: img });
-      const soIcone = await incluir.execute({ companyUuid: A, nome: "Só ícone", icone: "bolt", ordem: 1 });
+      const soIcone = await incluir.execute({ companyUuid: A, nome: "Só ícone", icone: "bolt", ordem: 1, mostrarNoInicio: false });
       await incluir.execute({ companyUuid: A, nome: "Sem serviço" });
       const servicos = await criarServicosNasCategorias([publica.uuid, oculta.uuid, soIcone.uuid]);
       const ramo = (categoriaUuid: string) => [
@@ -276,9 +293,10 @@ describe("categorias (painel)", () => {
           nome: "Pública",
           icone: "plumbing",
           imagemUrl: `https://get/servicos/${A}/categoria/${img}.png`,
+          mostrarNoInicio: true,
           grupos: ramo(publica.uuid),
         },
-        { uuid: soIcone.uuid, nome: "Só ícone", icone: "bolt", imagemUrl: null, grupos: ramo(soIcone.uuid) },
+        { uuid: soIcone.uuid, nome: "Só ícone", icone: "bolt", imagemUrl: null, mostrarNoInicio: false, grupos: ramo(soIcone.uuid) },
       ]);
     });
   });

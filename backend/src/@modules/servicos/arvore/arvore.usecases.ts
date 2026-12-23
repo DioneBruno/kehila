@@ -107,6 +107,7 @@ export class ArvorePublicaUsecase {
         nome: categoria.nome,
         icone: categoria.icone,
         imagemUrl: (await comImagemUrl(this.storage, categoria)).imagemUrl,
+        mostrarNoInicio: categoria.mostrarNoInicio,
         grupos: categoria.grupos.map((g) => ({
           uuid: g.uuid,
           nome: g.nome,

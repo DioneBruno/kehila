@@ -29,6 +29,7 @@ export type CategoriaPublicaNo = {
   nome: string;
   icone: string | null;
   imagemUrl: string | null;
+  mostrarNoInicio: boolean;
   grupos: { uuid: string; nome: string; servicos: ({ uuid: string; nome: string } & ParametrosServico)[] }[];
 };
 
@@ -44,6 +45,7 @@ type LinhaCategoria = {
   icone: string | null;
   ordem: number;
   ativa: boolean;
+  mostrar_no_inicio: boolean;
   imagem_arquivo_uuid: string | null;
   imagem_path: string | null;
 };
@@ -100,7 +102,7 @@ export class ArvoreRepository {
     const filtroCategoria = somenteVisiveis ? "AND c.ativa" : "";
     const filtroItem = somenteVisiveis ? "AND ativo" : "";
     const categorias: LinhaCategoria[] = await this.hub.database!.query(
-      `SELECT c.uuid, c.nome, c.icone, c.ordem, c.ativa, c.imagem_arquivo_uuid, a.path AS imagem_path
+      `SELECT c.uuid, c.nome, c.icone, c.ordem, c.ativa, c.mostrar_no_inicio, c.imagem_arquivo_uuid, a.path AS imagem_path
        FROM servico_categorias c
        LEFT JOIN servico_arquivos a ON a.uuid = c.imagem_arquivo_uuid AND a.company_uuid = c.company_uuid AND a.confirmado AND a.deleted_at IS NULL
        WHERE c.company_uuid = $1 AND c.deleted_at IS NULL ${filtroCategoria}
@@ -126,6 +128,7 @@ export class ArvoreRepository {
         icone: c.icone,
         ordem: c.ordem,
         ativa: c.ativa,
+        mostrarNoInicio: c.mostrar_no_inicio,
         imagemArquivoUuid: c.imagem_arquivo_uuid,
         imagemPath: c.imagem_path ?? null,
         grupos: gruposPorCategoria.get(c.uuid) ?? [],

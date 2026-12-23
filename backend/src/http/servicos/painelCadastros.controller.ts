@@ -28,7 +28,14 @@ import { exigirAdmin } from "../middleware/perfil.middleware";
 import { ImagemGrandeInterceptor, UPLOAD_IMAGEM } from "./uploadImagem";
 
 function camposCategoria(body: any) {
-  return { nome: body?.nome, icone: body?.icone, ordem: body?.ordem, ativa: body?.ativa, imagemArquivoUuid: body?.imagemArquivoUuid };
+  return {
+    nome: body?.nome,
+    icone: body?.icone,
+    ordem: body?.ordem,
+    ativa: body?.ativa,
+    mostrarNoInicio: body?.mostrarNoInicio,
+    imagemArquivoUuid: body?.imagemArquivoUuid,
+  };
 }
 
 function camposItem(body: any) {

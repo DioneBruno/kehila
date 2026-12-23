@@ -122,7 +122,9 @@ async function carregar() {
 
 async function carregarCategorias() {
   try {
-    categorias.value = await categoriaHttp.listar();
+    categorias.value = (await categoriaHttp.listar()).filter(
+      (c) => c.mostrarNoInicio !== false,
+    );
   } catch {
     // sem categorias, a faixa simplesmente não aparece
   }

@@ -55,6 +55,7 @@
               <q-item-label :class="{ 'text-grey-6': !c.ativa }" class="text-weight-medium">
                 {{ c.nome }}
                 <q-badge v-if="!c.ativa" color="grey-6" label="Inativa" class="q-ml-xs" />
+                <q-badge v-if="c.ativa && !c.mostrarNoInicio" color="grey-5" label="Fora do início" class="q-ml-xs" />
               </q-item-label>
               <q-item-label caption>
                 Ordem {{ c.ordem }} · {{ contarGrupos(c) }} · {{ contarServicos(c) }}
@@ -263,6 +264,7 @@
             </div>
             <q-input v-model.number="form.ordem" label="Ordem" type="number" filled />
             <q-toggle v-model="form.ativa" label="Ativa" />
+            <q-toggle v-model="form.mostrarNoInicio" label="Mostrar no início do app" />
           </q-card-section>
           <q-card-actions align="right">
             <q-btn flat no-caps label="Cancelar" color="grey-7" @click="dialogo = false" />
@@ -366,7 +368,7 @@ export default defineComponent({
       itens: [] as CategoriaNo[],
       dialogo: false,
       editando: null as string | null,
-      form: { nome: "", icone: "", ordem: 0, ativa: true },
+      form: { nome: "", icone: "", ordem: 0, ativa: true, mostrarNoInicio: true },
       imagemArquivoUuid: null as string | null,
       previa: null as string | null,
       imagemRemovida: false,
@@ -399,6 +401,7 @@ export default defineComponent({
         icone: categoria?.icone ?? "",
         ordem: categoria?.ordem ?? data.itens.length,
         ativa: categoria?.ativa ?? true,
+        mostrarNoInicio: categoria?.mostrarNoInicio ?? true,
       };
       liberarPreviaLocal();
       enviada = null;
@@ -455,6 +458,7 @@ export default defineComponent({
         icone: data.form.icone?.trim() || null,
         ordem: Number(data.form.ordem) || 0,
         ativa: data.form.ativa,
+        mostrarNoInicio: data.form.mostrarNoInicio,
         ...imagem,
       });
       if (ok) {

@@ -192,6 +192,7 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
         nome: "Casa",
         icone: null,
         imagemUrl: `https://get/servicos/${A}/categoria/${t.img}.png`,
+        mostrarNoInicio: true,
         grupos: [
           {
             uuid: t.hidraulica,

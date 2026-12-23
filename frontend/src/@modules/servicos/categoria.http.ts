@@ -6,6 +6,8 @@ export type Categoria = {
   icone: string | null;
   ordem: number;
   ativa: boolean;
+  /** Aparece na faixa de categorias do início do app. */
+  mostrarNoInicio: boolean;
   imagemArquivoUuid: string | null;
   imagemUrl: string | null;
 };
@@ -30,6 +32,7 @@ export type CategoriaInput = {
   icone?: string | null;
   ordem?: number;
   ativa?: boolean;
+  mostrarNoInicio?: boolean;
   imagemArquivoUuid?: string | null;
 };
 

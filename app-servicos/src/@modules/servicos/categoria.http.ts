@@ -24,6 +24,8 @@ export interface CategoriaPublica {
   icone: string | null;
   /** URL temporária da imagem cadastrada no painel; sem imagem, o app usa o ícone. */
   imagemUrl: string | null;
+  /** Aparece na faixa de categorias do início (parametrizado no painel). */
+  mostrarNoInicio: boolean;
   grupos: GrupoPublico[];
 }
 
