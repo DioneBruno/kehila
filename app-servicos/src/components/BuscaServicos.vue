@@ -27,6 +27,9 @@
             v-ripple
             @click="emit('escolher', r.servicoUuid)"
           >
+            <q-item-section avatar>
+              <q-icon :name="r.icone" color="primary" />
+            </q-item-section>
             <q-item-section>
               <q-item-label class="text-body1 text-weight-medium">{{
                 r.servicoNome

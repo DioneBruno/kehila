@@ -39,7 +39,7 @@ function camposCategoria(body: any) {
 }
 
 function camposItem(body: any) {
-  return { nome: body?.nome, ordem: body?.ordem, ativo: body?.ativo };
+  return { nome: body?.nome, icone: body?.icone, ordem: body?.ordem, ativo: body?.ativo };
 }
 
 function camposServico(body: any) {

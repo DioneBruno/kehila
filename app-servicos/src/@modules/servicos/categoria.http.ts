@@ -2,9 +2,11 @@ import AxiosAdapter from "../http/axiosAdapter";
 
 const http = new AxiosAdapter();
 
+/** `icone`: nome do Material Icons; null usa o do pai (serviço → grupo → categoria). */
 export interface ServicoPublico {
   uuid: string;
   nome: string;
+  icone: string | null;
   /** O pedido informa partida e chegada (transporte) e mostra a distância em km. */
   pedeTrajeto: boolean;
   /** O pedido aceita áudio, fotos e vídeos. */
@@ -14,6 +16,7 @@ export interface ServicoPublico {
 export interface GrupoPublico {
   uuid: string;
   nome: string;
+  icone: string | null;
   servicos: ServicoPublico[];
 }
 

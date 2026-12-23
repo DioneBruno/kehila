@@ -284,7 +284,8 @@ describe("categorias (painel)", () => {
         {
           uuid: expect.any(String),
           nome: "Grupo",
-          servicos: [{ uuid: servicos[categoriaUuid], nome: "Servico", pedeTrajeto: false, aceitaMidia: true }],
+          icone: null,
+          servicos: [{ uuid: servicos[categoriaUuid], nome: "Servico", icone: null, pedeTrajeto: false, aceitaMidia: true }],
         },
       ];
       expect(await config.categoriasPublicas(A)).toEqual([

@@ -28,7 +28,10 @@
       </div>
 
       <section v-for="g in categoria.grupos" :key="g.uuid" class="grupo q-mb-lg">
-        <div class="text-subtitle1 text-weight-bold q-mb-sm">{{ g.nome }}</div>
+        <div class="row items-center no-wrap text-subtitle1 text-weight-bold q-mb-sm">
+          <q-icon :name="g.icone || categoria.icone || 'build'" color="primary" size="22px" class="q-mr-sm" />
+          {{ g.nome }}
+        </div>
         <div class="chips">
           <q-chip
             v-for="s in g.servicos"
@@ -38,6 +41,7 @@
             color="primary"
             size="md"
             class="servico"
+            :icon="s.icone || g.icone || categoria.icone || 'build'"
             :aria-label="`Pedir ${s.nome}`"
             @click="pedirServico(router, s.uuid)"
           >

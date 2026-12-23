@@ -15,7 +15,7 @@ import {
   MSG_SERVICO_NAO_ENCONTRADO,
 } from "./arvore.repository";
 
-export type ItemInput = { companyUuid: string; nome?: unknown; ordem?: unknown; ativo?: unknown };
+export type ItemInput = { companyUuid: string; nome?: unknown; icone?: unknown; ordem?: unknown; ativo?: unknown };
 export type IncluirGrupoInput = ItemInput & { categoriaUuid?: unknown };
 export type ParametrosInput = { pedeTrajeto?: unknown; aceitaMidia?: unknown };
 export type IncluirServicoInput = ItemInput & ParametrosInput & { grupoUuid?: unknown };
@@ -38,6 +38,13 @@ function validarNome(valor: unknown, mensagem: string): string {
   const nome = typeof valor === "string" ? valor.trim() : "";
   if (nome.length < 1 || nome.length > NOME_MAXIMO) throw new ApiError(mensagem);
   return nome;
+}
+
+/** Nome de ícone do Material Icons (ex.: plumbing); vazio/nulo deixa sem ícone. */
+function validarIcone(valor: unknown): string | null {
+  if (valor === undefined || valor === null || valor === "") return null;
+  if (typeof valor !== "string" || valor.trim().length > 60) throw new ApiError("Ícone deve ter no máximo 60 caracteres");
+  return valor.trim() || null;
 }
 
 function validarOrdem(valor: unknown): number {
@@ -66,6 +73,7 @@ function parametros(input: ParametrosInput, atual: ParametrosServico): Parametro
 function dadosNovos(input: ItemInput, mensagemNome: string): ItemDados {
   return {
     nome: validarNome(input.nome, mensagemNome),
+    icone: validarIcone(input.icone),
     ordem: input.ordem === undefined ? 0 : validarOrdem(input.ordem),
     ativo: input.ativo === undefined ? true : validarAtivo(input.ativo),
   };
@@ -74,6 +82,7 @@ function dadosNovos(input: ItemInput, mensagemNome: string): ItemDados {
 function dadosAlterados(input: ItemInput, atual: ItemDados, mensagemNome: string): ItemDados {
   return {
     nome: input.nome === undefined ? atual.nome : validarNome(input.nome, mensagemNome),
+    icone: input.icone === undefined ? atual.icone : validarIcone(input.icone),
     ordem: input.ordem === undefined ? atual.ordem : validarOrdem(input.ordem),
     ativo: input.ativo === undefined ? atual.ativo : validarAtivo(input.ativo),
   };
@@ -111,7 +120,8 @@ export class ArvorePublicaUsecase {
         grupos: categoria.grupos.map((g) => ({
           uuid: g.uuid,
           nome: g.nome,
-          servicos: g.servicos.map((s) => ({ uuid: s.uuid, nome: s.nome, pedeTrajeto: s.pedeTrajeto, aceitaMidia: s.aceitaMidia })),
+          icone: g.icone,
+          servicos: g.servicos.map((s) => ({ uuid: s.uuid, nome: s.nome, icone: s.icone, pedeTrajeto: s.pedeTrajeto, aceitaMidia: s.aceitaMidia })),
         })),
       })),
     );

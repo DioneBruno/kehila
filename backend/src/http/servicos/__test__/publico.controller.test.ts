@@ -198,7 +198,14 @@ describe("PublicoController /servicos/publico", () => {
       icone: null,
       imagemUrl: null,
       mostrarNoInicio: true,
-      grupos: [{ uuid: expect.any(String), nome: "Grupo", servicos: [{ uuid: servicos["b0d70000-0000-4000-8000-0000000004e2"], nome: "Servico", pedeTrajeto: false, aceitaMidia: true }] }],
+      grupos: [
+        {
+          uuid: expect.any(String),
+          nome: "Grupo",
+          icone: null,
+          servicos: [{ uuid: servicos["b0d70000-0000-4000-8000-0000000004e2"], nome: "Servico", icone: null, pedeTrajeto: false, aceitaMidia: true }],
+        },
+      ],
     });
   });
 

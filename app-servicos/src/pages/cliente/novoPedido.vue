@@ -54,7 +54,13 @@
                 :key="g.uuid"
                 class="q-mb-md"
               >
-                <div class="text-subtitle2 text-grey-8 q-mb-xs">
+                <div class="row items-center no-wrap text-subtitle2 text-grey-8 q-mb-xs">
+                  <q-icon
+                    :name="g.icone || categoriaAberta.icone || 'build'"
+                    color="primary"
+                    size="20px"
+                    class="q-mr-sm"
+                  />
                   {{ g.nome }}
                 </div>
                 <div class="chips">
@@ -66,6 +72,7 @@
                     color="primary"
                     :text-color="servicoUuid === sv.uuid ? 'white' : 'primary'"
                     class="servico"
+                    :icon="sv.icone || g.icone || categoriaAberta.icone || 'build'"
                     @click="escolherServico(sv.uuid)"
                   >
                     {{ sv.nome }}

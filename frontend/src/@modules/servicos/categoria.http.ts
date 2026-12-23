@@ -14,8 +14,9 @@ export type Categoria = {
 
 /** `pedeTrajeto`: o pedido informa partida, chegada e km (transporte). `aceitaMidia`: o pedido aceita áudio, fotos e vídeos. */
 export type ParametrosServico = { pedeTrajeto: boolean; aceitaMidia: boolean };
-export type ServicoNo = { uuid: string; nome: string; ordem: number; ativo: boolean } & ParametrosServico;
-export type GrupoNo = { uuid: string; nome: string; ordem: number; ativo: boolean; servicos: ServicoNo[] };
+/** `icone`: nome do Material Icons; null usa o do pai (serviço → grupo → categoria). */
+export type ServicoNo = { uuid: string; nome: string; icone: string | null; ordem: number; ativo: boolean } & ParametrosServico;
+export type GrupoNo = { uuid: string; nome: string; icone: string | null; ordem: number; ativo: boolean; servicos: ServicoNo[] };
 /** Categoria com seus grupos e serviços (o painel recebe a árvore inteira, inclusive inativos). */
 export type CategoriaNo = Categoria & { grupos: GrupoNo[] };
 
@@ -23,7 +24,7 @@ export type CategoriaNo = Categoria & { grupos: GrupoNo[] };
 /** O que o catálogo base criou; `existentes` conta itens do catálogo que já existiam e ficaram como estavam. */
 export type ResultadoCatalogo = { categorias: number; grupos: number; servicos: number; existentes: number; ligados: number };
 
-export type ItemInput = { nome: string; ordem?: number; ativo?: boolean };
+export type ItemInput = { nome: string; icone?: string | null; ordem?: number; ativo?: boolean };
 export type ServicoInput = ItemInput & Partial<ParametrosServico>;
 
 /** `imagemArquivoUuid`: ausente mantém a imagem, null remove, uuid troca (arquivo já confirmado). */
