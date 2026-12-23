@@ -13,6 +13,9 @@ import { criarServicosNasCategorias } from "src/@modules/servicos/__test__/arvor
 import { LIMITES_MIDIA } from "src/@modules/servicos/shared/servicos.tipos";
 import { GlobalErrorFilter } from "../../shared/globalErrorFilter";
 import { PublicoController } from "../publico.controller";
+import { ImagensPublicasController } from "../imagensPublicas.controller";
+import { ImagemPublicaUsecase } from "src/@modules/servicos/categorias/imagemPublica.usecase";
+import { Readable } from "stream";
 import { CadastrarClienteEmailUsecase, CadastrarClienteUsecase } from "src/@modules/servicos/pessoas/pessoas.usecases";
 import { PessoasRepository } from "src/@modules/servicos/pessoas/pessoas.repository";
 import { ApiJwt } from "src/@modules/shared/apiJwt";
@@ -97,14 +100,15 @@ describe("PublicoController /servicos/publico", () => {
     }
     const hub = new ConnectionHub({ database: dataSource });
     const repository = new ConfigServicosRepository(hub);
-    const configServicos = new ConfigServicos(repository, storage, new ArvorePublicaUsecase(new ArvoreRepository(hub), storage));
+    const configServicos = new ConfigServicos(repository, storage, new ArvorePublicaUsecase(new ArvoreRepository(hub)));
     const modulo = await Test.createTestingModule({
-      controllers: [PublicoController],
+      controllers: [PublicoController, ImagensPublicasController],
       providers: [
         { provide: ConfigServicosRepository, useValue: repository },
         { provide: CadastrarClienteUsecase, useValue: {} },
         { provide: CadastrarClienteEmailUsecase, useValue: new CadastrarClienteEmailUsecase(new PessoasRepository(hub)) },
         { provide: ConfigServicos, useValue: configServicos },
+        { provide: ImagemPublicaUsecase, useValue: new ImagemPublicaUsecase(hub, storage) },
         { provide: EntrarComGoogleUsecase, useValue: new EntrarComGoogleUsecase(new GoogleRepository(hub), verificadorGoogle, configServicos) },
         { provide: GenerateTokenAuthenticationRandomCodeRepository, useValue: new GenerateTokenAuthenticationRandomCodeRepository(hub) },
         { provide: TrustedDeviceUsecase, useValue: new TrustedDeviceUsecase(new TrustedDeviceRepositoryPg(hub)) },
@@ -206,6 +210,66 @@ describe("PublicoController /servicos/publico", () => {
           servicos: [{ uuid: servicos["b0d70000-0000-4000-8000-0000000004e2"], nome: "Servico", icone: null, pedeTrajeto: false, aceitaMidia: true }],
         },
       ],
+    });
+  });
+
+  test("categorias: resposta estável com ETag; com If-None-Match da versão atual volta 304 sem corpo", async () => {
+    const cat = "b0d70000-0000-4000-8000-0000000004f1";
+    await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome) VALUES ($1, $2, 'Com ETag')`, [cat, EMPRESA]);
+    await criarServicosNasCategorias([cat]);
+    const primeira = await http().get("/servicos/publico/categorias").expect(200);
+    expect(primeira.headers["cache-control"]).toBe("no-cache");
+    expect(primeira.headers["vary"]).toMatch(/Tenant/);
+    const etag = primeira.headers["etag"];
+    expect(etag).toBeTruthy();
+    expect((await http().get("/servicos/publico/categorias").expect(200)).headers["etag"]).toBe(etag);
+    const conferida = await http().get("/servicos/publico/categorias", { "If-None-Match": etag }).expect(304);
+    expect(conferida.text).toBeFalsy();
+    await dataSource.query(`UPDATE servico_categorias SET nome = 'Com ETag nova' WHERE uuid = $1`, [cat]);
+    await http().get("/servicos/publico/categorias", { "If-None-Match": etag }).expect(200);
+  });
+
+  describe("imagem de categoria com endereço fixo (/servicos/imagens/:uuid)", () => {
+    const IMG = "b0d70000-0000-4000-8000-0000000004c2";
+    const SOLTA = "b0d70000-0000-4000-8000-0000000004c3";
+    const CAT = "b0d70000-0000-4000-8000-0000000004c4";
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+    // Sem o header da empresa: a tag <img> não manda tenant.
+    const semEmpresa = (url: string) => request(app.getHttpServer()).get(url);
+
+    beforeEach(async () => {
+      for (const uuid of [IMG, SOLTA]) {
+        await dataSource.query(
+          `INSERT INTO servico_arquivos (uuid, company_uuid, dono_tipo, midia, path, mime, confirmado) VALUES ($1, $2, 'categoria', 'foto', $3, 'image/png', true)`,
+          [uuid, EMPRESA, `servicos/${EMPRESA}/categoria/${uuid}.png`],
+        );
+      }
+      await dataSource.query(`INSERT INTO servico_categorias (uuid, company_uuid, nome, imagem_arquivo_uuid) VALUES ($1, $2, 'Com imagem', $3)`, [
+        CAT,
+        EMPRESA,
+        IMG,
+      ]);
+      storage.download.mockImplementation(() => Promise.resolve(Readable.from([bytes])));
+    });
+
+    afterEach(() => storage.download.mockReset());
+
+    test("serve os bytes com o tipo do arquivo e cache de um ano, sem empresa no request", async () => {
+      const res = await semEmpresa(`/servicos/imagens/${IMG}`).buffer(true).expect(200);
+      expect(res.headers["content-type"]).toMatch(/^image\/png/);
+      expect(res.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+      expect(Buffer.compare(res.body, bytes)).toBe(0);
+      expect(storage.download).toHaveBeenCalledWith(`servicos/${EMPRESA}/categoria/${IMG}.png`);
+    });
+
+    test("404: uuid inválido, arquivo que nenhuma categoria usa, categoria excluída ou objeto ausente no storage", async () => {
+      await semEmpresa("/servicos/imagens/nao-e-uuid").expect(404);
+      await semEmpresa(`/servicos/imagens/${SOLTA}`).expect(404);
+      await semEmpresa(`/servicos/imagens/${randomUUID()}`).expect(404);
+      storage.download.mockRejectedValueOnce(new Error("NoSuchKey"));
+      await semEmpresa(`/servicos/imagens/${IMG}`).expect(404);
+      await dataSource.query(`UPDATE servico_categorias SET deleted_at = now() WHERE uuid = $1`, [CAT]);
+      await semEmpresa(`/servicos/imagens/${IMG}`).expect(404);
     });
   });
 

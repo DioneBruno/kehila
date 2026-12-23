@@ -91,7 +91,7 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
   const incluirCategoria = new IncluirCategoriaUsecase(categorias);
   const deletarCategoria = new DeletarCategoriaUsecase(categorias);
   const painel = new ArvorePainelUsecase(repo, storage);
-  const publica = new ArvorePublicaUsecase(repo, storage);
+  const publica = new ArvorePublicaUsecase(repo);
   const incluirGrupo = new IncluirGrupoUsecase(repo);
   const alterarGrupo = new AlterarGrupoUsecase(repo);
   const deletarGrupo = new DeletarGrupoUsecase(repo);
@@ -191,7 +191,7 @@ describe("árvore de serviços (categoria → grupo → serviço)", () => {
         uuid: t.casa,
         nome: "Casa",
         icone: null,
-        imagemUrl: `https://get/servicos/${A}/categoria/${t.img}.png`,
+        imagemUrl: `/servicos/imagens/${t.img}`,
         mostrarNoInicio: true,
         grupos: [
           {

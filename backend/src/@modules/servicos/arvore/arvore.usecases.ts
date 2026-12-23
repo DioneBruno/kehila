@@ -3,6 +3,7 @@ import { StorageInterface } from "src/@modules/shared/connections/connectionStor
 import { MSG_CATEGORIA_NAO_ENCONTRADA } from "../categorias/categorias.repository";
 import { comImagemUrl } from "../categorias/categorias.usecases";
 import { garantirUuid } from "../shared/garantirUuid";
+import { caminhoImagemPublica } from "../categorias/imagemPublica.usecase";
 import {
   ArvoreRepository,
   CategoriaNo,
@@ -101,30 +102,28 @@ export class ArvorePainelUsecase {
   }
 }
 
-/** Árvore da vitrine: só o visível, com os campos que o app usa. */
+/**
+ * Árvore da vitrine: só o visível, com os campos que o app usa. A imagem sai com endereço fixo (`/servicos/imagens/…`),
+ * não URL assinada: assim a resposta é estável (ETag/304) e o navegador guarda a imagem em cache.
+ */
 export class ArvorePublicaUsecase {
-  constructor(
-    readonly repo: ArvoreRepository,
-    readonly storage: StorageInterface,
-  ) {}
+  constructor(readonly repo: ArvoreRepository) {}
   async execute(companyUuid: string): Promise<CategoriaPublicaNo[]> {
     exigirEmpresa(companyUuid);
     const arvore = await this.repo.arvore(companyUuid, true);
-    return Promise.all(
-      arvore.map(async (categoria) => ({
-        uuid: categoria.uuid,
-        nome: categoria.nome,
-        icone: categoria.icone,
-        imagemUrl: (await comImagemUrl(this.storage, categoria)).imagemUrl,
-        mostrarNoInicio: categoria.mostrarNoInicio,
-        grupos: categoria.grupos.map((g) => ({
-          uuid: g.uuid,
-          nome: g.nome,
-          icone: g.icone,
-          servicos: g.servicos.map((s) => ({ uuid: s.uuid, nome: s.nome, icone: s.icone, pedeTrajeto: s.pedeTrajeto, aceitaMidia: s.aceitaMidia })),
-        })),
+    return arvore.map((categoria) => ({
+      uuid: categoria.uuid,
+      nome: categoria.nome,
+      icone: categoria.icone,
+      imagemUrl: categoria.imagemPath && categoria.imagemArquivoUuid ? caminhoImagemPublica(categoria.imagemArquivoUuid) : null,
+      mostrarNoInicio: categoria.mostrarNoInicio,
+      grupos: categoria.grupos.map((g) => ({
+        uuid: g.uuid,
+        nome: g.nome,
+        icone: g.icone,
+        servicos: g.servicos.map((s) => ({ uuid: s.uuid, nome: s.nome, icone: s.icone, pedeTrajeto: s.pedeTrajeto, aceitaMidia: s.aceitaMidia })),
       })),
-    );
+    }));
   }
 }
 

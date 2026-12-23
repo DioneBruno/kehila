@@ -64,7 +64,7 @@ describe("categorias (painel)", () => {
   };
   const listar = new ListarCategoriasUsecase(repo, storage);
   const imagem = new CategoriaImagemUsecase(new ArquivosService(new ArquivosRepository(hub), storage));
-  const config = new ConfigServicos(new ConfigServicosRepository(hub), storage, new ArvorePublicaUsecase(new ArvoreRepository(hub), storage));
+  const config = new ConfigServicos(new ConfigServicosRepository(hub), storage, new ArvorePublicaUsecase(new ArvoreRepository(hub)));
 
   async function arquivo(company = A, confirmado = true, donoTipo = "categoria") {
     const uuid = randomUUID();
@@ -293,7 +293,7 @@ describe("categorias (painel)", () => {
           uuid: publica.uuid,
           nome: "Pública",
           icone: "plumbing",
-          imagemUrl: `https://get/servicos/${A}/categoria/${img}.png`,
+          imagemUrl: `/servicos/imagens/${img}`,
           mostrarNoInicio: true,
           grupos: ramo(publica.uuid),
         },

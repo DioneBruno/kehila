@@ -82,7 +82,7 @@ import SeletorServicos from "components/SeletorServicos.vue";
 import StatusPrestador from "components/StatusPrestador.vue";
 import { enviarArquivo, urlDoArquivo } from "src/@modules/servicos/arquivo.http";
 import type { MidiaPendente } from "src/@modules/servicos/arquivo.http";
-import { categoriaHttp } from "src/@modules/servicos/categoria.http";
+import { useCatalogoStore } from "src/stores/catalogo";
 import type { CategoriaPublica } from "src/@modules/servicos/categoria.http";
 import type { Cidade } from "src/@modules/servicos/cidade.http";
 import { confirmar } from "src/@modules/servicos/confirmar";
@@ -99,7 +99,8 @@ const marca = useMarcaStore();
 const carregando = ref(true);
 const salvando = ref(false);
 const tentou = ref(false);
-const arvore = ref<CategoriaPublica[]>([]);
+const catalogo = useCatalogoStore();
+const arvore = computed(() => catalogo.categorias);
 
 const form = reactive<{ tipo: "PF" | "PJ"; documento: string; nome: string; nomeFantasia: string; descricao: string; servicosUuids: string[] }>({
   tipo: "PF",
@@ -235,7 +236,7 @@ async function salvar() {
 onMounted(async () => {
   try {
     await sessao.carregarEu();
-    arvore.value = await categoriaHttp.listar();
+    await catalogo.garantir();
   } catch {
     // o erro já foi mostrado
   }
