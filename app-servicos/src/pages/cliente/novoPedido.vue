@@ -336,6 +336,11 @@
                 />
               </q-card-section>
               <q-card-section v-if="coordenadas" class="q-py-none text-body2">
+                <div v-if="enderecoPartida">
+                  <q-icon name="home" class="q-mr-xs" />{{
+                    textoEndereco(enderecoPartida)
+                  }}
+                </div>
                 <q-spinner v-if="buscandoCidade" size="16px" color="primary" />
                 <template v-else-if="cidadeDoLocal">
                   <q-icon name="location_city" class="q-mr-xs" />{{
@@ -354,11 +359,10 @@
                     unelevated
                     no-caps
                     color="primary"
-                    icon="my_location"
-                    label="Onde estou"
+                    icon="home"
+                    label="Endereço"
                     class="full-width botao-grande"
-                    :loading="localizando"
-                    @click="usarMinhaLocalizacao"
+                    @click="informarEnderecoPartida"
                   />
                 </div>
                 <div class="col-6">
@@ -415,6 +419,11 @@
                 />
               </q-card-section>
               <q-card-section v-if="destino" class="q-py-none text-body2">
+                <div v-if="enderecoChegada">
+                  <q-icon name="home" class="q-mr-xs" />{{
+                    textoEndereco(enderecoChegada)
+                  }}
+                </div>
                 <q-spinner
                   v-if="buscandoCidadeDestino"
                   size="16px"
@@ -437,11 +446,10 @@
                     unelevated
                     no-caps
                     color="primary"
-                    icon="my_location"
-                    label="Onde estou"
+                    icon="home"
+                    label="Endereço"
                     class="full-width botao-grande"
-                    :loading="localizandoChegada"
-                    @click="usarMinhaLocalizacaoNaChegada"
+                    @click="informarEnderecoChegada"
                   />
                 </div>
                 <div class="col-6">
@@ -479,16 +487,6 @@
                 contratar vê o ponto exato.
               </div>
               <div class="column q-gutter-y-sm q-mb-md">
-                <!-- <q-btn
-                  unelevated
-                  no-caps
-                  color="primary"
-                  icon="my_location"
-                  label="Minha localização"
-                  class="botao-grande"
-                  :loading="localizando"
-                  @click="usarMinhaLocalizacao"
-                /> -->
                 <q-btn
                   outline
                   no-caps
@@ -648,6 +646,7 @@
       </q-step>
     </q-stepper>
     <mapa-local ref="mapa" />
+    <endereco-trajeto ref="dialogoEndereco" />
   </q-page>
 </template>
 
@@ -664,6 +663,7 @@ import { Notify } from "quasar";
 import { useRoute, useRouter } from "vue-router";
 import BuscaServicos from "components/BuscaServicos.vue";
 import CapturaMidia from "components/CapturaMidia.vue";
+import EnderecoTrajeto from "components/EnderecoTrajeto.vue";
 import GravadorAudio from "components/GravadorAudio.vue";
 import MapaLocal from "components/MapaLocal.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
@@ -679,10 +679,13 @@ import {
   formatarKm,
   latitudeValida,
   lerCoordenada,
-  localizacaoDoAparelho,
   longitudeValida,
   type Coordenadas,
 } from "src/@modules/servicos/localizacao";
+import {
+  textoEndereco,
+  type EnderecoDigitado,
+} from "src/@modules/servicos/geocodificar";
 import { useMarcaStore } from "src/stores/marca";
 import { useSessaoStore } from "src/stores/sessao";
 
@@ -697,9 +700,9 @@ const sessao = useSessaoStore();
 
 const passo = ref(1);
 const mapa = ref<InstanceType<typeof MapaLocal> | null>(null);
+const dialogoEndereco = ref<InstanceType<typeof EnderecoTrajeto> | null>(null);
 // Texto dos campos (aceita vírgula); só vira número no envio.
 const local = reactive({ latitude: "", longitude: "" });
-const localizando = ref(false);
 /** Como o cliente informa o local; só o que está na aba aberta vai no pedido. */
 const abaLocal = ref<"mapa" | "endereco">("mapa");
 // Cidade atendida cujo perímetro contém o ponto: undefined = ainda não consultado; null = fora da área.
@@ -763,13 +766,15 @@ const pedeTrajeto = computed(() => !!servicoEscolhido.value?.pedeTrajeto);
 const aceitaMidia = computed(() => servicoEscolhido.value?.aceitaMidia ?? true);
 /** Chegada (só em serviço com trajeto); a partida é o local marcado no mapa. */
 const destino = ref<Coordenadas | null>(null);
-const localizandoChegada = ref(false);
+/** Endereços digitados do trajeto; null quando o ponto foi marcado direto no mapa. */
+const enderecoPartida = ref<EnderecoDigitado | null>(null);
+const enderecoChegada = ref<EnderecoDigitado | null>(null);
 const distancia = computed(() =>
   coordenadas.value && destino.value
     ? distanciaKm(coordenadas.value, destino.value)
     : null,
 );
-// Trajeto só se marca no mapa: sem a aba Endereço.
+// O trajeto tem os próprios botões (Endereço e No mapa) em cada ponto: sem as abas.
 watch(pedeTrajeto, (sim) => {
   if (sim) abaLocal.value = "mapa";
 });
@@ -983,6 +988,7 @@ function aplicarLocal(c: Coordenadas) {
 function limparLocal() {
   local.latitude = "";
   local.longitude = "";
+  enderecoPartida.value = null;
 }
 
 async function abrirMapa() {
@@ -990,43 +996,71 @@ async function abrirMapa() {
     coordenadasDoForm(),
     pedeTrajeto.value ? "Local de partida" : "Local do serviço",
   );
-  if (escolhido) aplicarLocal(escolhido);
+  if (!escolhido) return;
+  aplicarLocal(escolhido);
+  // O ponto novo pode ser em outro lugar: o endereço digitado antes deixa de valer.
+  enderecoPartida.value = null;
 }
 
 async function abrirMapaChegada() {
   // Sem chegada ainda, o mapa abre na localização atual da pessoa.
   const escolhido = await mapa.value?.abrir(destino.value, "Local de chegada");
-  if (escolhido) destino.value = escolhido;
+  if (!escolhido) return;
+  destino.value = escolhido;
+  enderecoChegada.value = null;
 }
 
-async function usarMinhaLocalizacaoNaChegada() {
-  localizandoChegada.value = true;
-  try {
-    destino.value = await localizacaoDoAparelho();
-  } catch (e: any) {
+/** Pede o endereço, acha o ponto dele e abre o mapa ali para a pessoa confirmar; null se ela desistiu. */
+async function pedirEndereco(
+  rotulo: string,
+  inicial: Partial<EnderecoDigitado> | null,
+) {
+  const achado = await dialogoEndereco.value?.abrir(rotulo, inicial);
+  if (!achado) return null;
+  if (!achado.achouRua)
     Notify.create({
-      type: "negative",
-      message: e?.message || "Não foi possível obter sua localização.",
-      position: "bottom",
+      type: "warning",
+      message: "Não achamos a rua no mapa. Arraste até o local certo.",
+      position: "top",
     });
-  } finally {
-    localizandoChegada.value = false;
-  }
+  const ponto = await mapa.value?.abrir(achado.ponto, rotulo);
+  return ponto ? { ponto, endereco: achado.endereco } : null;
 }
 
-async function usarMinhaLocalizacao() {
-  localizando.value = true;
-  try {
-    aplicarLocal(await localizacaoDoAparelho());
-  } catch (e: any) {
-    Notify.create({
-      type: "negative",
-      message: e?.message || "Não foi possível obter sua localização.",
-      position: "bottom",
-    });
-  } finally {
-    localizando.value = false;
-  }
+async function informarEnderecoPartida() {
+  // Sem endereço digitado ainda, começa com o do perfil.
+  const escolhido = await pedirEndereco(
+    "Local de partida",
+    enderecoPartida.value ?? {
+      ...endereco,
+      ...(cidade.value ? { cidade: cidade.value } : {}),
+    },
+  );
+  if (!escolhido) return;
+  aplicarLocal(escolhido.ponto);
+  enderecoPartida.value = escolhido.endereco;
+}
+
+async function informarEnderecoChegada() {
+  const escolhido = await pedirEndereco(
+    "Local de chegada",
+    enderecoChegada.value,
+  );
+  if (!escolhido) return;
+  destino.value = escolhido.ponto;
+  enderecoChegada.value = escolhido.endereco;
+}
+
+/** Texto da partida que acompanha o ponto (a cidade vem do perímetro no backend). */
+function textosDaPartida() {
+  const e = pedeTrajeto.value ? enderecoPartida.value : null;
+  if (!e) return {};
+  return {
+    logradouro: e.logradouro,
+    ...(e.numero ? { numero: e.numero } : {}),
+    ...(e.complemento ? { complemento: e.complemento } : {}),
+    ...(e.bairro ? { bairro: e.bairro } : {}),
+  };
 }
 
 /**
@@ -1041,7 +1075,7 @@ function conferirLocal(): { ok: boolean; local: Coordenadas | null } {
     Notify.create({
       type: "warning",
       message: pedeTrajeto.value
-        ? "Marque o local de partida."
+        ? "Informe o local de partida."
         : "Use sua localização, marque no mapa ou informe o endereço.",
       position: "bottom",
     });
@@ -1050,7 +1084,7 @@ function conferirLocal(): { ok: boolean; local: Coordenadas | null } {
   if (pedeTrajeto.value && !destino.value) {
     Notify.create({
       type: "warning",
-      message: "Marque o local de chegada.",
+      message: "Informe o local de chegada.",
       position: "bottom",
     });
     return recusa;
@@ -1114,19 +1148,23 @@ async function enviar() {
       ...(descricao.value.trim() ? { descricao: descricao.value.trim() } : {}),
       ...(quando.value.trim() ? { quando: quando.value.trim() } : {}),
       // No mapa vai só o ponto (a cidade vem do perímetro no backend): o endereço preenchido pelo perfil pode ser de
-      // outro lugar.
-      endereco: local ?? {
-        cidadeIbge: cidade.value!.ibge,
-        bairro: endereco.bairro.trim(),
-        ...(endereco.cep ? { cep: endereco.cep } : {}),
-        ...(endereco.logradouro.trim()
-          ? { logradouro: endereco.logradouro.trim() }
-          : {}),
-        ...(endereco.numero.trim() ? { numero: endereco.numero.trim() } : {}),
-        ...(endereco.complemento.trim()
-          ? { complemento: endereco.complemento.trim() }
-          : {}),
-      },
+      // outro lugar. Na partida do trajeto, vai junto o endereço digitado, se houver.
+      endereco: local
+        ? { ...local, ...textosDaPartida() }
+        : {
+            cidadeIbge: cidade.value!.ibge,
+            bairro: endereco.bairro.trim(),
+            ...(endereco.cep ? { cep: endereco.cep } : {}),
+            ...(endereco.logradouro.trim()
+              ? { logradouro: endereco.logradouro.trim() }
+              : {}),
+            ...(endereco.numero.trim()
+              ? { numero: endereco.numero.trim() }
+              : {}),
+            ...(endereco.complemento.trim()
+              ? { complemento: endereco.complemento.trim() }
+              : {}),
+          },
       ...(pedeTrajeto.value && destino.value ? { destino: destino.value } : {}),
       arquivosUuids: paraEnviar.map((m) => m.uuid as string),
     });
