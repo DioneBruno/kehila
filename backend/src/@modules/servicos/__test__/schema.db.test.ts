@@ -207,6 +207,13 @@ describe("schema do módulo servicos", () => {
     expect(coluna).toEqual({ tam: 200, is_nullable: "YES" });
   });
 
+  test("servico_config tem google_maps_key", async () => {
+    const [coluna] = await dataSource.query(
+      `SELECT character_maximum_length AS tam, is_nullable FROM information_schema.columns WHERE table_name = 'servico_config' AND column_name = 'google_maps_key'`,
+    );
+    expect(coluna).toEqual({ tam: 100, is_nullable: "YES" });
+  });
+
   test("pedido sem servico_uuid viola not null", async () => {
     const cliente = await pessoa(companyA, "65999990008");
     const arvore = await criarArvore(companyA);

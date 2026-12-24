@@ -12,11 +12,15 @@ export type LayoutServicos = {
   corPrimaria: string;
   iconeUrl: string | null;
   googleClientId: string | null;
+  googleMapsKey: string | null;
   limites: typeof LIMITES_MIDIA;
 };
 
 /** Client ID salvo pela empresa ou, sem ele, o padrão do ambiente. */
 const clientIdGoogle = (config: { googleClientId: string | null } | null) => config?.googleClientId || process.env.SERVICOS_GOOGLE_CLIENT_ID || null;
+
+/** Chave do Maps JavaScript API da empresa ou, sem ela, a do ambiente; `null` faz o app usar o mapa do OpenStreetMap. */
+const chaveMapsGoogle = (config: { googleMapsKey: string | null } | null) => config?.googleMapsKey || process.env.SERVICOS_GOOGLE_MAPS_KEY || null;
 
 export class ConfigServicos {
   constructor(
@@ -39,7 +43,8 @@ export class ConfigServicos {
       if (caminho) iconeUrl = await this.storage.generatePresignerUrl(caminho, URL_EXPIRA_EM_SEGUNDOS);
     }
     const googleClientId = clientIdGoogle(config);
-    return { nomeApp, corPrimaria: config?.corPrimaria || COR_PRIMARIA_PADRAO, iconeUrl, googleClientId, limites: LIMITES_MIDIA };
+    const googleMapsKey = chaveMapsGoogle(config);
+    return { nomeApp, corPrimaria: config?.corPrimaria || COR_PRIMARIA_PADRAO, iconeUrl, googleClientId, googleMapsKey, limites: LIMITES_MIDIA };
   }
 
   /** Client ID do Google da empresa (ou o padrão do ambiente); `null` desliga o login com Google. */

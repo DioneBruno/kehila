@@ -51,6 +51,17 @@
             no-error-icon
           />
 
+          <q-input
+            v-model="form.googleMapsKey"
+            label="Chave do Google Maps"
+            filled
+            maxlength="100"
+            hint="Mapa do Google para o cliente marcar o local do serviço (Maps JavaScript API). Deixe vazio para usar o padrão do sistema (ou o OpenStreetMap)."
+            :rules="[(v) => !v?.trim() || /^AIza[0-9A-Za-z_-]{35}$/.test(v.trim()) || 'Chave do Google Maps inválida']"
+            lazy-rules
+            no-error-icon
+          />
+
           <div>
             <div class="text-caption text-grey-7 q-mb-xs">Ícone (PNG)</div>
             <div class="row items-center q-gutter-md">
@@ -82,7 +93,7 @@ export default defineComponent({
     const $service = new ServicosService();
 
     const data = reactive({
-      form: { nomeApp: "", corPrimaria: "#1976D2", googleClientId: "" },
+      form: { nomeApp: "", corPrimaria: "#1976D2", googleClientId: "", googleMapsKey: "" },
       iconeArquivoUuid: null as string | null,
       previa: null as string | null,
     });
@@ -91,7 +102,7 @@ export default defineComponent({
     async function carregar() {
       const a = await $service.buscarAparencia();
       if (!a) return;
-      data.form = { nomeApp: a.nomeApp, corPrimaria: a.corPrimaria, googleClientId: a.googleClientId ?? "" };
+      data.form = { nomeApp: a.nomeApp, corPrimaria: a.corPrimaria, googleClientId: a.googleClientId ?? "", googleMapsKey: a.googleMapsKey ?? "" };
       data.iconeArquivoUuid = a.iconeArquivoUuid;
       data.previa = a.iconeUrl;
     }
@@ -115,11 +126,12 @@ export default defineComponent({
         nomeApp: data.form.nomeApp.trim(),
         corPrimaria: data.form.corPrimaria,
         googleClientId: data.form.googleClientId.trim() || null,
+        googleMapsKey: data.form.googleMapsKey.trim() || null,
         ...(iconeArquivoUuid ? { iconeArquivoUuid } : {}),
       });
       if (salvo) {
         arquivo.value = null;
-        data.form = { nomeApp: salvo.nomeApp, corPrimaria: salvo.corPrimaria, googleClientId: salvo.googleClientId ?? "" };
+        data.form = { nomeApp: salvo.nomeApp, corPrimaria: salvo.corPrimaria, googleClientId: salvo.googleClientId ?? "", googleMapsKey: salvo.googleMapsKey ?? "" };
         data.iconeArquivoUuid = salvo.iconeArquivoUuid;
         data.previa = salvo.iconeUrl;
       }

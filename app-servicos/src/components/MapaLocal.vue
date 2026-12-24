@@ -1,23 +1,15 @@
 <template>
-  <q-dialog
-    full-height
-    v-model="aberto"
-    :maximized="$q.screen.lt.sm"
-    @show="montar"
-    @hide="desmontar"
-  >
+  <q-dialog full-height v-model="aberto" :maximized="$q.screen.lt.sm" @show="montar" @hide="desmontar">
     <q-card class="column no-wrap mapa-card">
       <q-card-section class="row items-center q-pb-sm">
         <div class="text-h6 col">{{ titulo }}</div>
         <q-btn flat round dense icon="close" @click="cancelar" />
       </q-card-section>
-      <q-card-section class="q-pt-none text-body2 text-grey-8"
-        >Arraste o mapa até o pino ficar sobre o
-        {{ titulo.toLowerCase() }}.</q-card-section
-      >
+      <q-card-section class="q-pt-none text-body2 text-grey-8">Arraste o mapa até o pino ficar sobre o {{ titulo.toLowerCase() }}.</q-card-section>
 
       <div class="col relative-position mapa-area">
         <div ref="elemento" class="absolute-full" />
+        <q-inner-loading :showing="aberto && !mapa" />
         <!-- Pino fixo: a ponta fica exatamente no centro do mapa; o mapa se move por baixo dele. -->
         <img :src="iconRetinaUrl" alt="" class="mapa-pino" />
         <q-btn
@@ -34,24 +26,9 @@
       </div>
 
       <q-card-section class="row items-center q-gutter-sm">
-        <div class="col text-caption text-grey-8">
-          {{ centro ? formatarCoordenadas(centro) : "" }}
-        </div>
-        <q-btn
-          flat
-          no-caps
-          color="primary"
-          label="Cancelar"
-          @click="cancelar"
-        />
-        <q-btn
-          unelevated
-          no-caps
-          color="primary"
-          label="Confirmar local"
-          :disable="!mapa"
-          @click="confirmar"
-        />
+        <div class="col text-caption text-grey-8">{{ centro ? formatarCoordenadas(centro) : "" }}</div>
+        <q-btn flat no-caps color="primary" label="Cancelar" @click="cancelar" />
+        <q-btn unelevated no-caps color="primary" label="Confirmar local" :disable="!mapa" @click="confirmar" />
       </q-card-section>
     </q-card>
   </q-dialog>
@@ -64,18 +41,31 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
 import {
+  aoRecusarChaveGoogleMaps,
   arredondar,
+  carregarGoogleMaps,
   formatarCoordenadas,
   localizacaoDoAparelho,
   type Coordenadas,
 } from "src/@modules/servicos/localizacao";
+import { useMarcaStore } from "src/stores/marca";
 
 const $q = useQuasar();
+const marca = useMarcaStore();
 
 // Sem um ponto inicial, o mapa abre no Brasil inteiro.
-const CENTRO_BRASIL: L.LatLngTuple = [-14.235, -51.9253];
+const CENTRO_BRASIL: Coordenadas = { latitude: -14.235, longitude: -51.9253 };
 const ZOOM_BRASIL = 4;
 const ZOOM_PONTO = 17;
+
+/** O que o diálogo precisa do mapa, seja o do Google (com chave) ou o do OpenStreetMap (reserva). */
+interface MapaMontado {
+  centro(): Coordenadas;
+  irPara(c: Coordenadas, zoom?: number): void;
+  /** Bolinha azul de "você está aqui", separada do pino (que marca o local escolhido). */
+  marcarVoceEstaAqui(c: Coordenadas): void;
+  remover(): void;
+}
 
 const aberto = ref(false);
 const titulo = ref("Local do serviço");
@@ -84,16 +74,14 @@ const elemento = ref<HTMLElement | null>(null);
 const inicial = ref<Coordenadas | null>(null);
 /** Centro atual do mapa (onde está a ponta do pino), atualizado enquanto o mapa se move. */
 const centro = ref<Coordenadas | null>(null);
-const mapa = shallowRef<L.Map | null>(null);
-/** Bolinha azul de "você está aqui", separada do pino (que marca o local escolhido). */
-let voceEstaAqui: L.CircleMarker | null = null;
+const mapa = shallowRef<MapaMontado | null>(null);
 let resolver: ((c: Coordenadas | null) => void) | null = null;
+/** Cada abertura ganha um número: um carregamento que termina depois de fechar (ou reabrir) é descartado. */
+let montagem = 0;
+let pararAvisoChave: (() => void) | null = null;
 
 /** Abre o mapa no ponto informado ou, sem ele, na localização atual do aparelho; resolve com o centro do mapa ao confirmar ou null se a pessoa desistiu. */
-function abrir(
-  ponto: Coordenadas | null,
-  rotulo = "Local do serviço",
-): Promise<Coordenadas | null> {
+function abrir(ponto: Coordenadas | null, rotulo = "Local do serviço"): Promise<Coordenadas | null> {
   inicial.value = ponto;
   titulo.value = rotulo;
   aberto.value = true;
@@ -102,53 +90,149 @@ function abrir(
   });
 }
 
-function centroDoMapa(m: L.Map): Coordenadas {
-  const c = m.getCenter().wrap();
-  return { latitude: arredondar(c.lat), longitude: arredondar(c.lng) };
+function atualizarCentro() {
+  centro.value = mapa.value?.centro() ?? null;
 }
 
-function montar() {
-  if (!elemento.value) return;
-  const p = inicial.value;
-  const m = L.map(elemento.value, { zoomControl: true }).setView(
-    p ? [p.latitude, p.longitude] : CENTRO_BRASIL,
-    p ? ZOOM_PONTO : ZOOM_BRASIL,
-  );
+/** Cada mapa ganha um div próprio dentro da área: o Google e o Leaflet mexem no estilo do contêiner, que fica intacto. */
+function novoContainer(area: HTMLElement): HTMLElement {
+  const div = document.createElement("div");
+  div.className = "absolute-full";
+  area.replaceChildren(div);
+  return div;
+}
+
+function montarLeaflet(area: HTMLElement, p: Coordenadas | null): MapaMontado {
+  const el = novoContainer(area);
+  const inicio = p ?? CENTRO_BRASIL;
+  const m = L.map(el, { zoomControl: true }).setView([inicio.latitude, inicio.longitude], p ? ZOOM_PONTO : ZOOM_BRASIL);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
   }).addTo(m);
-  m.on("move", () => (centro.value = centroDoMapa(m)));
-  mapa.value = m;
+  m.on("move", atualizarCentro);
   // O diálogo anima a abertura: recalcula o tamanho depois que ele assenta, mantendo o centro pedido.
   setTimeout(() => {
     m.invalidateSize();
-    if (p)
-      m.setView([p.latitude, p.longitude], m.getZoom(), { animate: false });
-    centro.value = centroDoMapa(m);
+    if (p) m.setView([p.latitude, p.longitude], m.getZoom(), { animate: false });
+    atualizarCentro();
   }, 50);
-  // Sem ponto marcado, já abre onde a pessoa está (sem precisar tocar no botão).
+  let voceEstaAqui: L.CircleMarker | null = null;
+  return {
+    centro() {
+      const c = m.getCenter().wrap();
+      return { latitude: arredondar(c.lat), longitude: arredondar(c.lng) };
+    },
+    irPara(c, zoom = ZOOM_PONTO) {
+      m.setView([c.latitude, c.longitude], zoom);
+    },
+    marcarVoceEstaAqui(c) {
+      voceEstaAqui?.remove();
+      voceEstaAqui = L.circleMarker([c.latitude, c.longitude], { radius: 8, color: "#ffffff", weight: 3, fillColor: "#1976d2", fillOpacity: 1 })
+        .bindTooltip("Você está aqui")
+        .addTo(m);
+    },
+    remover() {
+      m.remove();
+      el.remove();
+    },
+  };
+}
+
+async function montarGoogle(area: HTMLElement, p: Coordenadas | null, chave: string): Promise<MapaMontado> {
+  const { Map, Marker, ControlPosition, SymbolPath } = await carregarGoogleMaps(chave);
+  const el = novoContainer(area);
+  const inicio = p ?? CENTRO_BRASIL;
+  const m = new Map(el, {
+    center: { lat: inicio.latitude, lng: inicio.longitude },
+    zoom: p ? ZOOM_PONTO : ZOOM_BRASIL,
+    // Um dedo arrasta o mapa (no celular o padrão pediria dois), já que o pino fixo depende disso.
+    gestureHandling: "greedy",
+    clickableIcons: false,
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: false,
+    // O canto de baixo à direita é do botão "minha localização".
+    zoomControlOptions: { position: ControlPosition.RIGHT_TOP },
+  });
+  const ouvinte = m.addListener("center_changed", atualizarCentro);
+  let voceEstaAqui: InstanceType<typeof Marker> | null = null;
+  return {
+    centro() {
+      const c = m.getCenter();
+      if (!c) return inicio;
+      // getCenter pode passar de ±180 depois de dar a volta no mapa.
+      const lng = ((((c.lng() + 180) % 360) + 360) % 360) - 180;
+      return { latitude: arredondar(c.lat()), longitude: arredondar(lng) };
+    },
+    irPara(c, zoom = ZOOM_PONTO) {
+      m.setCenter({ lat: c.latitude, lng: c.longitude });
+      m.setZoom(zoom);
+    },
+    marcarVoceEstaAqui(c) {
+      voceEstaAqui?.setMap(null);
+      voceEstaAqui = new Marker({
+        map: m,
+        position: { lat: c.latitude, lng: c.longitude },
+        title: "Você está aqui",
+        clickable: false,
+        icon: { path: SymbolPath.CIRCLE, scale: 8, fillColor: "#1976d2", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 3 },
+      });
+    },
+    remover() {
+      ouvinte.remove();
+      voceEstaAqui?.setMap(null);
+      el.remove();
+    },
+  };
+}
+
+function usarLeaflet(el: HTMLElement, p: Coordenadas | null) {
+  mapa.value?.remover();
+  mapa.value = montarLeaflet(el, p);
+  atualizarCentro();
+}
+
+/** Sem ponto marcado, já abre onde a pessoa está (sem precisar tocar no botão). */
+function irParaAparelhoSeSemPonto(p: Coordenadas | null) {
   if (!p) void irParaMinhaLocalizacao();
 }
 
-function marcarVoceEstaAqui(m: L.Map, c: Coordenadas) {
-  voceEstaAqui?.remove();
-  voceEstaAqui = L.circleMarker([c.latitude, c.longitude], {
-    radius: 8,
-    color: "#ffffff",
-    weight: 3,
-    fillColor: "#1976d2",
-    fillOpacity: 1,
-  })
-    .bindTooltip("Você está aqui")
-    .addTo(m);
+async function montar() {
+  const el = elemento.value;
+  if (!el) return;
+  const minha = ++montagem;
+  const p = inicial.value;
+  const chave = marca.googleMapsKey;
+  if (!chave) {
+    usarLeaflet(el, p);
+    return irParaAparelhoSeSemPonto(p);
+  }
+  try {
+    const m = await montarGoogle(el, p, chave);
+    if (minha !== montagem) return m.remover();
+    mapa.value?.remover();
+    mapa.value = m;
+    atualizarCentro();
+    irParaAparelhoSeSemPonto(p);
+    // Chave recusada pelo Google (domínio não autorizado, API desativada): troca pelo OpenStreetMap no mesmo ponto.
+    pararAvisoChave = aoRecusarChaveGoogleMaps(() => {
+      if (minha !== montagem) return;
+      usarLeaflet(el, centro.value ?? p);
+    });
+  } catch {
+    if (minha !== montagem) return;
+    usarLeaflet(el, p);
+    irParaAparelhoSeSemPonto(p);
+  }
 }
 
 function desmontar() {
-  mapa.value?.remove();
+  montagem++;
+  pararAvisoChave?.();
+  pararAvisoChave = null;
+  mapa.value?.remover();
   mapa.value = null;
-  voceEstaAqui = null;
   centro.value = null;
   // Fechou sem confirmar (esc, toque fora): conta como desistência.
   resolver?.(null);
@@ -160,16 +244,12 @@ async function irParaMinhaLocalizacao() {
   try {
     const m = mapa.value;
     const c = await localizacaoDoAparelho();
-    // O mapa pode ter sido fechado enquanto o aparelho respondia.
+    // O mapa pode ter sido fechado (ou trocado pelo OpenStreetMap) enquanto o aparelho respondia.
     if (!m || m !== mapa.value) return;
-    m.setView([c.latitude, c.longitude], ZOOM_PONTO);
-    marcarVoceEstaAqui(m, c);
+    m.irPara(c);
+    m.marcarVoceEstaAqui(c);
   } catch (e: any) {
-    Notify.create({
-      type: "negative",
-      message: e?.message || "Não foi possível obter sua localização.",
-      position: "bottom",
-    });
+    Notify.create({ type: "negative", message: e?.message || "Não foi possível obter sua localização.", position: "bottom" });
   } finally {
     localizando.value = false;
   }
@@ -177,7 +257,7 @@ async function irParaMinhaLocalizacao() {
 
 function confirmar() {
   if (!mapa.value) return;
-  resolver?.(centroDoMapa(mapa.value));
+  resolver?.(mapa.value.centro());
   resolver = null;
   aberto.value = false;
 }
