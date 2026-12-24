@@ -1,7 +1,7 @@
 # Módulo Serviços (backend)
 
 > Plataforma de intermediação entre clientes (PF/PJ) e prestadores de serviço (faxineiras, pedreiros,
-> jardineiros etc.), vendida como módulo por empresa. A primeira empresa é a Untrampo. Etapa 1: de ponta a
+> jardineiros etc.), vendida como módulo por empresa. A primeira empresa é a UmTrampo. Etapa 1: de ponta a
 > ponta **sem cobrança** — categorias › grupos › serviços, planos atribuídos à mão, cadastro e aprovação de prestador, pedido com
 > foto/vídeo/áudio, avisos em ondas por plano, chat em tempo real, contratar/cancelar, finalizar, avaliar e
 > ocorrência de "serviço não realizado". Design completo em
@@ -26,7 +26,7 @@
    novo para o menu aparecer (o menu lê `company.modulos` do JWT).
 2. **Domínio do app:** cadastrar em `auth_company_domains` (Admin → Domínios) o domínio em que o
    `app-servicos` roda, **exatamente como o navegador envia a `Origin`: esquema + host + porta**
-   (ex.: `https://app.untrampo.com.br`; em dev, `http://untrampo.localhost:9100`). O `DominioMiddleware`
+   (ex.: `https://app.umtrampo.com.br`; em dev, `http://umtrampo.localhost:9100`). O `DominioMiddleware`
    compara a `Origin` com o campo `domain` por igualdade. O gateway de socket usa a mesma regra.
 3. **SMS do login e dos avisos:** em **Notificações** da empresa, cadastrar um gateway com `type = 'sms'`
    (`usuario` = apiKey Vonage, `senha` = apiSecret, `meta.remetente` opcional) e `status = 'ativo'`. Sem
@@ -211,7 +211,7 @@ do ambiente (`SERVICOS_GOOGLE_CLIENT_ID`).
 3. **APIs e serviços → Credenciais → Criar credenciais → ID do cliente OAuth**, tipo de aplicativo
    **"Aplicativo da Web"**.
 4. Em **Origens JavaScript autorizadas**, adicione a origem do app de cada empresa **exatamente como o navegador a
-   envia: esquema + host + porta**, sem barra no fim e sem caminho (`https://app.untrampo.com.br`; em dev,
+   envia: esquema + host + porta**, sem barra no fim e sem caminho (`https://app.umtrampo.com.br`; em dev,
    `http://localhost:9100`). Diferença de esquema, `www` ou porta faz o botão falhar. Se a empresa abre o app por
    mais de um domínio, cadastre todos.
 5. **URIs de redirecionamento não são necessários** (o fluxo devolve o token por JavaScript, sem redirecionar).

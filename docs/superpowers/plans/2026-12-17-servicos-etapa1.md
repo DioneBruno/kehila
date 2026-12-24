@@ -372,7 +372,7 @@ Colunas exatamente como §3 do spec, mais:
 
 - [ ] **Step 1:** Criar o projeto e as telas.
 - [ ] **Step 2:** `cd app-servicos && npm run lint && npx quasar build -m pwa` → ok; `docker build -t app-servicos .` → ok.
-- [ ] **Step 3:** Navegador em `http://untrampo.localhost:<porta>` (domínio cadastrado na empresa de teste): título/cor vêm do backend; cadastro → SMS (ver log do gateway fake/Vonage sandbox) → código → início; recarregar a página mantém sessão via dispositivo confiável; Lighthouse aponta o app como instalável.
+- [ ] **Step 3:** Navegador em `http://umtrampo.localhost:<porta>` (domínio cadastrado na empresa de teste): título/cor vêm do backend; cadastro → SMS (ver log do gateway fake/Vonage sandbox) → código → início; recarregar a página mantém sessão via dispositivo confiável; Lighthouse aponta o app como instalável.
 - [ ] **Step 4:** Commit `feat(app-servicos): base PWA, marca e login por SMS`.
 
 ---

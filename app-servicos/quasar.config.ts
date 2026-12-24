@@ -34,7 +34,8 @@ export default defineConfig((/* ctx */) => {
           {
             vueTsc: !process.env.SKIP_TYPE_CHECK,
             eslint: {
-              lintCommand: 'eslint -c ./eslint.config.js "./src*/**/*.{ts,js,mjs,cjs,vue}"',
+              lintCommand:
+                'eslint -c ./eslint.config.js "./src*/**/*.{ts,js,mjs,cjs,vue}"',
               useFlatConfig: true,
             },
             overlay: false,
@@ -48,7 +49,7 @@ export default defineConfig((/* ctx */) => {
       host: process.env.URL_APP ?? "0.0.0.0",
       port: Number(process.env.PORT ?? 9100),
       open: false,
-      // Permite abrir por http://untrampo.localhost:9100 (a empresa é resolvida pelo domínio).
+      // Permite abrir por http://umtrampo.localhost:9100 (a empresa é resolvida pelo domínio).
       allowedHosts: true,
     },
 
@@ -70,7 +71,8 @@ export default defineConfig((/* ctx */) => {
         cfg.runtimeCaching = [
           ...(cfg.runtimeCaching ?? []),
           {
-            urlPattern: ({ url }: { url: URL }) => url.pathname === "/env-config.js",
+            urlPattern: ({ url }: { url: URL }) =>
+              url.pathname === "/env-config.js",
             handler: "NetworkFirst",
             options: { cacheName: "env-config" },
           },

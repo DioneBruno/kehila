@@ -547,7 +547,7 @@ describe("prestadores", () => {
       await dataSource.query(`UPDATE servico_pessoas SET email = $2 WHERE uuid = $1`, [p.uuid, email]);
       return p;
     }
-    const config = { layout: async () => ({ nomeApp: "UnTrampo" }) };
+    const config = { layout: async () => ({ nomeApp: "UmTrampo" }) };
 
     test("envia e-mail (se houver) e SMS com o nome do app", async () => {
       const sms = { execute: jest.fn(async () => undefined) };
@@ -557,7 +557,7 @@ describe("prestadores", () => {
       expect(sms.execute).toHaveBeenCalledWith({
         companyUuid: A,
         destinatario: p.telefone,
-        mensagem: "UnTrampo: seu cadastro de prestador foi aprovado!",
+        mensagem: "UmTrampo: seu cadastro de prestador foi aprovado!",
       });
       expect(email.execute).toHaveBeenCalledWith(expect.objectContaining({ destinatario: "a@teste.com", titulo: "T" }));
     });

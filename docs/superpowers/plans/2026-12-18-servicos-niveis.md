@@ -12,9 +12,9 @@
 
 ## Global Constraints
 
-- Branch de trabalho: `claude/kehila-servicos-public-space-983730` (igual a `untrampo` + o spec). Nada de push sem o dono pedir.
+- Branch de trabalho: `claude/kehila-servicos-public-space-983730` (igual a `umtrampo` + o spec). Nada de push sem o dono pedir.
 - **Banco dos testes:** só o banco `kehila` no container `kehila-database` (porta 5437; Redis `kehila-redis` 6378). Credenciais no `backend/.env` do checkout principal (`/home/dione/Projetos/kehila/backend/.env`, `DB_DEFAULT_HOST` = localhost a partir do host). **Nunca** containers `flow-*`, `start-*`, `one-*`. Migrations num banco do zero estão quebradas (não tentar).
-- **A migration nova muda o banco compartilhado** e o `kehila-backend` em execução usa o código do checkout principal: depois de rodá-la, o backend em execução fica quebrado nas rotas de serviços até a `untrampo` receber este código. **Antes de rodar a migration (Task 1, passo 4), pedir ok ao dono.**
+- **A migration nova muda o banco compartilhado** e o `kehila-backend` em execução usa o código do checkout principal: depois de rodá-la, o backend em execução fica quebrado nas rotas de serviços até a `umtrampo` receber este código. **Antes de rodar a migration (Task 1, passo 4), pedir ok ao dono.**
 - Node 22 para o app: `export PATH=/home/dione/.nvm/versions/node/v22.22.3/bin:$PATH`.
 - Limites: até **300** serviços por prestador (conta só visíveis); cidades até 50; nome de grupo/serviço 1..80 caracteres.
 - Mensagens (copiar exatamente): "Serviço inválido", "Escolha ao menos um serviço", "Escolha no máximo 300 serviços", "Grupo não encontrado", "Serviço não encontrado", "Já existe um grupo com este nome", "Já existe um serviço com este nome", "Categoria com grupos: exclua ou desative os grupos antes", "Grupo com serviços: exclua ou desative os serviços antes", "Serviço em uso: desative em vez de excluir", "Nome do grupo deve ter entre 1 e 80 caracteres", "Nome do serviço deve ter entre 1 e 80 caracteres".

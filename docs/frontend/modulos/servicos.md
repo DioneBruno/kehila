@@ -127,7 +127,7 @@ npm ci
 URL_API=http://localhost:3007 npm run dev   # porta 9100 (PORT para mudar); 3007 = CONTAINER_BACKEND_PORT local
 ```
 
-Abra **`http://untrampo.localhost:9100`** (e não `localhost:9100`): a empresa é resolvida pela `Origin`, então
+Abra **`http://umtrampo.localhost:9100`** (e não `localhost:9100`): a empresa é resolvida pela `Origin`, então
 esse domínio precisa estar em `auth_company_domains` da empresa de teste. `*.localhost` conta como contexto
 seguro, então câmera, microfone e service worker funcionam sem HTTPS. A `URL_API` aponta para a porta em que o
 backend está publicado: dentro do container ele escuta na 3000 (`PORT`) e o `docker-compose-dev.yml` publica
@@ -157,7 +157,7 @@ Checagem: `npm run lint` e `npx quasar build -m pwa` (o `Dockerfile` usa `SKIP_T
   seguro. Servidor, DNS e certificado ficam com o dono do produto.
 - **Domínio:** cada empresa aponta o domínio dela para o mesmo build e cadastra esse domínio em
   `auth_company_domains` **exatamente como a `Origin` que o navegador envia: esquema + host + porta**
-  (`https://app.untrampo.com.br`, ou `http://untrampo.localhost:9100` em dev). Diferença de esquema, `www` ou
+  (`https://app.umtrampo.com.br`, ou `http://umtrampo.localhost:9100` em dev). Diferença de esquema, `www` ou
   porta faz o backend não achar a empresa (e o socket recusar a conexão).
 - **CORS do S3:** o bucket precisa liberar `PUT` a partir do domínio do app (upload direto por URL pré-assinada).
 - O proxy reverso da API precisa repassar WebSocket para o namespace `/servicos`.

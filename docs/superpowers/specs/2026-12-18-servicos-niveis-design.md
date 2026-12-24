@@ -1,6 +1,6 @@
 # Serviços: Categoria → Grupo → Serviço, e vitrine com busca
 
-Data: 2026-12-18 · Módulo: Serviços (Untrampo) · Branch base: `untrampo`
+Data: 2026-12-18 · Módulo: Serviços (UmTrampo) · Branch base: `umtrampo`
 
 ## Intenção
 
@@ -12,7 +12,7 @@ Eletrodomésticos → Geladeira) por dois motivos:
 2. o **prestador** escolhe exatamente os serviços que faz, e os **avisos de pedido novo** chegam a quem faz
    aquele serviço (quem só conserta geladeira não recebe pedido de notebook).
 
-Visual: próprio do Untrampo (não copiar o GetNinjas).
+Visual: próprio do UmTrampo (não copiar o GetNinjas).
 
 ## Objetivos
 
@@ -30,7 +30,7 @@ Visual: próprio do Untrampo (não copiar o GetNinjas).
 - Imagem ou ícone em grupo e serviço (só a categoria tem, como hoje).
 - Mover grupo para outra categoria ou serviço para outro grupo (só renomear, ordenar, ativar/desativar).
 - Migrar dados reais: no banco de dev há 5 categorias e nenhum pedido ou prestador ligado a elas; assume-se
-  que o Untrampo ainda não está em produção (ver Riscos).
+  que o UmTrampo ainda não está em produção (ver Riscos).
 - Mais de um serviço por pedido.
 
 ## Anti-objetivos
@@ -154,7 +154,7 @@ inexistente ou oculto enviado explicitamente.
 
 ## Riscos
 
-- Se houver um ambiente com o Untrampo em produção e dados reais, a migration recusa rodar (proteção acima);
+- Se houver um ambiente com o UmTrampo em produção e dados reais, a migration recusa rodar (proteção acima);
   aí é preciso decidir um mapeamento de categorias antigas para serviços antes.
 - As 5 categorias do dev ficam sem grupos/serviços (somem da vitrine até a equipe cadastrar).
 
