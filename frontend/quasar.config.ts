@@ -33,7 +33,7 @@ export default defineConfig((/* ctx */) => {
     // https://github.com/quasarframework/quasar/tree/dev/extras
     extras: [
       // 'ionicons-v4',
-      'mdi-v7',
+      "mdi-v7",
       // 'fontawesome-v6',
       // 'eva-icons',
       // 'themify',
@@ -101,6 +101,7 @@ export default defineConfig((/* ctx */) => {
       // https: true,
       host: process.env.URL_APP ?? "0.0.0.0", // Escuta em todas as interfaces
       open: true, // opens browser window automatically
+      allowedHosts: true,
     },
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#framework

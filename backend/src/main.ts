@@ -4,7 +4,7 @@ import { AppModule } from "./http/app.module";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { GlobalErrorFilter } from "./http/shared/globalErrorFilter";
 import { json, urlencoded } from "express";
-//
+
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true,

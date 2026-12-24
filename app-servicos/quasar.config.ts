@@ -48,8 +48,7 @@ export default defineConfig((/* ctx */) => {
     devServer: {
       host: process.env.URL_APP ?? "0.0.0.0",
       port: Number(process.env.PORT ?? 9100),
-      open: false,
-      // Permite abrir por http://umtrampo.localhost:9100 (a empresa é resolvida pelo domínio).
+      open: true,
       allowedHosts: true,
     },
 
