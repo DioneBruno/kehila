@@ -232,7 +232,7 @@ mapa do OpenStreetMap (Leaflet).
 
 No Google Cloud Console: ative a **Maps JavaScript API** no projeto, crie uma **chave de API** em Credenciais e
 **restrinja** a chave a sites (referenciadores HTTP: o domínio do app de cada empresa, ex.
-`https://app.untrampo.com.br/*`; em dev, `http://localhost:9100/*`) e à API Maps JavaScript. A chave fica visível no
+`https://app.umtrampo.com.br/*`; em dev, `http://localhost:9100/*`) e à API Maps JavaScript. A chave fica visível no
 navegador, então a restrição é o que impede o uso por terceiros.
 
 ### Rotas
