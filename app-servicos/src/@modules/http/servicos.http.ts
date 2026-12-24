@@ -21,6 +21,7 @@ export interface Layout {
   iconeUrl: string | null;
   limites?: Limites;
   googleClientId?: string | null;
+  googleMapsKey?: string | null;
 }
 
 export interface Pessoa {

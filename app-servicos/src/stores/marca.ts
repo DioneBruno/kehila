@@ -35,6 +35,7 @@ export const useMarcaStore = defineStore("marca", {
     iconeUrl: null as string | null,
     limites: null as Limites | null,
     googleClientId: null as string | null,
+    googleMapsKey: null as string | null,
   }),
 
   actions: {
@@ -47,6 +48,7 @@ export const useMarcaStore = defineStore("marca", {
         this.iconeUrl = layout.iconeUrl ?? null;
         this.limites = layout.limites ?? null;
         this.googleClientId = layout.googleClientId || null;
+        this.googleMapsKey = layout.googleMapsKey || null;
       } catch {
         this.nomeApp = NOME_PADRAO;
         this.corPrimaria = null;

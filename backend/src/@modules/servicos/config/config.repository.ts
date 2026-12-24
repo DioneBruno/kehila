@@ -1,32 +1,33 @@
 import { randomUUID } from "crypto";
 import { ConnectionHub } from "src/@modules/shared/connections/connectionHub";
 
-export type ConfigServicos = { nomeApp: string; corPrimaria: string | null; iconeArquivoUuid: string | null; googleClientId: string | null };
+export type ConfigServicos = { nomeApp: string; corPrimaria: string | null; iconeArquivoUuid: string | null; googleClientId: string | null; googleMapsKey: string | null };
 
 export class ConfigServicosRepository {
   constructor(private readonly hub: ConnectionHub) {}
 
   async buscar(companyUuid: string): Promise<ConfigServicos | null> {
     const [linha] = await this.hub.database!.query(
-      `SELECT nome_app, cor_primaria, icone_arquivo_uuid, google_client_id FROM servico_config WHERE company_uuid = $1 AND deleted_at IS NULL`,
+      `SELECT nome_app, cor_primaria, icone_arquivo_uuid, google_client_id, google_maps_key FROM servico_config WHERE company_uuid = $1 AND deleted_at IS NULL`,
       [companyUuid],
     );
     if (!linha) return null;
-    return { nomeApp: linha.nome_app, corPrimaria: linha.cor_primaria, iconeArquivoUuid: linha.icone_arquivo_uuid, googleClientId: linha.google_client_id };
+    return { nomeApp: linha.nome_app, corPrimaria: linha.cor_primaria, iconeArquivoUuid: linha.icone_arquivo_uuid, googleClientId: linha.google_client_id, googleMapsKey: linha.google_maps_key };
   }
 
   async salvar(companyUuid: string, dados: ConfigServicos): Promise<void> {
     await this.hub.database!.query(
-      `INSERT INTO servico_config (uuid, company_uuid, nome_app, cor_primaria, icone_arquivo_uuid, google_client_id)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO servico_config (uuid, company_uuid, nome_app, cor_primaria, icone_arquivo_uuid, google_client_id, google_maps_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (company_uuid) DO UPDATE
          SET nome_app = EXCLUDED.nome_app,
              cor_primaria = EXCLUDED.cor_primaria,
              icone_arquivo_uuid = EXCLUDED.icone_arquivo_uuid,
              google_client_id = EXCLUDED.google_client_id,
+             google_maps_key = EXCLUDED.google_maps_key,
              deleted_at = NULL,
              updated_at = now()`,
-      [randomUUID(), companyUuid, dados.nomeApp, dados.corPrimaria, dados.iconeArquivoUuid, dados.googleClientId],
+      [randomUUID(), companyUuid, dados.nomeApp, dados.corPrimaria, dados.iconeArquivoUuid, dados.googleClientId, dados.googleMapsKey],
     );
   }
 

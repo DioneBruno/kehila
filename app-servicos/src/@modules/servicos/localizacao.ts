@@ -52,3 +52,105 @@ export function localizacaoDoAparelho(): Promise<Coordenadas> {
     );
   });
 }
+
+/*
+ * Google Maps (Maps JavaScript API): o script só é carregado quando o layout traz a chave da empresa.
+ * https://developers.google.com/maps/documentation/javascript/load-maps-js-api
+ * Tipos mínimos do que o app usa, para não depender de @types/google.maps.
+ */
+export interface LatLngGoogle {
+  lat(): number;
+  lng(): number;
+}
+
+export interface MapaGoogle {
+  getCenter(): LatLngGoogle | undefined;
+  getZoom(): number | undefined;
+  setCenter(c: { lat: number; lng: number }): void;
+  setZoom(z: number): void;
+  panTo(c: { lat: number; lng: number }): void;
+  addListener(evento: string, fn: () => void): { remove(): void };
+}
+
+export interface OpcoesMapaGoogle {
+  center: { lat: number; lng: number };
+  zoom: number;
+  gestureHandling?: "greedy" | "cooperative" | "none" | "auto";
+  clickableIcons?: boolean;
+  disableDefaultUI?: boolean;
+  zoomControl?: boolean;
+  mapTypeControl?: boolean;
+  streetViewControl?: boolean;
+  fullscreenControl?: boolean;
+  keyboardShortcuts?: boolean;
+  zoomControlOptions?: { position?: number };
+}
+
+export interface BibliotecaMapsGoogle {
+  Map: new (elemento: HTMLElement, opcoes: OpcoesMapaGoogle) => MapaGoogle;
+  /** Posições dos controles (google.maps.ControlPosition). */
+  ControlPosition: Record<"RIGHT_TOP" | "RIGHT_BOTTOM" | "LEFT_TOP" | "LEFT_BOTTOM", number>;
+}
+
+interface GoogleMapsGlobal {
+  maps?: {
+    importLibrary?(nome: "maps"): Promise<Pick<BibliotecaMapsGoogle, "Map">>;
+    ControlPosition?: BibliotecaMapsGoogle["ControlPosition"];
+  };
+}
+
+const CALLBACK_MAPS = "__servicosMapsPronto";
+const URL_MAPS = "https://maps.googleapis.com/maps/api/js";
+let carregandoMaps: { chave: string; promessa: Promise<BibliotecaMapsGoogle> } | null = null;
+const avisosFalhaChave = new Set<() => void>();
+let chaveRecusada = false;
+
+function googleGlobal(): GoogleMapsGlobal | undefined {
+  return (window as unknown as { google?: GoogleMapsGlobal }).google;
+}
+
+/**
+ * Carrega a Maps JavaScript API uma vez por chave e devolve a biblioteca "maps".
+ * Rejeita com mensagem em português se o script não carregar (rede, bloqueador) ou se a chave já foi recusada.
+ */
+export function carregarGoogleMaps(chave: string): Promise<BibliotecaMapsGoogle> {
+  if (chaveRecusada) return Promise.reject(new Error("A chave do Google Maps foi recusada."));
+  if (carregandoMaps?.chave === chave) return carregandoMaps.promessa;
+  const promessa = new Promise<BibliotecaMapsGoogle>((resolve, reject) => {
+    const falhar = () => {
+      carregandoMaps = null;
+      document.querySelector(`script[src^="${URL_MAPS}"]`)?.remove();
+      delete (window as any)[CALLBACK_MAPS];
+      reject(new Error("Não foi possível carregar o mapa do Google."));
+    };
+    const importar = () => {
+      const importLibrary = googleGlobal()?.maps?.importLibrary;
+      if (!importLibrary) return falhar();
+      importLibrary("maps").then(({ Map }) => {
+        const ControlPosition = googleGlobal()?.maps?.ControlPosition;
+        return ControlPosition ? resolve({ Map, ControlPosition }) : falhar();
+      }, falhar);
+    };
+    if (googleGlobal()?.maps?.importLibrary) return importar();
+    // O Google chama esta função quando a chave é inválida, sem domínio autorizado ou sem a API ativada.
+    (window as any).gm_authFailure = () => {
+      chaveRecusada = true;
+      avisosFalhaChave.forEach((fn) => fn());
+    };
+    (window as any)[CALLBACK_MAPS] = importar;
+    const params = new URLSearchParams({ key: chave, loading: "async", callback: CALLBACK_MAPS, language: "pt-BR", region: "BR", v: "weekly" });
+    const script = document.createElement("script");
+    script.src = `${URL_MAPS}?${params}`;
+    script.async = true;
+    script.onerror = falhar;
+    document.head.appendChild(script);
+  });
+  carregandoMaps = { chave, promessa };
+  return promessa;
+}
+
+/** Avisa quando o Google recusar a chave (o mapa fica cinza com erro); devolve a função que cancela o aviso. */
+export function aoRecusarChaveGoogleMaps(fn: () => void): () => void {
+  avisosFalhaChave.add(fn);
+  return () => avisosFalhaChave.delete(fn);
+}

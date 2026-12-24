@@ -413,7 +413,7 @@ describe("painel da empresa: operação", () => {
 
   describe("aparência", () => {
     test("sem configuração: devolve o nome da empresa e a cor padrão", async () => {
-      expect(await aparencia.obter(A)).toEqual({ nomeApp: "Empresa Teste Servicos Painel", corPrimaria: "#1976d2", iconeArquivoUuid: null, iconeUrl: null, googleClientId: null });
+      expect(await aparencia.obter(A)).toEqual({ nomeApp: "Empresa Teste Servicos Painel", corPrimaria: "#1976d2", iconeArquivoUuid: null, iconeUrl: null, googleClientId: null, googleMapsKey: null });
     });
 
     test("salva e o layout e o manifest já refletem (sem cache)", async () => {
@@ -448,6 +448,44 @@ describe("painel da empresa: operação", () => {
           status: 400,
           message: "Client ID do Google inválido",
         });
+      }
+    });
+
+    test("chave do Google Maps: grava, devolve no layout, vazio vira null e inválida é 400", async () => {
+      const chave = `AIza${"a1B_-".repeat(7)}`;
+      const r = await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", googleMapsKey: `  ${chave} ` });
+      expect(r.googleMapsKey).toBe(chave);
+      expect((await config.layout(A)).googleMapsKey).toBe(chave);
+      for (const vazio of ["", "   ", null]) {
+        await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", googleMapsKey: vazio });
+        expect((await aparencia.obter(A)).googleMapsKey).toBeNull();
+      }
+      await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", googleMapsKey: chave });
+      await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233" });
+      expect((await aparencia.obter(A)).googleMapsKey).toBeNull();
+      for (const invalida of ["x", `AIza${"a".repeat(34)}`, `AIza${"a".repeat(36)}`, `BIza${"a".repeat(35)}`, `AIza${"a".repeat(34)}"`, 5]) {
+        expect(await erro(() => aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", googleMapsKey: invalida }))).toEqual({
+          status: 400,
+          message: "Chave do Google Maps inválida",
+        });
+      }
+    });
+
+    test("sem chave do Google Maps na empresa, o layout usa SERVICOS_GOOGLE_MAPS_KEY; sem nenhuma, null", async () => {
+      const anterior = process.env.SERVICOS_GOOGLE_MAPS_KEY;
+      const daEmpresa = `AIza${"e".repeat(35)}`;
+      try {
+        process.env.SERVICOS_GOOGLE_MAPS_KEY = "chave-do-ambiente";
+        await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233" });
+        expect((await config.layout(A)).googleMapsKey).toBe("chave-do-ambiente");
+        await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233", googleMapsKey: daEmpresa });
+        expect((await config.layout(A)).googleMapsKey).toBe(daEmpresa);
+        delete process.env.SERVICOS_GOOGLE_MAPS_KEY;
+        await aparencia.salvar(A, { nomeApp: "Ok", corPrimaria: "#112233" });
+        expect((await config.layout(A)).googleMapsKey).toBeNull();
+      } finally {
+        if (anterior === undefined) delete process.env.SERVICOS_GOOGLE_MAPS_KEY;
+        else process.env.SERVICOS_GOOGLE_MAPS_KEY = anterior;
       }
     });
 
