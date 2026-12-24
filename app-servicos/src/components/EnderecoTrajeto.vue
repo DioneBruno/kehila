@@ -17,6 +17,7 @@
           <div class="text-body2 text-grey-8">
             Informe o endereço e depois confirme o ponto no mapa.
           </div>
+          <campo-cep v-model="form.cep" @achado="preencherPeloCep" />
           <seletor-cidade
             v-model="form.cidade"
             :rules="[(v: unknown) => !!v || 'Escolha a cidade']"
@@ -50,8 +51,10 @@
           <q-input
             v-model="form.bairro"
             outlined
-            label="Bairro (opcional)"
+            label="Bairro"
             maxlength="80"
+            :rules="[(v: string) => !!v?.trim() || 'Informe o bairro']"
+            lazy-rules
           />
         </q-card-section>
         <q-card-actions align="right" class="q-px-md q-pb-md">
@@ -73,7 +76,9 @@
 <script setup lang="ts">
 import { reactive, ref } from "vue";
 import { Notify, useQuasar } from "quasar";
+import CampoCep from "components/CampoCep.vue";
 import SeletorCidade from "components/SeletorCidade.vue";
+import type { EnderecoDoCep } from "src/@modules/servicos/cep";
 import type { Cidade } from "src/@modules/servicos/cidade.http";
 import {
   localizarEndereco,
@@ -90,6 +95,7 @@ const aberto = ref(false);
 const buscando = ref(false);
 const titulo = ref("");
 const form = reactive({
+  cep: "",
   cidade: null as Cidade | null,
   logradouro: "",
   numero: "",
@@ -105,6 +111,7 @@ function abrir(
 ): Promise<EnderecoEscolhido | null> {
   titulo.value = rotulo;
   Object.assign(form, {
+    cep: inicial?.cep ?? "",
     cidade: inicial?.cidade ?? null,
     logradouro: inicial?.logradouro ?? "",
     numero: inicial?.numero ?? "",
@@ -117,9 +124,15 @@ function abrir(
   });
 }
 
+/** Preenche com o endereço do CEP; número e complemento eram da rua anterior. */
+function preencherPeloCep(achado: EnderecoDoCep) {
+  Object.assign(form, achado, { numero: "", complemento: "" });
+}
+
 async function localizar() {
   if (!form.cidade || buscando.value) return;
   const endereco: EnderecoDigitado = {
+    cep: form.cep,
     cidade: form.cidade,
     logradouro: form.logradouro.trim(),
     numero: form.numero.trim(),
@@ -136,6 +149,12 @@ async function localizar() {
       return avisar(
         "Endereço não encontrado. Confira os dados ou use a opção No mapa.",
       );
+    if (!achado.achouRua)
+      Notify.create({
+        type: "warning",
+        message: "Não achamos a rua no mapa. Arraste até o local certo.",
+        position: "top",
+      });
     resolver = null;
     aberto.value = false;
     minha({ ...achado, endereco });

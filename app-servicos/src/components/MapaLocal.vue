@@ -16,6 +16,22 @@
         {{ titulo.toLowerCase() }}.</q-card-section
       >
 
+      <q-card-section class="q-pt-none">
+        <q-btn
+          outline
+          no-caps
+          color="primary"
+          icon="home"
+          label="Informar endereço"
+          class="full-width"
+          :disable="!mapa"
+          @click="informarEndereco"
+        />
+        <div v-if="endereco" class="text-body2 q-mt-sm">
+          <q-icon name="place" class="q-mr-xs" />{{ textoEndereco(endereco) }}
+        </div>
+      </q-card-section>
+
       <div class="col relative-position mapa-area">
         <div ref="elemento" class="absolute-full" />
         <q-inner-loading :showing="aberto && !mapa" />
@@ -53,6 +69,7 @@
           @click="confirmar"
         />
       </q-card-section>
+      <endereco-trajeto ref="dialogoEndereco" />
     </q-card>
   </q-dialog>
 </template>
@@ -63,6 +80,12 @@ import { Notify, useQuasar } from "quasar";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
+import EnderecoTrajeto from "components/EnderecoTrajeto.vue";
+import {
+  textoEndereco,
+  type EnderecoDigitado,
+  type LocalEscolhido,
+} from "src/@modules/servicos/geocodificar";
 import {
   aoRecusarChaveGoogleMaps,
   arredondar,
@@ -98,16 +121,31 @@ const inicial = ref<Coordenadas | null>(null);
 /** Centro atual do mapa (onde está a ponta do pino), atualizado enquanto o mapa se move. */
 const centro = ref<Coordenadas | null>(null);
 const mapa = shallowRef<MapaMontado | null>(null);
-let resolver: ((c: Coordenadas | null) => void) | null = null;
+let resolver: ((l: LocalEscolhido | null) => void) | null = null;
+const dialogoEndereco = ref<InstanceType<typeof EnderecoTrajeto> | null>(null);
+/** Endereço digitado do ponto que está no mapa. */
+const endereco = ref<EnderecoDigitado | null>(null);
+/** Com o que o formulário de endereço começa quando ainda não há um digitado aqui. */
+let enderecoInicial: Partial<EnderecoDigitado> | null = null;
+/** Cada ida a um lugar ganha um número: a localização que chega depois de outra ida é descartada. */
+let deslocamento = 0;
 /** Cada abertura ganha um número: um carregamento que termina depois de fechar (ou reabrir) é descartado. */
 let montagem = 0;
 let pararAvisoChave: (() => void) | null = null;
 
-/** Abre o mapa no ponto informado ou, sem ele, na localização atual do aparelho; resolve com o centro do mapa ao confirmar ou null se a pessoa desistiu. */
+/** Abre o mapa no ponto informado ou, sem ele, na localização atual do aparelho; resolve com o local ao confirmar ou null se a pessoa desistiu. */
 function abrir(
   ponto: Coordenadas | null,
   rotulo = "Local do serviço",
-): Promise<Coordenadas | null> {
+  opcoes: {
+    /** Endereço que já levou ao ponto informado. */
+    endereco?: EnderecoDigitado | null;
+    /** Sugestão para o formulário de endereço. */
+    inicial?: Partial<EnderecoDigitado> | null;
+  } = {},
+): Promise<LocalEscolhido | null> {
+  endereco.value = opcoes.endereco ?? null;
+  enderecoInicial = opcoes.inicial ?? null;
   inicial.value = ponto;
   titulo.value = rotulo;
   aberto.value = true;
@@ -281,6 +319,7 @@ async function montar() {
 
 function desmontar() {
   montagem++;
+  deslocamento++;
   pararAvisoChave?.();
   pararAvisoChave = null;
   mapa.value?.remover();
@@ -291,13 +330,32 @@ function desmontar() {
   resolver = null;
 }
 
+/** Pede o endereço e leva o mapa até ele; a pessoa ainda ajusta e confirma. */
+async function informarEndereco() {
+  const minha = montagem;
+  const achado = await dialogoEndereco.value?.abrir(
+    titulo.value,
+    endereco.value ?? enderecoInicial,
+  );
+  if (!achado || minha !== montagem || !mapa.value) return;
+  deslocamento++;
+  mapa.value.irPara(achado.ponto);
+  atualizarCentro();
+  endereco.value = achado.endereco;
+}
+
 async function irParaMinhaLocalizacao(avisarErro = true) {
+  const minha = ++deslocamento;
   localizando.value = true;
   try {
     const m = mapa.value;
     const c = await localizacaoDoAparelho();
     // O mapa pode ter sido fechado (ou trocado pelo OpenStreetMap) enquanto o aparelho respondia.
     if (!m || m !== mapa.value) return;
+    // Informou um endereço enquanto isso: ele é que vale.
+    if (minha !== deslocamento) return;
+    // O ponto passa a ser onde a pessoa está, não mais o endereço digitado.
+    endereco.value = null;
     m.irPara(c);
     m.marcarVoceEstaAqui(c);
   } catch (e: any) {
@@ -314,7 +372,7 @@ async function irParaMinhaLocalizacao(avisarErro = true) {
 
 function confirmar() {
   if (!mapa.value) return;
-  resolver?.(mapa.value.centro());
+  resolver?.({ ponto: mapa.value.centro(), endereco: endereco.value });
   resolver = null;
   aberto.value = false;
 }

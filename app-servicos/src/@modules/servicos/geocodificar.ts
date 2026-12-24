@@ -1,13 +1,21 @@
 import type { Cidade } from "./cidade.http";
 import { arredondar, type Coordenadas } from "./localizacao";
 
-/** Endereço digitado pelo cliente para um ponto do trajeto. */
+/** Endereço digitado pelo cliente para um ponto do pedido. */
 export interface EnderecoDigitado {
+  /** Só números; vazio se a pessoa não informou. */
+  cep: string;
   cidade: Cidade;
   logradouro: string;
   numero: string;
   complemento: string;
   bairro: string;
+}
+
+/** Ponto confirmado, com o endereço digitado que levou até ele (null se foi marcado só no mapa). */
+export interface LocalEscolhido {
+  ponto: Coordenadas;
+  endereco: EnderecoDigitado | null;
 }
 
 export interface EnderecoLocalizado {
