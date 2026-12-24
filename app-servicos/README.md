@@ -6,6 +6,19 @@
 
 App PWA de cliente e prestador do módulo Serviços.
 
+### Desenvolvimento
+
+```bash
+URL_API=http://localhost:3007 npm run dev
+```
+
+- O servidor de dev sobe em **HTTPS** (`https://<host>:9100`) com um certificado autoassinado do Quasar: aceite o
+  aviso do navegador na primeira vez. Sem HTTPS, fora de `localhost`, o navegador bloqueia a localização do aparelho
+  e o PWA. `DEV_HTTPS=false` volta ao http.
+- A empresa é achada pela origem exata (esquema + host + porta): cadastre `https://<host>:9100` nos domínios dela, e
+  também nas origens do Client ID do Google e nos referenciadores da chave do Google Maps.
+- A API pode continuar em `http://localhost:3007`: o navegador aceita `localhost` a partir de uma página HTTPS.
+
 ### Gerando Imagem
 
 ```bash

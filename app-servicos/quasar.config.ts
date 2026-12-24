@@ -48,6 +48,9 @@ export default defineConfig((/* ctx */) => {
     devServer: {
       host: process.env.URL_APP ?? "0.0.0.0",
       port: Number(process.env.PORT ?? 9100),
+      // HTTPS com certificado autoassinado do Quasar: fora de localhost o navegador só libera localização e PWA em
+      // origem segura. DEV_HTTPS=false volta ao http (lembre de cadastrar a origem certa nos domínios da empresa).
+      https: process.env.DEV_HTTPS !== "false",
       open: true,
       allowedHosts: true,
     },
