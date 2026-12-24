@@ -19,7 +19,7 @@
           icon="my_location"
           class="absolute-bottom-right q-ma-md mapa-botao"
           :loading="localizando"
-          @click="irParaMinhaLocalizacao"
+          @click="irParaMinhaLocalizacao()"
         >
           <q-tooltip>Usar minha localização</q-tooltip>
         </q-btn>
@@ -193,9 +193,12 @@ function usarLeaflet(el: HTMLElement, p: Coordenadas | null) {
   atualizarCentro();
 }
 
-/** Sem ponto marcado, já abre onde a pessoa está (sem precisar tocar no botão). */
+/**
+ * Sem ponto marcado, já abre onde a pessoa está (sem precisar tocar no botão).
+ * Se não der (permissão negada, página sem HTTPS), fica no Brasil em silêncio: o erro só aparece ao tocar no botão.
+ */
 function irParaAparelhoSeSemPonto(p: Coordenadas | null) {
-  if (!p) void irParaMinhaLocalizacao();
+  if (!p) void irParaMinhaLocalizacao(false);
 }
 
 async function montar() {
@@ -239,7 +242,7 @@ function desmontar() {
   resolver = null;
 }
 
-async function irParaMinhaLocalizacao() {
+async function irParaMinhaLocalizacao(avisarErro = true) {
   localizando.value = true;
   try {
     const m = mapa.value;
@@ -249,6 +252,7 @@ async function irParaMinhaLocalizacao() {
     m.irPara(c);
     m.marcarVoceEstaAqui(c);
   } catch (e: any) {
+    if (!avisarErro) return;
     Notify.create({ type: "negative", message: e?.message || "Não foi possível obter sua localização.", position: "bottom" });
   } finally {
     localizando.value = false;

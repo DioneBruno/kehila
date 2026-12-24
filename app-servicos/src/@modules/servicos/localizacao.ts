@@ -38,6 +38,8 @@ export function linkMapaCoordenadas(c: Coordenadas): string {
 export function localizacaoDoAparelho(): Promise<Coordenadas> {
   return new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) return reject(new Error("Este aparelho não informa a localização."));
+    // Fora de HTTPS (e de localhost) o navegador bloqueia a localização e responde como se a permissão fosse negada.
+    if (!window.isSecureContext) return reject(new Error("A localização do aparelho só funciona com o app aberto em HTTPS. Marque o local no mapa."));
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve({ latitude: arredondar(pos.coords.latitude), longitude: arredondar(pos.coords.longitude) }),
       (erro) =>
