@@ -8,7 +8,7 @@
       color="primary"
       class="campo"
       input-class="text-body1"
-      placeholder="Ex.: geladeira, pintura, diarista…"
+      placeholder="Em que podemos te ajusar ?"
       aria-label="Buscar serviço"
       autocomplete="off"
       enterkeyhint="search"
