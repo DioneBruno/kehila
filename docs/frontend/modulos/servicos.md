@@ -157,7 +157,7 @@ Checagem: `npm run lint` e `npx quasar build -m pwa` (o `Dockerfile` usa `SKIP_T
   seguro. Servidor, DNS e certificado ficam com o dono do produto.
 - **Domínio:** cada empresa aponta o domínio dela para o mesmo build e cadastra esse domínio em
   `auth_company_domains` **exatamente como a `Origin` que o navegador envia: esquema + host + porta**
-  (`https://app.untrampo.com.br`, ou `http://untrampo.localhost:9100` em dev). Diferença de esquema, `www` ou
+  (`https://app.umtrampo.com.br`, ou `http://untrampo.localhost:9100` em dev). Diferença de esquema, `www` ou
   porta faz o backend não achar a empresa (e o socket recusar a conexão).
 - **CORS do S3:** o bucket precisa liberar `PUT` a partir do domínio do app (upload direto por URL pré-assinada).
 - O proxy reverso da API precisa repassar WebSocket para o namespace `/servicos`.

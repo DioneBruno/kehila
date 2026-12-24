@@ -41,7 +41,7 @@ Gestão de imóveis para escritórios de contabilidade/imobiliárias. Checklist 
 ## Módulo Serviços _(status)_
 
 Plataforma de intermediação entre clientes e prestadores de serviço, vendida como módulo por empresa
-(primeira empresa: Untrampo). Detalhes em [`docs/backend/modulos/servicos.md`](docs/backend/modulos/servicos.md) e
+(primeira empresa: UmTrampo). Detalhes em [`docs/backend/modulos/servicos.md`](docs/backend/modulos/servicos.md) e
 [`docs/frontend/modulos/servicos.md`](docs/frontend/modulos/servicos.md). Etapa 1:
 
 - [x] Login por código SMS e dispositivo confiável; cadastro rápido de cliente e prestador

@@ -1,0 +1,32 @@
+version: '3.9'
+
+services:
+  site:
+    hostname: umtrampo.site
+    image: REGISTRY_URL/umtrampo-site:latest   # substitua pelo endereço do seu registry privado
+    restart: unless-stopped
+    environment:
+      - URL_APP=https://app.umtrampo.com.br
+    volumes:
+      - "/etc/localtime:/etc/localtime:ro"
+    networks:
+      - network_public
+    deploy:
+      replicas: 1
+      labels:
+        - traefik.enable=1
+        - traefik.http.routers.umtrampo-site.service=umtrampo-site
+        - traefik.http.routers.umtrampo-site.rule=Host(`umtrampo.com.br`) || Host(`www.umtrampo.com.br`)   # confirme o domínio
+        - traefik.http.services.umtrampo-site.loadbalancer.server.port=80
+        - traefik.http.routers.umtrampo-site.entrypoints=websecure
+        - traefik.http.routers.umtrampo-site.tls=true
+        - traefik.http.routers.umtrampo-site.tls.certresolver=letsencrypt
+        - traefik.http.routers.umtrampo-site.priority=1
+        - traefik.http.routers.umtrampo-site.middlewares=sslheader@docker
+        - traefik.http.services.umtrampo-site.loadbalancer.passhostheader=true
+        - traefik.http.middlewares.sslheader.headers.customrequestheaders.X-Forwarded-Proto=https
+
+networks:
+  network_public:
+    external: true
+    name: traefik-public

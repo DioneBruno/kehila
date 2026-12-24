@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UmTrampo · Peça um serviço, ache quem faz</title>
+    <meta
+      name="description"
+      content="Conte o que você precisa, com foto, vídeo ou áudio. Prestadores da sua região respondem, você conversa no app e contrata quem preferir. Para o cliente é de graça."
+    />
+    <meta name="theme-color" content="#16306b" />
+    <meta property="og:title" content="UmTrampo · Peça um serviço, ache quem faz" />
+    <meta property="og:description" content="Faxina, reforma, jardim, frete e muito mais. Prestadores da sua região respondem o seu pedido." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/png" href="/icon-192x192.png" />
+    <script src="/env-config.js"></script>
+  </head>
+  <body>
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="topo">
+      <div class="largura topo__linha">
+        <a class="marca" href="#" aria-label="UmTrampo, início">Um<span>Trampo</span></a>
+        <nav class="topo__nav" aria-label="Seções">
+          <a href="#como-funciona">Como funciona</a>
+          <a href="#prestadores">Para prestadores</a>
+          <a href="#perguntas">Dúvidas</a>
+        </nav>
+        <a class="botao botao--linha" data-app="/entrar" href="#">Entrar</a>
+      </div>
+    </header>
+
+    <main id="conteudo">
+      <!-- Hero: o pedido recebendo respostas é o coração do produto -->
+      <section class="hero">
+        <div class="largura hero__grade">
+          <div class="hero__texto">
+            <h1>Precisa de um trampo feito? Tem gente aqui perto querendo fazer.</h1>
+            <p class="hero__sub">
+              Conte o que você precisa, com foto, vídeo ou áudio. Os prestadores da sua região recebem o
+              pedido, respondem no chat e você contrata quem preferir.
+            </p>
+            <div class="hero__acoes">
+              <a class="botao botao--forte" data-app="/cadastro" href="#">Pedir um serviço</a>
+              <a class="botao botao--claro" href="#prestadores">Quero trabalhar</a>
+            </div>
+            <p class="hero__nota">Para quem pede, é de graça. Funciona no navegador do celular.</p>
+          </div>
+
+          <div class="celular" aria-label="Exemplo de um pedido recebendo respostas de prestadores" role="img">
+            <div class="celular__tela">
+              <div class="pedido">
+                <p class="pedido__servico">Faxina residencial</p>
+                <p class="pedido__desc">Apartamento de 2 quartos, sábado de manhã. Tem cachorro, ele é calmo.</p>
+                <div class="pedido__midias" aria-hidden="true">
+                  <span class="midia midia--foto"></span>
+                  <span class="midia midia--foto midia--b"></span>
+                  <span class="midia midia--audio">0:24</span>
+                </div>
+                <p class="pedido__local">Jardim América, enviado agora</p>
+              </div>
+              <ul class="respostas" aria-hidden="true">
+                <li class="resposta" style="--i: 0">
+                  <span class="avatar" style="--cor: #f0b429">M</span>
+                  <div>
+                    <p class="resposta__nome">Marlene <span class="nota">★ 4,9</span></p>
+                    <p class="resposta__msg">Bom dia! Sábado às 8h eu consigo. Levo os produtos.</p>
+                  </div>
+                </li>
+                <li class="resposta" style="--i: 1">
+                  <span class="avatar" style="--cor: #5fb38a">J</span>
+                  <div>
+                    <p class="resposta__nome">Josiane <span class="nota">★ 4,8</span></p>
+                    <p class="resposta__msg">Oi! Posso passar aí antes pra ver o apartamento?</p>
+                  </div>
+                </li>
+                <li class="resposta" style="--i: 2">
+                  <span class="avatar" style="--cor: #7aa7ff">R</span>
+                  <div>
+                    <p class="resposta__nome">Rosa <span class="nota">★ 5,0</span></p>
+                    <p class="resposta__msg">Tenho horário sábado. Gosto de cachorro 😊</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="faixa" aria-hidden="true"></div>
+      </section>
+
+      <section id="como-funciona" class="secao">
+        <div class="largura">
+          <h2>Do pedido ao serviço feito</h2>
+          <ol class="passos">
+            <li>
+              <h3>Conte o que precisa</h3>
+              <p>Escolha o serviço e descreva. Mande fotos, um vídeo curto ou grave um áudio, do jeito que for mais fácil.</p>
+            </li>
+            <li>
+              <h3>Prestadores da região respondem</h3>
+              <p>O pedido chega para quem atende o seu bairro. Quem tiver interesse chama você no chat.</p>
+            </li>
+            <li>
+              <h3>Converse e contrate</h3>
+              <p>Tire dúvidas, combine dia, hora e valor direto com o prestador. Contrate só quando estiver seguro.</p>
+            </li>
+            <li>
+              <h3>Avalie o serviço</h3>
+              <p>Quando o trabalho termina, você dá a sua nota. As avaliações ajudam o próximo cliente a escolher.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="secao secao--servicos" aria-labelledby="titulo-servicos">
+        <div class="largura">
+          <h2 id="titulo-servicos">O que dá pra pedir</h2>
+          <ul class="placas">
+            <li>Faxina</li>
+            <li>Diarista</li>
+            <li>Pedreiro</li>
+            <li>Pintura</li>
+            <li>Eletricista</li>
+            <li>Encanador</li>
+            <li>Jardinagem</li>
+            <li>Montagem de móveis</li>
+            <li>Carpintaria</li>
+            <li>Frete e mudança</li>
+            <li>Serviços gerais</li>
+          </ul>
+          <a class="link-forte" data-app="/servicos" href="#">Ver todos os serviços no app</a>
+        </div>
+      </section>
+
+      <section id="prestadores" class="secao secao--prestador">
+        <div class="largura prestador">
+          <div class="prestador__texto">
+            <h2>Seu trabalho, visto por quem precisa dele</h2>
+            <p>
+              Sem panfleto e sem depender só de indicação. Cadastre os serviços que você faz e as cidades onde
+              atende. Os pedidos chegam para você por SMS e e-mail, e você responde só os que quiser.
+            </p>
+            <a class="botao botao--forte" data-app="/prestador/perfil" href="#">Quero trabalhar</a>
+          </div>
+          <ul class="vantagens">
+            <li>
+              <h3>Pedidos da sua região</h3>
+              <p>Você escolhe os serviços e os bairros. Só recebe o que faz sentido pra você.</p>
+            </li>
+            <li>
+              <h3>Portfólio com fotos</h3>
+              <p>Mostre trabalhos que você já fez. O cliente vê antes de chamar.</p>
+            </li>
+            <li>
+              <h3>Avaliações que contam</h3>
+              <p>Cada serviço bem feito vira nota no seu perfil e mais confiança para o próximo cliente.</p>
+            </li>
+            <li>
+              <h3>Planos com prioridade</h3>
+              <p>Nos planos maiores, você recebe os pedidos novos primeiro.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="perguntas" class="secao">
+        <div class="largura largura--texto">
+          <h2>Dúvidas comuns</h2>
+          <details>
+            <summary>Quanto custa para pedir um serviço?</summary>
+            <p>Nada. Pedir, conversar e contratar pelo app é de graça. O valor do serviço você combina direto com o prestador, e o pagamento é feito entre vocês.</p>
+          </details>
+          <details>
+            <summary>Como eu sei se o prestador é de confiança?</summary>
+            <p>Todo prestador passa pela aprovação da nossa equipe antes de receber pedidos. No perfil você vê as fotos dos trabalhos e as avaliações de outros clientes.</p>
+          </details>
+          <details>
+            <summary>Preciso instalar alguma coisa?</summary>
+            <p>Não. O UmTrampo abre no navegador do celular. Se quiser, adicione à tela inicial e ele fica como um aplicativo.</p>
+          </details>
+          <details>
+            <summary>E se o serviço não for feito?</summary>
+            <p>Avise pelo próprio pedido, na opção de serviço não realizado. A nossa equipe recebe e acompanha o caso.</p>
+          </details>
+          <details>
+            <summary>Como faço para trabalhar pelo UmTrampo?</summary>
+            <p>Crie sua conta, toque em “Quero trabalhar” e preencha os serviços que você faz e onde atende. Depois da aprovação, os pedidos começam a chegar.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="chamada">
+        <div class="largura chamada__linha">
+          <p class="chamada__frase">Tem um trampo esperando por aí.</p>
+          <div class="hero__acoes">
+            <a class="botao botao--forte" data-app="/cadastro" href="#">Pedir um serviço</a>
+            <a class="botao botao--claro" data-app="/prestador/perfil" href="#">Quero trabalhar</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <div class="largura rodape__linha">
+        <span class="marca marca--pequena">Um<span>Trampo</span></span>
+        <p>© <span id="ano"></span> UmTrampo. O pagamento do serviço é combinado entre cliente e prestador.</p>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

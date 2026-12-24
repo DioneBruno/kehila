@@ -3,7 +3,7 @@
 Data: 2026-12-17 · Tamanho: projeto (design completo)
 
 > Nome de código do módulo: **`servicos`**. O nome comercial da plataforma ainda será escolhido
-> pelo dono; trocá-lo só muda textos de tela. **Untrampo** é o primeiro produto (primeira empresa)
+> pelo dono; trocá-lo só muda textos de tela. **UmTrampo** é o primeiro produto (primeira empresa)
 > que usa a plataforma.
 
 ## Intenção
@@ -22,7 +22,7 @@ serviço é combinado entre cliente e prestador, fora da plataforma.
 
 **Produto vendável:** a plataforma é um módulo do Kehila vendido a várias empresas. Cada empresa
 compradora é uma `auth_companies` com o módulo `servicos` ligado, com sua marca, domínio,
-prestadores, categorias, planos e mensalidades. Untrampo é a primeira.
+prestadores, categorias, planos e mensalidades. UmTrampo é a primeira.
 
 O app de cliente/prestador precisa ser **muito simples de usar**, pensado para celular.
 
@@ -347,7 +347,7 @@ Regras:
   código, dispositivo confiável) — o builder decide se vale extrair um pacote comum depois.
 - **Marca por empresa:** nome, cores, logo e ícones vêm do backend pelo domínio
   (`/servicos/publico/layout`) e um **manifest PWA dinâmico** (`/servicos/publico/manifest.webmanifest`)
-  com o nome do produto (ex.: "Untrampo"). Campos novos em `auth_companies.layout.servicos`
+  com o nome do produto (ex.: "UmTrampo"). Campos novos em `auth_companies.layout.servicos`
   (nome do app, cor primária, ícone) editados no painel.
 - **Telas (mobile-first, botões grandes, poucos campos por tela):**
 
@@ -405,7 +405,7 @@ conversa), contratação concorrente, transições de status e permissões de qu
 ### 12. Deploy
 
 - Migrations novas em `migrations/servicos/` rodam antes do backend (`npm run migration:run`).
-- Ligar o módulo para a empresa Untrampo pela tela Admin; cadastrar domínio do app.
+- Ligar o módulo para a empresa UmTrampo pela tela Admin; cadastrar domínio do app.
 - Variáveis novas: limites de mídia (opcionais), porta/origem CORS do socket para o domínio do
   app, habilitação de SMS dos avisos.
 - Novo container/estático do `app-servicos`.
